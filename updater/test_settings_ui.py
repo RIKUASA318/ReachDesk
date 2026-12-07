@@ -59,6 +59,10 @@ def open_update(check_assist=False, *, about=False):
         find_label("收藏设备")
         activate("关于")
         find_label("客户端版本", embedded=True)
+        activate("开始协助")
+        find_label("连接伙伴设备", embedded=True)
+        activate("设置")
+        activate("关于")
         find_label("启动时检查更新", embedded=True)
     activate("检查更新")
     end = time.monotonic() + 50
