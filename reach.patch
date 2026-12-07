@@ -95,7 +95,16 @@ index 12916ab..c8bb013 100644
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
-@@ -189,7 +189,8 @@
+@@ -3,6 +3,8 @@
+ import 'dart:async';
+ import 'dart:convert';
+ import 'dart:math';
++import 'dart:io' as io;
++import '../../common/widgets/peers_view.dart';
+ 
+ import 'package:flutter/material.dart';
+ import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
+@@ -189,7 +191,8 @@
  
  /// Connection page for connecting to a remote peer.
  class ConnectionPage extends StatefulWidget {
@@ -105,7 +114,7 @@ diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/deskto
  
    @override
    State<ConnectionPage> createState() => _ConnectionPageState();
-@@ -208,6 +209,9 @@
+@@ -208,6 +211,9 @@
    String selectedConnectionType = 'Connect';
  
    bool isWindowMinimized = false;
@@ -115,7 +124,7 @@ diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/deskto
  
    final AllPeersLoader _allPeersLoader = AllPeersLoader();
  
-@@ -220,6 +224,11 @@
+@@ -220,6 +226,11 @@
    void initState() {
      super.initState();
      _allPeersLoader.init(setState);
@@ -127,7 +136,7 @@ diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/deskto
      _idFocusNode.addListener(onFocusChanged);
      if (_idController.text.isEmpty) {
        WidgetsBinding.instance.addPostFrameCallback((_) async {
-@@ -303,6 +312,107 @@
+@@ -303,6 +314,116 @@
  
    @override
    Widget build(BuildContext context) {
@@ -182,6 +191,10 @@ diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/deskto
 +              item('全部设备', Icons.grid_view, panel == 'all',
 +                  () => setState(() => panel = 'all')),
 +              const Divider(),
++              const Padding(padding: EdgeInsets.symmetric(horizontal: 18, vertical: 10),
++                  child: Text('远程协助')),
++              item('收藏设备', Icons.star_outline, panel == 'favorites',
++                  () => setState(() => panel = 'favorites')),
 +              item('开始协助', Icons.connected_tv, panel == 'assist',
 +                  () => setState(() => panel = 'assist')),
 +            ])),
@@ -193,6 +206,7 @@ diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/deskto
 +        const VerticalDivider(width: 1),
 +        Expanded(child: panel == 'local'
 +            ? Align(alignment: Alignment.topLeft, child: widget.localPane!(context))
++            : panel == 'favorites' ? FavoritePeersView(menuPadding: kDesktopMenuPadding)
 +            : panel == 'all' ? PeerTabPage()
 +            : panel == 'device' && selected != null ? devicePanel(selected)
 +            : buildAssistance(context)),
@@ -213,12 +227,16 @@ diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/deskto
 +          decoration: const BoxDecoration(gradient: LinearGradient(
 +            begin: Alignment.topLeft, end: Alignment.bottomRight,
 +            colors: [Color(0xff8bc9e7), Color(0xff347dd5), Color(0xff173575)])),
-+          child: InkWell(onTap: enterDesktop, child: const Center(
++          child: Stack(fit: StackFit.expand, children: [
++            Image.file(io.File('${io.Platform.environment["SystemRoot"] ?? "C:/Windows"}/Web/Wallpaper/Windows/img0.jpg'),
++                fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
++            Material(color: Colors.black26, child: InkWell(onTap: enterDesktop, child: const Center(
 +            child: Row(mainAxisSize: MainAxisSize.min, children: [
 +              Icon(Icons.desktop_windows_outlined, color: Colors.white),
 +              SizedBox(width: 12),
 +              Text('进入桌面  →', style: TextStyle(color: Colors.white, fontSize: 23)),
-+            ]))),
++            ])))),
++          ]),
 +        ),
 +      )),
 +      const SizedBox(height: 12),
