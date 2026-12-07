@@ -24,8 +24,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
             for window in desktop.windows(process=proc.pid, class_name="#32770"):
                 labels = " ".join(w.window_text() for w in window.children(class_name="Static"))
                 if expected in labels:
-                    button = next(b for b in window.children(class_name="Button") if b.control_id() == 1)
-                    button.click()
+                    buttons = window.children(class_name="Button")
+                    # A one-button Windows information box can expose IDCANCEL.
+                    if len(buttons) == 1:
+                        buttons[0].click()
+                    else:
+                        next(b for b in buttons if b.control_id() == 1).click()
                     return
                 if labels and "更新未完成" in labels:
                     raise RuntimeError(labels)
