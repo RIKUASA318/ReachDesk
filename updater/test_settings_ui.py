@@ -46,7 +46,7 @@ def activate(label):
         control.click_input()
 
 
-def open_update(check_assist=False):
+def open_update(check_assist=False, *, about=False):
     subprocess.Popen([str(app)])
     if check_assist:
         activate("开始协助")
@@ -54,6 +54,12 @@ def open_update(check_assist=False):
         find_label("复制设备码", embedded=True)
         find_label("连接伙伴设备", embedded=True)
     activate("设置")
+    if about:
+        find_label("开始协助")
+        find_label("收藏设备")
+        activate("关于")
+        find_label("客户端版本", embedded=True)
+        find_label("启动时检查更新", embedded=True)
     activate("检查更新")
     end = time.monotonic() + 50
     while time.monotonic() < end:
@@ -78,4 +84,5 @@ def dismiss_version_result(window):
 
 
 if __name__ == "__main__":
-    print("Settings button result:", dismiss_version_result(open_update(check_assist=int(os.environ["SOURCE_BUILD"]) >= 7)))
+    build = int(os.environ["SOURCE_BUILD"])
+    print("Settings button result:", dismiss_version_result(open_update(check_assist=build >= 7, about=build >= 8)))

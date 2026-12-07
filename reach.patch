@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index e552a77..69ad9c1 100644
+index e552a77..f509ba6 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
 @@ -3,6 +3,8 @@
@@ -11,6 +11,15 @@ index e552a77..69ad9c1 100644
  
  import 'package:flutter/material.dart';
  import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
+@@ -133,7 +135,7 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
+             if (!isIncomingOnly) startServiceWidget(),
+             // ready && public
+             // No need to show the guide if is custom client.
+-            if (!isIncomingOnly) setupServerWidget(),
++            if (!isWindows && !isIncomingOnly) setupServerWidget(),
+           ],
+         );
+ 
 @@ -189,7 +191,8 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
  
  /// Connection page for connecting to a remote peer.
@@ -43,11 +52,16 @@ index e552a77..69ad9c1 100644
      _idFocusNode.addListener(onFocusChanged);
      if (_idController.text.isEmpty) {
        WidgetsBinding.instance.addPostFrameCallback((_) async {
-@@ -303,6 +314,154 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -303,6 +314,158 @@ class _ConnectionPageState extends State<ConnectionPage>
  
    @override
    Widget build(BuildContext context) {
-+    if (widget.localPane != null) return buildDeviceCenter(context);
++    if (widget.localPane != null) {
++      return ValueListenableBuilder<SettingsTabKey?>(
++        valueListenable: DesktopTabPage.settingsSection,
++        builder: (context, section, _) => buildDeviceCenter(context, section),
++      );
++    }
 +    return buildAssistance(context);
 +  }
 +
@@ -55,7 +69,11 @@ index e552a77..69ad9c1 100644
 +      ? peer.alias
 +      : (peer.hostname.isNotEmpty ? peer.hostname : peer.id);
 +
-+  Widget buildDeviceCenter(BuildContext context) {
++  Widget buildDeviceCenter(BuildContext context, SettingsTabKey? section) {
++    void navigate(String destination) {
++      DesktopTabPage.settingsSection.value = null;
++      setState(() => panel = destination);
++    }
 +    final theme = Theme.of(context);
 +    final peers = _allPeersLoader.peers;
 +    Peer? selected;
@@ -94,37 +112,32 @@ index e552a77..69ad9c1 100644
 +          width: compact ? 58 : (limits.maxWidth >= 1000 ? 220 : 176),
 +          color: theme.colorScheme.primary.withOpacity(.04),
 +          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-+                child: Row(children: [
-+                  Image.asset('assets/icon.png', width: 26, height: 26),
-+                  if (!compact) ...[
-+                    const SizedBox(width: 9),
-+                    Text('Reach 远程', style: theme.textTheme.titleMedium?.copyWith(
-+                        fontWeight: FontWeight.bold)),
-+                  ],
-+                ])),
 +            Expanded(child: ListView(children: [
 +              group('我的设备'),
 +              for (final peer in peers)
 +                item(deviceName(peer), Icons.desktop_windows_outlined,
-+                    panel == 'device' && selectedId == peer.id, () {
++                    section == null && panel == 'device' && selectedId == peer.id, () {
++                  DesktopTabPage.settingsSection.value = null;
 +                  setState(() { selectedId = peer.id; panel = 'device'; });
 +                  _allPeersLoader.queryOnlines([peer]);
 +                }),
-+              item('全部设备', Icons.grid_view, panel == 'all',
-+                  () => setState(() => panel = 'all')),
++              item('全部设备', Icons.grid_view, section == null && panel == 'all',
++                  () => navigate('all')),
 +              group('远程协助'),
-+              item('开始协助', Icons.connected_tv, panel == 'assist',
-+                  () => setState(() => panel = 'assist')),
-+              item('收藏设备', Icons.star_outline, panel == 'favorites',
-+                  () => setState(() => panel = 'favorites')),
++              item('开始协助', Icons.connected_tv, section == null && panel == 'assist',
++                  () => navigate('assist')),
++              item('收藏设备', Icons.star_outline, section == null && panel == 'favorites',
++                  () => navigate('favorites')),
 +            ])),
 +            const Divider(height: 1),
-+            item('设置', Icons.settings_outlined, false, () => DesktopTabPage.onAddSetting()),
++            item('设置', Icons.settings_outlined, section != null,
++                () => DesktopTabPage.onAddSetting(initialPage: section ?? SettingsTabKey.general)),
 +          ]),
 +        ),
 +        const VerticalDivider(width: 1),
-+        Expanded(child: panel == 'favorites' ? FavoritePeersView(menuPadding: kDesktopMenuPadding)
++        Expanded(child: section != null
++            ? DesktopSettingPage(initialTabkey: section, embedded: true)
++            : panel == 'favorites' ? FavoritePeersView(menuPadding: kDesktopMenuPadding)
 +            : panel == 'all' ? PeerTabPage()
 +            : panel == 'device' && selected != null ? devicePanel(selected)
 +            : buildReachAssistance(context, compact)),
@@ -198,7 +211,7 @@ index e552a77..69ad9c1 100644
      final isOutgoingOnly = bind.isOutgoingOnly();
      return Column(
        children: [
-@@ -378,14 +537,14 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -378,14 +541,14 @@ class _ConnectionPageState extends State<ConnectionPage>
    Widget _buildRemoteIDTextField(BuildContext context) {
      var w = Container(
        width: 320 + 20 * 2,
@@ -279,6 +292,143 @@ index 71e3ede..f0e24c3 100644
                      style: Theme.of(context).textTheme.titleLarge,
                    ),
                  ),
+diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
+index 77d445f..963c2a6 100644
+--- a/flutter/lib/desktop/pages/desktop_setting_page.dart
++++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
+@@ -63,6 +63,7 @@ enum SettingsTabKey {
+ 
+ class DesktopSettingPage extends StatefulWidget {
+   final SettingsTabKey initialTabkey;
++  final bool embedded;
+   static final List<SettingsTabKey> tabKeys = [
+     if (bind.mainGetBuildinOption(key: kOptionHideGeneralSetting) != 'Y')
+       SettingsTabKey.general,
+@@ -83,13 +84,17 @@ class DesktopSettingPage extends StatefulWidget {
+     SettingsTabKey.about,
+   ];
+ 
+-  DesktopSettingPage({Key? key, required this.initialTabkey}) : super(key: key);
++  DesktopSettingPage({Key? key, required this.initialTabkey, this.embedded = false}) : super(key: key);
+ 
+   @override
+   State<DesktopSettingPage> createState() =>
+       _DesktopSettingPageState(initialTabkey);
+ 
+   static void switch2page(SettingsTabKey page) {
++    if (DesktopTabPage.usesSidebarSettings) {
++      if (tabKeys.contains(page)) DesktopTabPage.onAddSetting(initialPage: page);
++      return;
++    }
+     try {
+       int index = tabKeys.indexOf(page);
+       if (index == -1) {
+@@ -147,6 +152,15 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+     });
+   }
+ 
++  @override
++  void didUpdateWidget(covariant DesktopSettingPage oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    if (widget.embedded && oldWidget.initialTabkey != widget.initialTabkey) {
++      final index = DesktopSettingPage.tabKeys.indexOf(widget.initialTabkey);
++      if (index >= 0 && controller.hasClients) controller.jumpToPage(index);
++    }
++  }
++
+   @override
+   void didChangeAppLifecycleState(AppLifecycleState state) {
+     super.didChangeAppLifecycleState(state);
+@@ -243,7 +257,9 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+           children.add(const _Printer());
+           break;
+         case SettingsTabKey.about:
+-          children.add(const _About());
++          children.add(isWindows
++              ? ListView(children: const [ReachUpdateSettings()])
++              : const _About());
+           break;
+       }
+     }
+@@ -276,6 +292,39 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+   @override
+   Widget build(BuildContext context) {
+     super.build(context);
++    if (widget.embedded) {
++      final theme = Theme.of(context);
++      return _buildBlock(children: [
++        Expanded(child: Padding(
++          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
++          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
++            Padding(padding: const EdgeInsets.only(left: 8, bottom: 12),
++              child: Text('设置', style: theme.textTheme.headlineMedium?.copyWith(
++                  fontWeight: FontWeight.bold))),
++            Wrap(spacing: 4, runSpacing: 2, children: [
++              for (final tab in _settingTabs())
++                Semantics(selected: tab.key == widget.initialTabkey, child: TextButton(
++                  style: TextButton.styleFrom(
++                    backgroundColor: tab.key == widget.initialTabkey
++                        ? theme.colorScheme.primary.withOpacity(.10) : null,
++                    foregroundColor: tab.key == widget.initialTabkey
++                        ? theme.colorScheme.primary : theme.colorScheme.onSurface,
++                    padding: const EdgeInsets.symmetric(horizontal: 12),
++                  ),
++                  onPressed: () => DesktopTabPage.onAddSetting(initialPage: tab.key),
++                  child: Text(tab.key == SettingsTabKey.about ? '关于' : translate(tab.label)),
++                )),
++            ]),
++            const SizedBox(height: 8),
++            Expanded(child: PageView(
++              controller: controller,
++              physics: const NeverScrollableScrollPhysics(),
++              children: _children(),
++            )),
++          ]),
++        )),
++      ]);
++    }
+     return Scaffold(
+       backgroundColor: Theme.of(context).colorScheme.background,
+       body: _buildBlock(
+@@ -2725,7 +2774,7 @@ Widget _Card(
+     children: [
+       Flexible(
+         child: SizedBox(
+-          width: _kCardFixedWidth,
++          width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
+           child: Card(
+             child: Column(
+               children: [
+@@ -3106,7 +3155,7 @@ Widget _lock(
+         children: [
+           Flexible(
+             child: SizedBox(
+-              width: _kCardFixedWidth,
++              width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
+               child: Card(
+                 child: ElevatedButton(
+                   child: SizedBox(
+diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
+index 6440e55..da2b734 100644
+--- a/flutter/lib/desktop/pages/desktop_tab_page.dart
++++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
+@@ -18,8 +18,16 @@ class DesktopTabPage extends StatefulWidget {
+   @override
+   State<DesktopTabPage> createState() => _DesktopTabPageState();
+ 
++  static bool get usesSidebarSettings => isWindows && !bind.isIncomingOnly();
++  static final settingsSection = ValueNotifier<SettingsTabKey?>(null);
++
+   static void onAddSetting(
+       {SettingsTabKey initialPage = SettingsTabKey.general}) {
++    if (usesSidebarSettings) {
++      final tabs = DesktopSettingPage.tabKeys;
++      settingsSection.value = tabs.contains(initialPage) ? initialPage : tabs.first;
++      return;
++    }
+     try {
+       DesktopTabController tabController = Get.find<DesktopTabController>();
+       tabController.add(TabInfo(
 diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
 index eeb51b6..1c6742a 100644
 --- a/flutter/lib/desktop/pages/server_page.dart
@@ -338,6 +488,45 @@ index eeb51b6..1c6742a 100644
                  textColor: null,
                ),
              ),
+diff --git a/flutter/lib/desktop/widgets/tabbar_widget.dart b/flutter/lib/desktop/widgets/tabbar_widget.dart
+index 665f2f7..4d63ccd 100644
+--- a/flutter/lib/desktop/widgets/tabbar_widget.dart
++++ b/flutter/lib/desktop/widgets/tabbar_widget.dart
+@@ -611,6 +611,7 @@ class _DesktopTabState extends State<DesktopTab>
+       children: [
+         Expanded(
+             child: GestureDetector(
++                behavior: HitTestBehavior.opaque,
+                 // custom double tap handler
+                 onTap: !isIncomingHomePage && showMaximize
+                     ? () {
+@@ -644,6 +645,16 @@ class _DesktopTabState extends State<DesktopTab>
+                         child: const SizedBox(
+                           width: 78,
+                         )),
++                    if (isWindows && tabType == DesktopTabType.main && !bind.isIncomingOnly())
++                      Padding(
++                        padding: const EdgeInsets.only(left: 16),
++                        child: Row(mainAxisSize: MainAxisSize.min, children: [
++                          loadIcon(21),
++                          const SizedBox(width: 9),
++                          const Text('Reach 远程', style: TextStyle(fontWeight: FontWeight.w600)),
++                        ]),
++                      )
++                    else
+                     Offstage(
+                       offstage: kUseCompatibleUiMode || isMacOS,
+                       child: Row(children: [
+@@ -1441,7 +1452,8 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
+ }
+ 
+ bool _showTabBarBottomDivider(DesktopTabType tabType) {
+-  return tabType == DesktopTabType.main || tabType == DesktopTabType.install;
++  return tabType == DesktopTabType.install ||
++      (tabType == DesktopTabType.main && !(isWindows && !bind.isIncomingOnly()));
+ }
+ 
+ class TabbarTheme extends ThemeExtension<TabbarTheme> {
 diff --git a/src/common.rs b/src/common.rs
 index 12916ab..67294e2 100644
 --- a/src/common.rs

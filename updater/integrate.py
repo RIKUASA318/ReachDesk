@@ -51,7 +51,16 @@ edit(settings, "        case SettingsTabKey.network:\n          children", """  
           children""")
 edit(settings, "  const _General({Key? key})", "  final bool keyboardOnly;\n  const _General({Key? key, this.keyboardOnly = false})")
 edit(settings, "        if (!isWeb) service(),", """        if (widget.keyboardOnly) keyboardShortcuts() else ...[
-        if (isWindows) const ReachUpdateSettings(),
+        if (isWindows) ...[
+          _Card(title: 'Windows 启动与电源', children: [
+            ListTile(title: const Text('登录时启动的应用'),
+              subtitle: const Text('在 Windows 设置中管理登录后运行的程序'),
+              onTap: () => launchUrlString('ms-settings:startupapps')),
+            ListTile(title: const Text('休眠与远程连接'),
+              subtitle: const Text('电脑休眠后无法接收请求。打开系统设置调整待机时间'),
+              onTap: () => launchUrlString('ms-settings:powersleep')),
+          ]),
+        ],
         if (!isWeb) service(),""")
 edit(settings, "        if (!bind.isIncomingOnly()) keyboardShortcuts(),", "        if (!isWindows && !bind.isIncomingOnly()) keyboardShortcuts(),\n        ],")
 edit(settings, "      if (showAutoUpdate)", "      if (!isWindows && showAutoUpdate)")
@@ -85,9 +94,9 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
   bool busy = false;
   String error = '';
   @override
-  Widget build(BuildContext context) => _Card(title: 'Reach 远程更新', children: [
-    ListTile(title: const Text('Windows x64 · 构建 BUILD_NUMBER'),
-      subtitle: Text(error.isEmpty ? '仅接收已发布、通过签名校验的 Reach 版本' : error),
+  Widget build(BuildContext context) => _Card(title: 'Reach 远程', children: [
+    ListTile(title: const Text('客户端版本'),
+      subtitle: Text(error.isEmpty ? '构建 BUILD_NUMBER · Windows x64' : error),
       trailing: TextButton(onPressed: busy ? null : () async {
         setState(() { busy = true; error = ''; });
         try {
@@ -103,6 +112,10 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
         await bind.mainSetLocalOption(key: ReachUpdateSettings.keyName, value: v ? 'Y' : 'N');
         if (mounted) setState(() {});
       }),
+    ListTile(title: const Text('开源许可'), trailing: const Icon(Icons.chevron_right),
+      onTap: () => showLicensePage(context: context, applicationName: 'Reach 远程',
+        applicationVersion: '构建 BUILD_NUMBER',
+        applicationLegalese: '基于 RustDesk，按 GNU AGPL v3 分发。版权归原作者及贡献者所有。')),
   ]);
 }
 
@@ -123,15 +136,3 @@ edit("src/core_main.rs", '        if args[0] == "--version" {', '''        #[cfg
             std::process::exit(if crate::ipc::reach_update_idle().unwrap_or(false) { 0 } else { 2 });
         }
         if args[0] == "--version" {''')
-# Settings that change system-wide power or startup preferences stay in the Windows UI.
-edit(settings, '        if (isWindows) const ReachUpdateSettings(),', """        if (isWindows) ...[
-          const ReachUpdateSettings(),
-          _Card(title: 'Windows 启动与电源', children: [
-            ListTile(title: const Text('登录时启动的应用'),
-              subtitle: const Text('在 Windows 设置中管理登录后运行的程序'),
-              onTap: () => launchUrlString('ms-settings:startupapps')),
-            ListTile(title: const Text('休眠与远程连接'),
-              subtitle: const Text('电脑休眠后无法接收请求。打开系统设置调整待机时间'),
-              onTap: () => launchUrlString('ms-settings:powersleep')),
-          ]),
-        ],""")

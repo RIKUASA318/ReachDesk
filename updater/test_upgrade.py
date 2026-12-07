@@ -16,7 +16,7 @@ helper = app / "ReachUpdate.exe"
 digest = lambda p: hashlib.sha256(p.read_bytes()).digest()
 old_hash = digest(helper)
 desktop = Desktop(backend="win32")
-window = open_update()
+window = open_update(about=int(os.environ["SOURCE_BUILD"]) >= 8)
 pid = window.process_id()
 process = win32api.OpenProcess(win32con.SYNCHRONIZE | win32con.PROCESS_QUERY_INFORMATION, False, pid)
 
@@ -76,7 +76,7 @@ while time.monotonic() < deadline and running():
 if (win32event.WaitForSingleObject(process, 5000) != win32event.WAIT_OBJECT_0 or
         win32process.GetExitCodeProcess(process) != 0 or digest(helper) == old_hash):
     raise RuntimeError("The installed updater did not change to the new release")
-result = dismiss_version_result(open_update(check_assist=True))
+result = dismiss_version_result(open_update(check_assist=True, about=True))
 if result != "current":
     raise RuntimeError("The updated client did not report the current build")
 print("Verified both Settings clicks, signed download, in-place upgrade and new assistance page.")
