@@ -1,9 +1,19 @@
 """Integrate Reach settings into the pinned, already patched upstream checkout."""
 from pathlib import Path
+from shutil import copyfile
 import sys
 
 root = Path(sys.argv[1])
 build = int(sys.argv[2])
+branding = Path(__file__).resolve().parents[1] / "branding"
+
+# The runner, tray and MSI shortcuts resolve their icon from different files.
+for target in ("flutter/windows/runner/resources/app_icon.ico", "flutter/assets/icon.ico",
+               "res/icon.ico", "res/tray-icon.ico"):
+    copyfile(branding / "ReachLink.ico", root / target)
+for target in ("flutter/assets/icon.png", "flutter/assets/logo.png"):
+    copyfile(branding / "ReachLink.png", root / target)
+
 def edit(path, old, new):
     file = root / path
     source = file.read_text(encoding="utf-8")
