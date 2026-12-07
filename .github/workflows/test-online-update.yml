@@ -30,7 +30,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $p = Start-Process msiexec -ArgumentList '/i ReachRemote-x64.msi /qn /norestart' -Wait -PassThru
           if ($p.ExitCode -notin 0,3010) { exit $p.ExitCode }
-          python -m pip install pywinauto==0.6.9 psutil
+          python -m pip install pywinauto==0.6.9 psutil Pillow
       - name: Check for updates from the installed client
         if: inputs.settings-only
         run: python updater/test_settings_ui.py
