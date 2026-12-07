@@ -34,7 +34,17 @@ with tempfile.TemporaryDirectory() as temp:
     accept_prompt("发现 Reach 远程更新")
     accept_prompt("安装包已验证")
     deadline = time.monotonic() + 180
+    observed = set()
     while time.monotonic() < deadline and proc.poll() is None:
+        for w in desktop.windows(class_name="#32770"):
+            details = " ".join(x.window_text() for x in w.children()
+                               if x.class_name() in ("Static", "Button"))
+            message = (w.window_text(), details)
+            if message not in observed:
+                print(ascii(message), flush=True)
+                observed.add(message)
+            if w.process_id() == proc.pid and "请重启 Windows" in details:
+                next(b for b in w.children(class_name="Button") if b.control_id() == 1).click()
         for window in desktop.windows(process=proc.pid, class_name="#32770"):
             labels = " ".join(w.window_text() for w in window.children(class_name="Static"))
             if "更新未完成" in labels:
