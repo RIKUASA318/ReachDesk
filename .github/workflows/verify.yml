@@ -1,5 +1,9 @@
 name: Verify Windows installer
 on:
+  workflow_run:
+    workflows: ["Build Reach Remote"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       run-id:
@@ -10,13 +14,15 @@ permissions:
   contents: read
 jobs:
   install:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: windows-2022
+    timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: ReachRemote-x64
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.run-id }}
+          run-id: ${{ inputs.run-id || github.event.workflow_run.id }}
       - name: Install MSI and verify the application
         shell: pwsh
         run: |
@@ -32,3 +38,25 @@ jobs:
           if ($version -notmatch '^1\.5\.4') { throw "Unexpected version $version" }
           Write-Host "Installed $($app.FullName), version $version"
           Get-FileHash $package -Algorithm SHA256
+  publish:
+    needs: install
+    if: github.event_name == 'workflow_run'
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: ReachRemote-x64
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Publish verified installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+        run: |
+          sha256sum ReachRemote-x64.msi > SHA256SUMS.txt
+          gh release create "preview-$RUN_NUMBER" ReachRemote-x64.msi SHA256SUMS.txt --target "$BUILD_SHA" --prerelease --title "Reach Remote · Windows x64 预览版 $RUN_NUMBER" --notes "两台 Windows x64 电脑安装同一个 MSI。打开 ReachRemote，输入另一台电脑的设备码，在被控端点击允许本次连接。"
