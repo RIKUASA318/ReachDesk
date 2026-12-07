@@ -14,7 +14,7 @@ helper = app / "ReachUpdate.exe"
 digest = lambda p: hashlib.sha256(p.read_bytes()).digest()
 old_hash = digest(helper)
 desktop = Desktop(backend="win32")
-with tempfile.TemporaryDirectory() as temp:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
     copied = Path(temp) / helper.name
     shutil.copyfile(helper, copied)
     proc = subprocess.Popen([str(copied), "--root", str(app)])
@@ -50,6 +50,10 @@ with tempfile.TemporaryDirectory() as temp:
                 buttons = w.children(class_name="Button")
                 next(b for b in buttons if "Automatically &close applications" in b.window_text()).click()
                 next(b for b in buttons if b.window_text() == "OK").click()
+                continue
+            if (w.window_text() == "ReachRemote" and
+                    "The setup was unable to automatically close all requested applications" in details):
+                next(b for b in w.children(class_name="Button") if b.window_text() == "OK").click()
                 continue
             if w.process_id() == proc.pid and "请重启 Windows" in details:
                 next(b for b in w.children(class_name="Button") if b.control_id() == 1).click()
