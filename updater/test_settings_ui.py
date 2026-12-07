@@ -50,6 +50,23 @@ def activate(label):
         control.click_input()
 
 
+def verify_window_colors(window):
+    image = window.capture_as_image().convert("RGB")
+    width, height = image.size
+    # Sample well away from window borders, controls and selected navigation rows.
+    header = image.crop((width // 3, 8, width // 2, 25))
+    sidebar = image.crop((15, height // 2, 45, height * 2 // 3))
+    body = image.crop((width * 3 // 4, height * 2 // 3, width * 7 // 8, height * 3 // 4))
+    def dominant(region):
+        return max(region.getcolors(region.width * region.height))[1]
+    shell = dominant(header)
+    pair = (shell, dominant(body))
+    palettes = {((239, 244, 247), (249, 251, 252)),
+                ((32, 39, 46), (22, 28, 34))}
+    assert shell == dominant(sidebar) and pair in palettes, (shell, dominant(sidebar), dominant(body))
+    print("Matched title, sidebar and content pixels:", pair)
+
+
 def open_update(check_assist=False, *, about=False):
     subprocess.Popen([str(app)])
     if check_assist:
@@ -73,6 +90,7 @@ def open_update(check_assist=False, *, about=False):
             assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), version
             version_control = find_label(version, embedded=True)
             window = version_control.top_level_parent()
+            verify_window_colors(window)
             labels = [node.window_text() for node in window.descendants()]
             for label in labels:
                 assert not any(old in label for old in ("Windows x64", "开源许可", "构建 ", "打印机", "Printer")), label
