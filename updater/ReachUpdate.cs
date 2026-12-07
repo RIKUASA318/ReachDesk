@@ -31,10 +31,12 @@ internal static class ReachUpdate {
         bool quiet = Array.IndexOf(args, "--startup") >= 0;
         bool probe = Array.IndexOf(args, "--verify-channel") >= 0;
         using (var mutex = new Mutex(false, @"Local\ReachRemote.Update")) {
-            if (!mutex.WaitOne(0)) return 0;
+            try { if (!mutex.WaitOne(0)) { if (!quiet && !probe) Show("另一个更新窗口正在运行。"); return 0; } }
+            catch (AbandonedMutexException) { /* prior updater terminated */ }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             Client.DefaultRequestHeaders.UserAgent.ParseAdd("ReachRemote-Updater/" + Build);
             try { return Run(quiet, probe); }
+            catch (OperationCanceledException) { return 0; }
             catch (Exception ex) {
                 if (!quiet && !probe) Show("更新未完成。\n" + ex.GetBaseException().Message);
                 return 1;
@@ -79,7 +81,8 @@ internal static class ReachUpdate {
                 throw new Exception("签名清单与发布版本不匹配。");
             long size = Int64.Parse(match.Groups[2].Value);
             if (size <= 0 || size > 512L * 1024 * 1024) throw new Exception("安装包大小异常。");
-            Download(baseUrl, msi, size);
+            if (probe) Download(baseUrl, msi, size);
+            else DownloadWithProgress(baseUrl, msi, size);
             using (var stream = File.Open(msi, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var sha = SHA256.Create()) {
                 string digest = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
@@ -103,16 +106,55 @@ internal static class ReachUpdate {
         if (elevate) info.Verb = "runas";
         using (var process = Process.Start(info)) { process.WaitForExit(); return process.ExitCode; }
     }
-    static void Download(string baseUrl, string path, long limit) {
-        using (var response = Client.GetAsync(baseUrl + Path.GetFileName(path), HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult()) {
+    static void DownloadWithProgress(string url, string target, long size) {
+        Exception failure = null;
+        using (var window = new Form())
+        using (var cancel = new CancellationTokenSource()) {
+            window.Text = Title;
+            window.StartPosition = FormStartPosition.CenterScreen;
+            window.ClientSize = new System.Drawing.Size(430, 95);
+            window.FormBorderStyle = FormBorderStyle.FixedDialog;
+            window.MaximizeBox = false;
+            var label = new Label { Left = 16, Top = 12, Width = 400, Text = "正在下载安装包…" };
+            var bar = new ProgressBar { Left = 16, Top = 45, Width = 398 };
+            window.Controls.Add(label);
+            window.Controls.Add(bar);
+            bool finished = false;
+            window.FormClosing += (sender, args) => {
+                if (!finished) {
+                    args.Cancel = true;
+                    label.Text = "正在取消下载…";
+                    cancel.Cancel();
+                }
+            };
+            window.Shown += async (sender, args) => {
+                try {
+                    await Task.Run(() => Download(url, target, size, percent =>
+                        window.BeginInvoke((Action)(() => {
+                            bar.Value = percent;
+                            label.Text = "正在下载安装包 · " + percent + "%";
+                        })), cancel.Token));
+                } catch (Exception ex) { failure = ex; }
+                finally { finished = true; window.Close(); }
+            };
+            window.ShowDialog();
+            if (failure != null) throw failure;
+        }
+    }
+
+    static void Download(string baseUrl, string path, long limit, Action<int> progress = null,
+                         CancellationToken token = default(CancellationToken)) {
+        using (var response = Client.GetAsync(baseUrl + Path.GetFileName(path), HttpCompletionOption.ResponseHeadersRead, token).GetAwaiter().GetResult()) {
             response.EnsureSuccessStatusCode();
             using (var input = response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
             using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
                 byte[] buf = new byte[65536];
-                int count;
-                while ((count = input.Read(buf, 0, buf.Length)) != 0) {
+                int count, previous = -1;
+                while ((count = input.ReadAsync(buf, 0, buf.Length, token).GetAwaiter().GetResult()) != 0) {
                     if (output.Position + count > limit) throw new IOException("下载文件过大。");
                     output.Write(buf, 0, count);
+                    int percent = (int)(output.Position * 100 / limit);
+                    if (progress != null && percent != previous) { previous = percent; progress(percent); }
                 }
             }
         }

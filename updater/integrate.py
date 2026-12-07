@@ -109,3 +109,15 @@ edit("src/core_main.rs", '        if args[0] == "--version" {', '''        #[cfg
             std::process::exit(if crate::ipc::reach_update_idle().unwrap_or(false) { 0 } else { 2 });
         }
         if args[0] == "--version" {''')
+# Settings that change system-wide power or startup preferences stay in the Windows UI.
+edit(settings, '        if (isWindows) const ReachUpdateSettings(),', """        if (isWindows) ...[
+          const ReachUpdateSettings(),
+          _Card(title: 'Windows 启动与电源', children: [
+            ListTile(title: const Text('登录时启动的应用'),
+              subtitle: const Text('在 Windows 设置中管理登录后运行的程序'),
+              onTap: () => launchUrlString('ms-settings:startupapps')),
+            ListTile(title: const Text('休眠与远程连接'),
+              subtitle: const Text('电脑休眠后无法接收请求。打开系统设置调整待机时间'),
+              onTap: () => launchUrlString('ms-settings:powersleep')),
+          ]),
+        ],""")

@@ -15,3 +15,9 @@
 ## 源码与构建
 
 Windows 构建工作流固定了 RustDesk 源码提交，并应用仓库里的 reach.patch。底层客户端与改动按 GNU AGPL v3 许可分发。完整的构建步骤、工具版本和上游提交见 [.github/workflows/windows.yml](.github/workflows/windows.yml)。上游项目见 [RustDesk](https://github.com/rustdesk/rustdesk)。
+
+## 在线更新
+
+在 Windows 客户端打开「设置 → 常规 → 检查更新」。客户端比较 Reach 构建号，从 GitHub 正式发布渠道下载安装包，验证 Sigstore 签名、发布工作流身份、构建号、大小和 SHA-256。用户确认后，客户端再次检查远程会话状态，并调用 Windows Installer 就地升级。安装程序保留系统的权限确认界面。
+
+维护者在预览版通过 Windows 安装验证并包含 reach-update.txt 和 reach-update.sigstore.json 后，才将该版设为正式版和 Latest。只有这一操作会向用户推送更新。回滚需要发布更高构建号的修复版。签名由 GitHub Actions 使用短期身份完成，仓库中无需保存签名私钥。
