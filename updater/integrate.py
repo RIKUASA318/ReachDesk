@@ -1,11 +1,16 @@
 """Integrate Reach settings into the pinned, already patched upstream checkout."""
 from pathlib import Path
 from shutil import copyfile
+import re
 import sys
 
 root = Path(sys.argv[1])
 build = int(sys.argv[2])
-branding = Path(__file__).resolve().parents[1] / "branding"
+source_dir = Path(__file__).resolve().parents[1]
+branding = source_dir / "branding"
+version = (source_dir / "VERSION").read_text().strip()
+if not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version):
+    raise ValueError("Expected a three-part Reach release version")
 
 # The runner, tray and MSI shortcuts resolve their icon from different files.
 for target in ("flutter/windows/runner/resources/app_icon.ico", "flutter/assets/icon.ico",
@@ -67,7 +72,6 @@ edit(settings, "      if (showAutoUpdate)", "      if (!isWindows && showAutoUpd
 edit(settings, "class _General extends", """class ReachUpdateSettings extends StatefulWidget {
   const ReachUpdateSettings({super.key});
   static const keyName = 'reach-check-updates-on-start';
-  static const buildNumber = BUILD_NUMBER;
   static Future<int> launch({bool startup = false}) async {
     final app = File(Platform.resolvedExecutable).parent;
     // Keep the updater itself replaceable while Windows Installer is running.
@@ -96,7 +100,7 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
   @override
   Widget build(BuildContext context) => _Card(title: 'Reach 远程', children: [
     ListTile(title: const Text('客户端版本'),
-      subtitle: Text(error.isEmpty ? '构建 BUILD_NUMBER · Windows x64' : error),
+      subtitle: const SelectableText('REACH_VERSION'),
       trailing: TextButton(onPressed: busy ? null : () async {
         setState(() { busy = true; error = ''; });
         try {
@@ -105,6 +109,7 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
           if (mounted) setState(() => error = '无法启动更新组件，请重新安装 Reach。');
         } finally { if (mounted) setState(() => busy = false); }
       }, child: Text(busy ? '正在检查或更新…' : '检查更新'))),
+    if (error.isNotEmpty) Text(error),
     SwitchListTile(title: const Text('启动时检查更新'),
       subtitle: const Text('发现新版时提醒我，安装前询问'),
       value: bind.mainGetLocalOption(key: ReachUpdateSettings.keyName) == 'Y',
@@ -112,14 +117,10 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
         await bind.mainSetLocalOption(key: ReachUpdateSettings.keyName, value: v ? 'Y' : 'N');
         if (mounted) setState(() {});
       }),
-    ListTile(title: const Text('开源许可'), trailing: const Icon(Icons.chevron_right),
-      onTap: () => showLicensePage(context: context, applicationName: 'Reach 远程',
-        applicationVersion: '构建 BUILD_NUMBER',
-        applicationLegalese: '基于 RustDesk，按 GNU AGPL v3 分发。版权归原作者及贡献者所有。')),
   ]);
 }
 
-class _General extends""".replace("BUILD_NUMBER", str(build)))
+class _General extends""".replace("REACH_VERSION", version))
 edit("src/ipc.rs", '#[cfg(target_os = "macos")]\n    HasNoActiveConns', '#[cfg(any(windows, target_os = "macos"))]\n    HasNoActiveConns')
 edit("src/ipc.rs", '#[cfg(target_os = "macos")]\n        Data::HasNoActiveConns', '#[cfg(any(windows, target_os = "macos"))]\n        Data::HasNoActiveConns')
 edit("src/ipc.rs", "pub fn get_id() -> String {", """#[cfg(windows)]
@@ -136,3 +137,8 @@ edit("src/core_main.rs", '        if args[0] == "--version" {', '''        #[cfg
             std::process::exit(if crate::ipc::reach_update_idle().unwrap_or(false) { 0 } else { 2 });
         }
         if args[0] == "--version" {''')
+
+# Keep the upstream protocol version intact; brand the public CLI and PE metadata.
+edit("src/core_main.rs", 'println!("{}", crate::VERSION);\n            return None;',
+     f'println!("{version}");\n            return None;')
+edit("flutter/pubspec.yaml", "version: 1.5.4+72", f"version: {version}+{build}")

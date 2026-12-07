@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index e552a77..f509ba6 100644
+index e552a77..c379ebe 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
 @@ -3,6 +3,8 @@
@@ -52,7 +52,7 @@ index e552a77..f509ba6 100644
      _idFocusNode.addListener(onFocusChanged);
      if (_idController.text.isEmpty) {
        WidgetsBinding.instance.addPostFrameCallback((_) async {
-@@ -303,6 +314,158 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -303,6 +314,164 @@ class _ConnectionPageState extends State<ConnectionPage>
  
    @override
    Widget build(BuildContext context) {
@@ -110,7 +110,7 @@ index e552a77..f509ba6 100644
 +      return Row(children: [
 +        Container(
 +          width: compact ? 58 : (limits.maxWidth >= 1000 ? 220 : 176),
-+          color: theme.colorScheme.primary.withOpacity(.04),
++          color: DesktopTabPage.shellColor(theme),
 +          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
 +            Expanded(child: ListView(children: [
 +              group('我的设备'),
@@ -134,13 +134,19 @@ index e552a77..f509ba6 100644
 +                () => DesktopTabPage.onAddSetting(initialPage: section ?? SettingsTabKey.general)),
 +          ]),
 +        ),
-+        const VerticalDivider(width: 1),
-+        Expanded(child: section != null
++        Expanded(child: Material(
++          color: DesktopTabPage.panelColor(theme),
++          shape: RoundedRectangleBorder(
++            borderRadius: const BorderRadius.only(topLeft: Radius.circular(14)),
++            side: BorderSide(color: theme.dividerColor.withOpacity(.15)),
++          ),
++          clipBehavior: Clip.antiAlias,
++          child: section != null
 +            ? DesktopSettingPage(initialTabkey: section, embedded: true)
 +            : panel == 'favorites' ? FavoritePeersView(menuPadding: kDesktopMenuPadding)
 +            : panel == 'all' ? PeerTabPage()
 +            : panel == 'device' && selected != null ? devicePanel(selected)
-+            : buildReachAssistance(context, compact)),
++            : buildReachAssistance(context, compact))),
 +      ]);
 +    });
 +  }
@@ -211,7 +217,7 @@ index e552a77..f509ba6 100644
      final isOutgoingOnly = bind.isOutgoingOnly();
      return Column(
        children: [
-@@ -378,14 +541,14 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -378,14 +547,14 @@ class _ConnectionPageState extends State<ConnectionPage>
    Widget _buildRemoteIDTextField(BuildContext context) {
      var w = Container(
        width: 320 + 20 * 2,
@@ -293,10 +299,24 @@ index 71e3ede..f0e24c3 100644
                    ),
                  ),
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 77d445f..963c2a6 100644
+index 77d445f..c9e3ceb 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
-@@ -63,6 +63,7 @@ enum SettingsTabKey {
+@@ -16,7 +16,6 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+ import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
+ import 'package:flutter_hbb/mobile/widgets/dialog.dart';
+ import 'package:flutter_hbb/models/platform_model.dart';
+-import 'package:flutter_hbb/models/printer_model.dart';
+ import 'package:flutter_hbb/models/server_model.dart';
+ import 'package:flutter_hbb/models/shortcut_model.dart';
+ import 'package:flutter_hbb/models/state_model.dart';
+@@ -57,12 +56,12 @@ enum SettingsTabKey {
+   network,
+   display,
+   account,
+-  printer,
+   about,
+ }
  
  class DesktopSettingPage extends StatefulWidget {
    final SettingsTabKey initialTabkey;
@@ -304,7 +324,14 @@ index 77d445f..963c2a6 100644
    static final List<SettingsTabKey> tabKeys = [
      if (bind.mainGetBuildinOption(key: kOptionHideGeneralSetting) != 'Y')
        SettingsTabKey.general,
-@@ -83,13 +84,17 @@ class DesktopSettingPage extends StatefulWidget {
+@@ -76,20 +75,20 @@ class DesktopSettingPage extends StatefulWidget {
+       SettingsTabKey.network,
+     if (!bind.isIncomingOnly()) SettingsTabKey.display,
+     if (!bind.isDisableAccount()) SettingsTabKey.account,
+-    if (isWindows &&
+-        !bind.isDisableSettings() &&
+-        bind.mainGetBuildinOption(key: kOptionHideRemotePrinterSetting) != 'Y')
+-      SettingsTabKey.printer,
      SettingsTabKey.about,
    ];
  
@@ -323,7 +350,7 @@ index 77d445f..963c2a6 100644
      try {
        int index = tabKeys.indexOf(page);
        if (index == -1) {
-@@ -147,6 +152,15 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -147,6 +146,15 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
      });
    }
  
@@ -339,9 +366,24 @@ index 77d445f..963c2a6 100644
    @override
    void didChangeAppLifecycleState(AppLifecycleState state) {
      super.didChangeAppLifecycleState(state);
-@@ -243,7 +257,9 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
-           children.add(const _Printer());
+@@ -207,10 +215,6 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+           settingTabs.add(
+               _TabInfo(tab, 'Account', Icons.person_outline, Icons.person));
            break;
+-        case SettingsTabKey.printer:
+-          settingTabs
+-              .add(_TabInfo(tab, 'Printer', Icons.print_outlined, Icons.print));
+-          break;
+         case SettingsTabKey.about:
+           settingTabs
+               .add(_TabInfo(tab, 'About', Icons.info_outline, Icons.info));
+@@ -239,11 +243,10 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+         case SettingsTabKey.account:
+           children.add(const _Account());
+           break;
+-        case SettingsTabKey.printer:
+-          children.add(const _Printer());
+-          break;
          case SettingsTabKey.about:
 -          children.add(const _About());
 +          children.add(isWindows
@@ -350,7 +392,7 @@ index 77d445f..963c2a6 100644
            break;
        }
      }
-@@ -276,6 +292,39 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -276,6 +279,39 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -390,7 +432,208 @@ index 77d445f..963c2a6 100644
      return Scaffold(
        backgroundColor: Theme.of(context).colorScheme.background,
        body: _buildBlock(
-@@ -2725,7 +2774,7 @@ Widget _Card(
+@@ -559,7 +595,7 @@ class _GeneralState extends State<_General> {
+           kOptionOpenNewConnInTabs,
+           isServer: false,
+         ),
+-        Tooltip(
++        if (!isWindows) Tooltip(
+           message: translate('port-forward-mux-tip'),
+           child: _OptionCheckBox(
+             context,
+@@ -601,7 +637,7 @@ class _GeneralState extends State<_General> {
+             ),
+           ),
+       ],
+-      if (!isWeb && !bind.isCustomClient())
++      if (!isWindows && !isWeb && !bind.isCustomClient())
+         _OptionCheckBox(
+           context,
+           'Check for software update on startup',
+@@ -664,7 +700,7 @@ class _GeneralState extends State<_General> {
+       ));
+     }
+ 
+-    if (!bind.isDisableAccount()) {
++    if ((!isWindows || mainGetLocalBoolOptionSync(kOptionAllowAskForNoteAtEndOfConnection)) && !bind.isDisableAccount()) {
+       children.add(_OptionCheckBox(
+         context,
+         'note-at-conn-end-tip',
+@@ -1178,7 +1214,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+       return Column(
+         children: [
+           tfa,
+-          bot,
++          if (!isWindows || hasBot.value) bot,
+           trust,
+           if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
+             trustedDeviceExpiration(
+@@ -1259,10 +1295,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+             _OptionCheckBox(
+                 context, 'Enable keyboard/mouse', kOptionEnableKeyboard,
+                 enabled: enabled, fakeValue: fakeValue),
+-            if (isWindows)
+-              _OptionCheckBox(
+-                  context, 'Enable remote printer', kOptionEnableRemotePrinter,
+-                  enabled: enabled, fakeValue: fakeValue),
+             _OptionCheckBox(context, 'Enable clipboard', kOptionEnableClipboard,
+                 enabled: enabled, fakeValue: fakeValue),
+             _OptionCheckBox(
+@@ -2461,153 +2493,6 @@ class _CheckboxState extends State<_Checkbox> {
+   }
+ }
+ 
+-class _Printer extends StatefulWidget {
+-  const _Printer({super.key});
+-
+-  @override
+-  State<_Printer> createState() => __PrinterState();
+-}
+-
+-class __PrinterState extends State<_Printer> {
+-  @override
+-  Widget build(BuildContext context) {
+-    final scrollController = ScrollController();
+-    return ListView(controller: scrollController, children: [
+-      outgoing(context),
+-      incoming(context),
+-    ]).marginOnly(bottom: _kListViewBottomMargin);
+-  }
+-
+-  Widget outgoing(BuildContext context) {
+-    final isSupportPrinterDriver =
+-        bind.mainGetCommonSync(key: 'is-support-printer-driver') == 'true';
+-
+-    Widget tipOsNotSupported() {
+-      return Align(
+-        alignment: Alignment.topLeft,
+-        child: Text(translate('printer-os-requirement-tip')),
+-      ).marginOnly(left: _kCardLeftMargin);
+-    }
+-
+-    Widget tipClientNotInstalled() {
+-      return Align(
+-        alignment: Alignment.topLeft,
+-        child:
+-            Text(translate('printer-requires-installed-{$appName}-client-tip')),
+-      ).marginOnly(left: _kCardLeftMargin);
+-    }
+-
+-    Widget tipPrinterNotInstalled() {
+-      final failedMsg = ''.obs;
+-      platformFFI.registerEventHandler(
+-          'install-printer-res', 'install-printer-res', (evt) async {
+-        if (evt['success'] as bool) {
+-          setState(() {});
+-        } else {
+-          failedMsg.value = evt['msg'] as String;
+-        }
+-      }, replace: true);
+-      return Column(children: [
+-        Obx(
+-          () => failedMsg.value.isNotEmpty
+-              ? Offstage()
+-              : Align(
+-                  alignment: Alignment.topLeft,
+-                  child: Text(translate('printer-{$appName}-not-installed-tip'))
+-                      .marginOnly(bottom: 10.0),
+-                ),
+-        ),
+-        Obx(
+-          () => failedMsg.value.isEmpty
+-              ? Offstage()
+-              : Align(
+-                  alignment: Alignment.topLeft,
+-                  child: Text(failedMsg.value,
+-                          style: DefaultTextStyle.of(context)
+-                              .style
+-                              .copyWith(color: Colors.red))
+-                      .marginOnly(bottom: 10.0)),
+-        ),
+-        _Button('Install {$appName} Printer', () {
+-          failedMsg.value = '';
+-          bind.mainSetCommon(key: 'install-printer', value: '');
+-        })
+-      ]).marginOnly(left: _kCardLeftMargin, bottom: 2.0);
+-    }
+-
+-    Widget tipReady() {
+-      return Align(
+-        alignment: Alignment.topLeft,
+-        child: Text(translate('printer-{$appName}-ready-tip')),
+-      ).marginOnly(left: _kCardLeftMargin);
+-    }
+-
+-    final installed = bind.mainIsInstalled();
+-    // `is-printer-installed` may fail, but it's rare case.
+-    // Add additional error message here if it's really needed.
+-    final isPrinterInstalled =
+-        bind.mainGetCommonSync(key: 'is-printer-installed') == 'true';
+-
+-    final List<Widget> children = [];
+-    if (!isSupportPrinterDriver) {
+-      children.add(tipOsNotSupported());
+-    } else {
+-      children.addAll([
+-        if (!installed) tipClientNotInstalled(),
+-        if (installed && !isPrinterInstalled) tipPrinterNotInstalled(),
+-        if (installed && isPrinterInstalled) tipReady()
+-      ]);
+-    }
+-    return _Card(title: 'Outgoing Print Jobs', children: children);
+-  }
+-
+-  Widget incoming(BuildContext context) {
+-    onRadioChanged(String value) async {
+-      await bind.mainSetLocalOption(
+-          key: kKeyPrinterIncomingJobAction, value: value);
+-      setState(() {});
+-    }
+-
+-    PrinterOptions printerOptions = PrinterOptions.load();
+-    return _Card(title: 'Incoming Print Jobs', children: [
+-      _Radio(context,
+-          value: kValuePrinterIncomingJobDismiss,
+-          groupValue: printerOptions.action,
+-          label: 'Dismiss',
+-          onChanged: onRadioChanged),
+-      _Radio(context,
+-          value: kValuePrinterIncomingJobDefault,
+-          groupValue: printerOptions.action,
+-          label: 'use-the-default-printer-tip',
+-          onChanged: onRadioChanged),
+-      _Radio(context,
+-          value: kValuePrinterIncomingJobSelected,
+-          groupValue: printerOptions.action,
+-          label: 'use-the-selected-printer-tip',
+-          onChanged: onRadioChanged),
+-      if (printerOptions.printerNames.isNotEmpty)
+-        ComboBox(
+-          initialKey: printerOptions.printerName,
+-          keys: printerOptions.printerNames,
+-          values: printerOptions.printerNames,
+-          enabled: printerOptions.action == kValuePrinterIncomingJobSelected,
+-          onChanged: (value) async {
+-            await bind.mainSetLocalOption(
+-                key: kKeyPrinterSelected, value: value);
+-            setState(() {});
+-          },
+-        ).marginOnly(left: 10),
+-      _OptionCheckBox(
+-        context,
+-        'auto-print-tip',
+-        kKeyPrinterAllowAutoPrint,
+-        isServer: false,
+-        enabled: printerOptions.action != kValuePrinterIncomingJobDismiss,
+-      )
+-    ]);
+-  }
+-}
+-
+ class _About extends StatefulWidget {
+   const _About({Key? key}) : super(key: key);
+ 
+@@ -2725,7 +2610,7 @@ Widget _Card(
      children: [
        Flexible(
          child: SizedBox(
@@ -399,7 +642,7 @@ index 77d445f..963c2a6 100644
            child: Card(
              child: Column(
                children: [
-@@ -3106,7 +3155,7 @@ Widget _lock(
+@@ -3106,7 +2991,7 @@ Widget _lock(
          children: [
            Flexible(
              child: SizedBox(
@@ -409,14 +652,18 @@ index 77d445f..963c2a6 100644
                  child: ElevatedButton(
                    child: SizedBox(
 diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
-index 6440e55..da2b734 100644
+index 6440e55..cbc9645 100644
 --- a/flutter/lib/desktop/pages/desktop_tab_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
-@@ -18,8 +18,16 @@ class DesktopTabPage extends StatefulWidget {
+@@ -18,8 +18,20 @@ class DesktopTabPage extends StatefulWidget {
    @override
    State<DesktopTabPage> createState() => _DesktopTabPageState();
  
 +  static bool get usesSidebarSettings => isWindows && !bind.isIncomingOnly();
++  static Color shellColor(ThemeData theme) => theme.brightness == Brightness.dark
++      ? const Color(0xFF20272E) : const Color(0xFFEFF4F7);
++  static Color panelColor(ThemeData theme) => theme.brightness == Brightness.dark
++      ? const Color(0xFF161C22) : const Color(0xFFF9FBFC);
 +  static final settingsSection = ValueNotifier<SettingsTabKey?>(null);
 +
    static void onAddSetting(
@@ -429,6 +676,17 @@ index 6440e55..da2b734 100644
      try {
        DesktopTabController tabController = Get.find<DesktopTabController>();
        tabController.add(TabInfo(
+@@ -93,7 +105,9 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+   Widget build(BuildContext context) {
+     final tabWidget = Container(
+         child: Scaffold(
+-            backgroundColor: Theme.of(context).colorScheme.background,
++            backgroundColor: DesktopTabPage.usesSidebarSettings
++                ? DesktopTabPage.shellColor(Theme.of(context))
++                : Theme.of(context).colorScheme.background,
+             body: DesktopTab(
+               controller: tabController,
+               tail: Offstage(
 diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
 index eeb51b6..1c6742a 100644
 --- a/flutter/lib/desktop/pages/server_page.dart
@@ -527,8 +785,34 @@ index 665f2f7..4d63ccd 100644
  }
  
  class TabbarTheme extends ThemeExtension<TabbarTheme> {
+diff --git a/res/msi/Package/Components/RustDesk.wxs b/res/msi/Package/Components/RustDesk.wxs
+index c847ef5..48c4d10 100644
+--- a/res/msi/Package/Components/RustDesk.wxs
++++ b/res/msi/Package/Components/RustDesk.wxs
+@@ -73,9 +73,6 @@
+ 			<!-- VersionNT >= 603 means can't differentiate between Windows 8.1 and Windows 10.
+ 			Some msi packages reset the `VersionNT` value to 1000 on Windows 10.
+ 			https://www.advancedinstaller.com/user-guide/qa-OS-dependent-install.html -->
+-			<!-- Remote printer also works on Win8.1 in my test. -->
+-			<Custom Action="InstallPrinter" Before="InstallFinalize" Condition="VersionNT &gt;= 603 AND (PRINTER = 1 OR PRINTER = &quot;Y&quot; OR PRINTER = &quot;y&quot;)" />
+-			<Custom Action="InstallPrinter.SetParam" Before="InstallPrinter" Condition="VersionNT &gt;= 603" />
+ 
+ 			<!--Workaround of "fire:FirewallException". If Outbound="Yes" or Outbound="true", the following error occurs.-->
+ 			<!--ExecFirewallExceptions: Error 0x80070057: failed to add app to the authorized apps list-->
+diff --git a/res/msi/Package/UI/MyInstallDirDlg.wxs b/res/msi/Package/UI/MyInstallDirDlg.wxs
+index e4bad91..6e27e2b 100644
+--- a/res/msi/Package/UI/MyInstallDirDlg.wxs
++++ b/res/msi/Package/UI/MyInstallDirDlg.wxs
+@@ -25,7 +25,6 @@
+ 
+                 <Control Id="ChkBoxStartMenuShortcuts" Type="CheckBox" X="20" Y="140" Width="290" Height="17" Property="STARTMENUSHORTCUTS" CheckBoxValue="1" Text="!(loc.MyInstallDirDlgStartMenuShortcuts)" />
+                 <Control Id="ChkBoxDesktopShortcuts" Type="CheckBox" X="20" Y="160" Width="290" Height="17" Property="DESKTOPSHORTCUTS" CheckBoxValue="1" Text="!(loc.MyInstallDirDlgDesktopShortcuts)" />
+-                <Control Id="ChkBoxInstallPrinter" Type="CheckBox" X="20" Y="180" Width="290" Height="17" Property="PRINTER" CheckBoxValue="1" Text="!(loc.MyInstallDirDlgPrinter)" />
+             </Dialog>
+         </UI>
+     </Fragment>
 diff --git a/src/common.rs b/src/common.rs
-index 12916ab..67294e2 100644
+index 12916ab..aa1b4c6 100644
 --- a/src/common.rs
 +++ b/src/common.rs
 @@ -2516,6 +2516,17 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
@@ -539,9 +823,9 @@ index 12916ab..67294e2 100644
 +    #[cfg(windows)]
 +    {
 +        *config::APP_NAME.write().unwrap() = "ReachRemote".to_owned();
-+        config::OVERWRITE_SETTINGS.write().unwrap().insert(
-+            "approve-mode".to_owned(), "click".to_owned(),
-+        );
++        let mut overrides = config::OVERWRITE_SETTINGS.write().unwrap();
++        overrides.insert("approve-mode".to_owned(), "click".to_owned());
++        overrides.insert("enable-remote-printer".to_owned(), "N".to_owned());
 +    }
 +}
 +
@@ -549,3 +833,30 @@ index 12916ab..67294e2 100644
      #[cfg(debug_assertions)]
      if let Ok(data) = std::fs::read_to_string("./custom.txt") {
          read_custom_client(data.trim());
+diff --git a/src/lang/cn.rs b/src/lang/cn.rs
+index 1357a40..6b9355d 100644
+--- a/src/lang/cn.rs
++++ b/src/lang/cn.rs
+@@ -258,10 +258,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("Three-Finger vertically", "三指垂直滑动"),
+         ("Mouse Wheel", "鼠标滚轮"),
+         ("Two-Finger Move", "双指移动"),
+-        ("Canvas Move", "移动画布"),
++        ("Canvas Move", "移动远程画面"),
+         ("Pinch to Zoom", "双指缩放"),
+-        ("Canvas Zoom", "缩放画布"),
+-        ("Reset canvas", "重置画布"),
++        ("Canvas Zoom", "缩放远程画面"),
++        ("Reset canvas", "还原远程视图"),
+         ("No permission of file transfer", "没有文件传输权限"),
+         ("Note", "备注"),
+         ("Connection", "连接"),
+@@ -759,7 +759,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("whitelist_cidr_tip", "支持 CIDR 写法，例如 192.168.1.0/24"),
+         ("Continue", "继续"),
+         ("Browser didn't open? Use the url below to sign in.", "浏览器未打开？请使用下方网址登录。"),
+-        ("Lock canvas", "锁定画布"),
++        ("Lock canvas", "锁定远程视图"),
+         ("Sync clipboard between sessions", "在会话间同步剪贴板"),
+         ("sync-clipboard-between-sessions-tip", "在一个远程会话中复制的文本或图片也会发送到其他已连接会话的剪贴板。"),
+         ("terminal-clipboard-write-tip", "终端中的一个应用希望将文本复制到此设备的剪贴板。如果授权，此权限将适用于所有连接中的终端应用，直到您在设置中关闭为止。手动复制和粘贴不受影响。"),

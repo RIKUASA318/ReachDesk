@@ -14,12 +14,13 @@ using System.Windows.Forms;
 
 internal static class ReachUpdate {
     const int Build = BUILD_NUMBER;
+    const string ClientVersion = "REACH_VERSION";
     const string Repo = "RIKUASA318/ReachDesktop";
     const string Title = "Reach 远程 · 在线更新";
     const string Asset = "ReachRemote-x64.msi";
     static string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromMinutes(8) };
-    sealed class Release { public string tag_name { get; set; } public bool prerelease { get; set; } public bool draft { get; set; } }
+    sealed class Release { public string name { get; set; } public string tag_name { get; set; } public bool prerelease { get; set; } public bool draft { get; set; } }
 
     [STAThread]
     static int Main(string[] args) {
@@ -34,7 +35,7 @@ internal static class ReachUpdate {
             try { if (!mutex.WaitOne(0)) { if (!quiet && !probe) Show("另一个更新窗口正在运行。"); return 0; } }
             catch (AbandonedMutexException) { /* prior updater terminated */ }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-            Client.DefaultRequestHeaders.UserAgent.ParseAdd("ReachRemote-Updater/" + Build);
+            Client.DefaultRequestHeaders.UserAgent.ParseAdd("ReachRemote-Updater/" + ClientVersion);
             try { return Run(quiet, probe); }
             catch (OperationCanceledException) { return 0; }
             catch (Exception ex) {
@@ -57,10 +58,12 @@ internal static class ReachUpdate {
         if (!tag.Success || rel.draft || rel.prerelease) throw new Exception("发布渠道返回了未知版本。");
         int next = Int32.Parse(tag.Groups[1].Value);
         if (next < Build || (next == Build && !probe)) {
-            if (!quiet && !probe) Show("当前已是最新版本（构建 " + Build + "）。");
+            if (!quiet && !probe) Show("当前已是最新版本（" + ClientVersion + "）。");
             return 0;
         }
-        if (!probe && !Confirm("发现 Reach 远程更新：" + Build + " → " + next + "。\n现在下载安装包并验证发布签名？")) return 0;
+        var label = Regex.Match(rel.name ?? "", @"(?:^|\s)v?([0-9]+\.[0-9]+\.[0-9]+)$");
+        string update = label.Success ? ClientVersion + " → " + label.Groups[1].Value : "有新版本可用";
+        if (!probe && !Confirm("发现 Reach 远程更新：" + update + "。\n现在下载安装包并验证发布签名？")) return 0;
         string dir = Path.Combine(Path.GetTempPath(), "ReachUpdate-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try {

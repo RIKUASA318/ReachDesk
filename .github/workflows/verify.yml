@@ -35,7 +35,11 @@ jobs:
           $app = Get-ChildItem "$env:ProgramFiles/ReachRemote" -Filter ReachRemote.exe -Recurse | Select-Object -First 1
           if (!$app) { throw 'Installed application missing' }
           $version = (& $app.FullName --version | Out-String).Trim()
-          if ($version -notmatch '^1\.5\.4') { throw "Unexpected version $version" }
+          $info = $app.VersionInfo
+          $fileVersion = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $version -ne $fileVersion) {
+            throw "Client version $version does not match Windows file version $fileVersion"
+          }
           Write-Host "Installed $($app.FullName), version $version"
           Get-FileHash $package -Algorithm SHA256
   publish:

@@ -1,5 +1,6 @@
 """Open Settings and check the public update channel from the installed Reach UI."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import time
@@ -67,6 +68,14 @@ def open_update(check_assist=False, *, about=False):
         activate("设置")
         activate("关于")
         find_label("启动时检查更新", embedded=True)
+        version = subprocess.check_output([str(app), "--version"], text=True).strip()
+        if version != "1.5.4":  # Upstream CLI version in builds 5–8.
+            assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), version
+            version_control = find_label(version, embedded=True)
+            window = version_control.top_level_parent()
+            labels = [node.window_text() for node in window.descendants()]
+            for label in labels:
+                assert not any(old in label for old in ("Windows x64", "开源许可", "构建 ", "打印机", "Printer")), label
     activate("检查更新")
     end = time.monotonic() + 50
     while time.monotonic() < end:
