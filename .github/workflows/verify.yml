@@ -1,0 +1,34 @@
+name: Verify Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      run-id:
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  install:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: ReachRemote-x64
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run-id }}
+      - name: Install MSI and verify the application
+        shell: pwsh
+        run: |
+          $package = (Resolve-Path ReachRemote-x64.msi).Path
+          $process = Start-Process msiexec -ArgumentList "/i `"$package`" /qn /norestart /l*v install.log" -Wait -PassThru
+          if ($process.ExitCode -notin 0,3010) {
+            Get-Content install.log -Tail 80
+            throw "Installation failed ($($process.ExitCode))"
+          }
+          $app = Get-ChildItem "$env:ProgramFiles/ReachRemote" -Filter ReachRemote.exe -Recurse | Select-Object -First 1
+          if (!$app) { throw 'Installed application missing' }
+          $version = (& $app.FullName --version | Out-String).Trim()
+          if ($version -notmatch '^1\.5\.4') { throw "Unexpected version $version" }
+          Write-Host "Installed $($app.FullName), version $version"
+          Get-FileHash $package -Algorithm SHA256
