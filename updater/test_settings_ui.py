@@ -15,6 +15,7 @@ uia = Desktop(backend="uia")
 
 def find_label(label, *, embedded=False):
     end = time.monotonic() + 55
+    matches_seen = set()
     seen = 0
     observed = set()
     while time.monotonic() < end:
@@ -30,16 +31,18 @@ def find_label(label, *, embedded=False):
                     for known in ("本机设备", "连接伙伴设备", "开始协助", "复制设备码", "Reach 远程更新", "检查更新", "设置", "收藏设备"):
                         if known in name:
                             observed.add(known)
+                    if label in name and len(matches_seen) < 12:
+                        matches_seen.add((name.replace(label, "<label>")[:60], element.element_info.control_type))
                     if name == label or (embedded and label in name):
                         return element
             except (psutil.NoSuchProcess, OSError):
                 continue
         time.sleep(.7)
-    raise RuntimeError(f"Missing Reach control {label!r}; saw {seen} accessible elements with {sorted(observed)!r}")
+    raise RuntimeError(f"Missing Reach control {label!r}; saw {seen} accessible elements with {sorted(observed)!r}; candidates {ascii(sorted(matches_seen))}")
 
 
 def activate(label):
-    control = find_label(label)
+    control = find_label(label, embedded=True)
     try:
         control.invoke()
     except (AttributeError, NotImplementedError, NoPatternInterfaceError):
