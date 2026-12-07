@@ -125,7 +125,11 @@ jobs:
       with:
         path: reach-source
         persist-credentials: false
-    - run: git apply reach-source/reach.patch
+    - name: Apply Reach interface and update channel
+      run: |
+        git apply reach-source/reach.patch
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        python reach-source/updater/integrate.py . ${{ github.run_number }}
     - name: Restore bridge files
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
@@ -246,6 +250,12 @@ jobs:
       run: |-
         Rename-Item rustdesk/rustdesk.exe ReachRemote.exe
         Copy-Item reach-source/LICENCE rustdesk/LICENCE.txt
+        $verifier = "rustdesk/reach-verifier.exe"
+        curl.exe --retry 3 --fail --location --output $verifier https://github.com/sigstore/cosign/releases/download/v2.5.3/cosign-windows-amd64.exe
+        if ($LASTEXITCODE -or (Get-FileHash $verifier).Hash -ne '545d87e096cab55e213f25b6ec5c9a74c958f72d05182cee1cd53a4eb6c2e561') { throw 'Signature verifier integrity check failed' }
+        (Get-Content reach-source/updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER','${{ github.run_number }}') | Set-Content ReachUpdate.cs -Encoding utf8BOM
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:rustdesk/ReachUpdate.exe ReachUpdate.cs
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
         Set-Location res/msi
         python preprocess.py --arp -d ../../rustdesk --app-name ReachRemote
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
