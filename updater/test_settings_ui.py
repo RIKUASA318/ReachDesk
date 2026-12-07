@@ -13,9 +13,10 @@ win32 = Desktop(backend="win32")
 uia = Desktop(backend="uia")
 
 
-def find_label(label):
+def find_label(label, *, embedded=False):
     end = time.monotonic() + 55
     seen = 0
+    observed = set()
     while time.monotonic() < end:
         for window in win32.windows(class_name="FLUTTER_RUNNER_WIN32_WINDOW"):
             try:
@@ -25,12 +26,16 @@ def find_label(label):
                 elements = uia.window(handle=window.handle).descendants()
                 seen = max(seen, len(elements))
                 for element in elements:
-                    if element.window_text().strip() == label:
+                    name = element.window_text().strip()
+                    for known in ("本机设备", "连接伙伴设备", "开始协助", "复制设备码", "Reach 远程更新", "检查更新", "设置", "收藏设备"):
+                        if known in name:
+                            observed.add(known)
+                    if name == label or (embedded and label in name):
                         return element
             except (psutil.NoSuchProcess, OSError):
                 continue
         time.sleep(.7)
-    raise RuntimeError(f"Missing Reach control {label!r}; saw {seen} accessible elements")
+    raise RuntimeError(f"Missing Reach control {label!r}; saw {seen} accessible elements with {sorted(observed)!r}")
 
 
 def activate(label):
@@ -44,9 +49,10 @@ def activate(label):
 def open_update(check_assist=False):
     subprocess.Popen([str(app)])
     if check_assist:
-        find_label("本机设备码")
-        find_label("复制设备码")
-        find_label("连接伙伴设备")
+        activate("开始协助")
+        find_label("本机设备码", embedded=True)
+        find_label("复制设备码", embedded=True)
+        find_label("连接伙伴设备", embedded=True)
     activate("设置")
     activate("检查更新")
     end = time.monotonic() + 50
@@ -72,4 +78,4 @@ def dismiss_version_result(window):
 
 
 if __name__ == "__main__":
-    print("Settings button result:", dismiss_version_result(open_update()))
+    print("Settings button result:", dismiss_version_result(open_update(check_assist=int(os.environ["SOURCE_BUILD"]) >= 7)))

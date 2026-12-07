@@ -32,6 +32,8 @@ jobs:
           python -m pip install pywinauto==0.6.9 psutil
       - name: Check for updates from the installed client
         if: inputs.settings-only
+        env:
+          SOURCE_BUILD: ${{ inputs.from-build }}
         run: python updater/test_settings_ui.py
       - name: Exercise the shipped updater against the public channel
         if: inputs.settings-only == false
