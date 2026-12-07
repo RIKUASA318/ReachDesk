@@ -21,3 +21,5 @@ Windows 构建工作流固定了 RustDesk 源码提交，并应用仓库里的 r
 在 Windows 客户端打开「设置 → 常规 → 检查更新」。客户端比较 Reach 构建号，从 GitHub 正式发布渠道下载安装包，验证 Sigstore 签名、发布工作流身份、构建号、大小和 SHA-256。用户确认后，客户端再次检查远程会话状态，并调用 Windows Installer 就地升级。安装程序保留系统的权限确认界面。
 
 维护者在预览版通过 Windows 安装验证并包含 reach-update.txt 和 reach-update.sigstore.json 后，才将该版设为正式版和 Latest。只有这一操作会向用户推送更新。回滚需要发布更高构建号的修复版。签名由 GitHub Actions 使用短期身份完成，仓库中无需保存签名私钥。
+
+更新签名验证使用 [Sigstore Cosign 2.5.3](https://github.com/sigstore/cosign/tree/v2.5.3)，安装目录中的 reach-verifier.exe 为该项目发布的 Windows x64 二进制。其 Apache License 2.0 见 [updater/cosign-LICENSE.txt](updater/cosign-LICENSE.txt)。
