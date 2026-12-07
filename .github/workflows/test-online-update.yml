@@ -1,0 +1,30 @@
+name: Test published online upgrade
+on:
+  workflow_dispatch:
+    inputs:
+      from-build:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Install previous Reach build
+        env:
+          SOURCE_BUILD: ${{ inputs.from-build }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:SOURCE_BUILD -notmatch '^[1-9][0-9]*$') { throw 'Invalid source build' }
+          gh release download "preview-$env:SOURCE_BUILD" --pattern ReachRemote-x64.msi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Start-Process msiexec -ArgumentList '/i ReachRemote-x64.msi /qn /norestart' -Wait -PassThru
+          if ($p.ExitCode -notin 0,3010) { exit $p.ExitCode }
+          python -m pip install pywinauto==0.6.9
+      - name: Exercise the shipped updater against the public channel
+        run: python updater/test_upgrade.py

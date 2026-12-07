@@ -1,0 +1,49 @@
+"""Exercise only Reach's local installer dialogs on a disposable Windows runner."""
+import hashlib
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from pywinauto import Desktop
+
+app = Path(os.environ["ProgramFiles"]) / "ReachRemote"
+helper = app / "ReachUpdate.exe"
+digest = lambda p: hashlib.sha256(p.read_bytes()).digest()
+old_hash = digest(helper)
+desktop = Desktop(backend="win32")
+with tempfile.TemporaryDirectory() as temp:
+    copied = Path(temp) / helper.name
+    shutil.copyfile(helper, copied)
+    proc = subprocess.Popen([str(copied), "--root", str(app)])
+    def accept_prompt(expected):
+        deadline = time.monotonic() + 300
+        while time.monotonic() < deadline and proc.poll() is None:
+            for window in desktop.windows(process=proc.pid, class_name="#32770"):
+                labels = " ".join(w.window_text() for w in window.children(class_name="Static"))
+                if expected in labels:
+                    button = next(b for b in window.children(class_name="Button") if b.control_id() == 1)
+                    button.click()
+                    return
+                if labels and "更新未完成" in labels:
+                    raise RuntimeError(labels)
+            time.sleep(.3)
+        raise RuntimeError("Missing Reach prompt: " + expected)
+    accept_prompt("发现 Reach 远程更新")
+    accept_prompt("安装包已验证")
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline and proc.poll() is None:
+        for window in desktop.windows(process=proc.pid, class_name="#32770"):
+            labels = " ".join(w.window_text() for w in window.children(class_name="Static"))
+            if "更新未完成" in labels:
+                raise RuntimeError(labels)
+        time.sleep(.5)
+    if proc.wait(timeout=5) != 0 or digest(helper) == old_hash:
+        raise RuntimeError("The installed updater did not change to the new release")
+    proc = subprocess.Popen([str(helper)])
+    accept_prompt("当前已是最新版本")
+    if proc.wait(timeout=30) != 0:
+        raise RuntimeError("Current version check failed")
+print("Confirmed live signed download, in-place Windows upgrade and up-to-date result.")
