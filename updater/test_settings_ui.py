@@ -9,7 +9,6 @@ from pywinauto import Desktop
 from pywinauto.uia_defines import NoPatternInterfaceError
 
 app = Path(os.environ["ProgramFiles"]) / "ReachRemote" / "ReachRemote.exe"
-subprocess.Popen([str(app)])
 win32 = Desktop(backend="win32")
 uia = Desktop(backend="uia")
 
@@ -42,26 +41,35 @@ def activate(label):
         control.click_input()
 
 
-activate("设置")
-activate("检查更新")
-end = time.monotonic() + 50
-while time.monotonic() < end:
-    for window in win32.windows(class_name="#32770", title="Reach 远程 · 在线更新"):
-        labels = " ".join(w.window_text() for w in window.children(class_name="Static"))
-        buttons = window.children(class_name="Button")
-        if "发现 Reach 远程更新" in labels:
-            next(b for b in buttons if b.control_id() == 2).click()
-            print("Settings button opened a newer-build update offer.")
-            break
-        if "当前已是最新版本" in labels:
-            buttons[0].click()
-            print("Settings button verified the installed build is current.")
-            break
-        if "更新未完成" in labels:
-            raise RuntimeError("The Reach update check failed")
-    else:
+def open_update(check_assist=False):
+    subprocess.Popen([str(app)])
+    if check_assist:
+        find_label("本机设备码")
+        find_label("复制设备码")
+        find_label("连接伙伴设备")
+    activate("设置")
+    activate("检查更新")
+    end = time.monotonic() + 50
+    while time.monotonic() < end:
+        for window in win32.windows(class_name="#32770", title="Reach 远程 · 在线更新"):
+            proc = psutil.Process(window.process_id())
+            if proc.name().lower() == "reachupdate.exe":
+                return window
         time.sleep(.5)
-        continue
-    break
-else:
     raise RuntimeError("Settings check did not open the updater result")
+
+
+def dismiss_version_result(window):
+    labels = " ".join(w.window_text() for w in window.children(class_name="Static"))
+    buttons = window.children(class_name="Button")
+    if "发现 Reach 远程更新" in labels:
+        next(b for b in buttons if b.control_id() == 2).click()
+        return "newer"
+    if "当前已是最新版本" in labels:
+        buttons[0].click()
+        return "current"
+    raise RuntimeError("The Reach update check failed")
+
+
+if __name__ == "__main__":
+    print("Settings button result:", dismiss_version_result(open_update()))
