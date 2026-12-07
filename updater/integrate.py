@@ -14,6 +14,12 @@ for target in ("flutter/windows/runner/resources/app_icon.ico", "flutter/assets/
 for target in ("flutter/assets/icon.png", "flutter/assets/logo.png"):
     copyfile(branding / "ReachLink.png", root / target)
 
+msi_resources = root / "res/msi/Package/Resources"
+msi_resources.mkdir(exist_ok=True)
+for name in ("WixUIDialogBmp.bmp", "WixUIBannerBmp.bmp"):
+    copyfile(branding / name, msi_resources / name)
+
+
 def edit(path, old, new):
     file = root / path
     source = file.read_text(encoding="utf-8")
@@ -31,8 +37,6 @@ edit(conn, "if (mounted) _allPeersLoader.getAllPeers();", """if (mounted) {
           _allPeersLoader.getAllPeers();
           ReachUpdateSettings.checkOnStartup();
         }""")
-edit(conn, "            item('本机设备'", """            item('设置', Icons.settings_outlined, false, () => DesktopTabPage.onAddSetting()),
-            item('本机设备'""")
 edit(settings, "  safety,\n  network,", "  safety,\n  keyboard,\n  network,")
 edit(settings, "      SettingsTabKey.safety,","      SettingsTabKey.safety,\n    if (isWindows && !bind.isIncomingOnly()) SettingsTabKey.keyboard,")
 edit(settings, "        case SettingsTabKey.network:\n          settingTabs", """        case SettingsTabKey.keyboard:
