@@ -1,0 +1,94 @@
+diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
+index 71e3ede..d655a44 100644
+--- a/flutter/lib/desktop/pages/desktop_home_page.dart
++++ b/flutter/lib/desktop/pages/desktop_home_page.dart
+@@ -401,7 +401,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+                 Align(
+                   alignment: Alignment.centerLeft,
+                   child: Text(
+-                    translate("Your Desktop"),
++                    'Reach Remote · 本机设备',
+                     style: Theme.of(context).textTheme.titleLarge,
+                   ),
+                 ),
+diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
+index eeb51b6..5a065e2 100644
+--- a/flutter/lib/desktop/pages/server_page.dart
++++ b/flutter/lib/desktop/pages/server_page.dart
+@@ -1069,33 +1069,14 @@ class _CmControlPanel extends StatelessWidget {
+   }
+ 
+   buildUnAuthorized(BuildContext context) {
+-    final bool canElevate = bind.cmCanElevate();
+     final model = Provider.of<ServerModel>(context);
+-    final showElevation = canElevate &&
+-        model.showElevation &&
+-        client.type_() == ClientType.remote &&
+-        bind.mainGetBuildinOption(
+-                key: kOptionHideElevateButtonInAcceptWindow) !=
+-            'Y';
+     final showAccept = model.approveMode != 'password';
+     return Column(
+       mainAxisAlignment: MainAxisAlignment.end,
+       children: [
+-        Offstage(
+-          offstage: !showElevation || !showAccept,
+-          child: buildButton(context, color: Colors.green[700], onClick: () {
+-            handleAccept(context);
+-            handleElevate(context);
+-            windowManager.minimize();
+-          },
+-              text: 'Accept and Elevate',
+-              icon: Icon(
+-                Icons.security_rounded,
+-                color: Colors.white,
+-                size: 14,
+-              ),
+-              textColor: Colors.white,
+-              tooltip: 'accept_and_elevate_btn_tooltip'),
++        const Padding(
++          padding: EdgeInsets.only(bottom: 8),
++          child: Text('Reach Remote · 连接请求'),
+         ),
+         Row(
+           mainAxisAlignment: MainAxisAlignment.center,
+@@ -1111,7 +1092,7 @@ class _CmControlPanel extends StatelessWidget {
+                         handleAccept(context);
+                         windowManager.minimize();
+                       },
+-                      text: 'Accept',
++                      text: '允许本次连接',
+                       textColor: Colors.white,
+                     ),
+                   ],
+@@ -1123,7 +1104,7 @@ class _CmControlPanel extends StatelessWidget {
+                 color: Colors.transparent,
+                 border: Border.all(color: Colors.grey),
+                 onClick: handleDisconnect,
+-                text: 'Cancel',
++                text: '拒绝',
+                 textColor: null,
+               ),
+             ),
+diff --git a/src/common.rs b/src/common.rs
+index 12916ab..c8bb013 100644
+--- a/src/common.rs
++++ b/src/common.rs
+@@ -2516,6 +2516,17 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
+ }
+ 
+ pub fn load_custom_client() {
++    load_client_configuration();
++    #[cfg(windows)]
++    {
++        *config::APP_NAME.write().unwrap() = "ReachRemote".to_owned();
++        config::OVERWRITE_SETTINGS.write().unwrap().insert(
++            "approve-mode".to_owned(), "click".to_owned(),
++        );
++    }
++}
++
++fn load_client_configuration() {
+     #[cfg(debug_assertions)]
+     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
+         read_custom_client(data.trim());
