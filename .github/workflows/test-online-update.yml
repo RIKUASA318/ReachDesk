@@ -37,3 +37,11 @@ jobs:
       - name: Exercise the shipped updater against the public channel
         if: inputs.settings-only == false
         run: python updater/test_upgrade.py
+      - name: Save the installed About window on test failure
+        if: failure() && inputs.settings-only
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: reach-about-window
+          path: reach-about.png
+          if-no-files-found: ignore
+          retention-days: 2

@@ -88,8 +88,21 @@ def open_update(check_assist=False, *, about=False):
         version = subprocess.check_output([str(app), "--version"], text=True).strip()
         if version != "1.5.4":  # Upstream CLI version in builds 5–8.
             assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), version
-            version_control = find_label(version, embedded=True)
-            window = version_control.top_level_parent()
+            window = find_label("客户端版本", embedded=True).top_level_parent()
+            # Flutter SelectableText exposes its contents through UIA text/value patterns.
+            values = []
+            for node in window.descendants():
+                values.append(node.window_text())
+                try:
+                    values.append(node.iface_value.CurrentValue or "")
+                except (AttributeError, NoPatternInterfaceError):
+                    pass
+                try:
+                    values.append(node.iface_text.DocumentRange.GetText(-1) or "")
+                except (AttributeError, NoPatternInterfaceError):
+                    pass
+            window.capture_as_image().save("reach-about.png")
+            assert any(version in value for value in values), ascii(values)
             verify_window_colors(window)
             labels = [node.window_text() for node in window.descendants()]
             for label in labels:
