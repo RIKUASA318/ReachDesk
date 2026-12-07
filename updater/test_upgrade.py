@@ -37,12 +37,20 @@ with tempfile.TemporaryDirectory() as temp:
     observed = set()
     while time.monotonic() < deadline and proc.poll() is None:
         for w in desktop.windows(class_name="#32770"):
+            if w.window_text() not in ("ReachRemote", "Reach 远程 · 在线更新"):
+                continue
             details = " ".join(x.window_text() for x in w.children()
                                if x.class_name() in ("Static", "Button"))
             message = (w.window_text(), details)
             if message not in observed:
                 print(ascii(message), flush=True)
                 observed.add(message)
+            # Windows Installer asks to restart the local preview's tray on upgrade.
+            if w.window_text() == "ReachRemote" and "Automatically &close applications" in details:
+                buttons = w.children(class_name="Button")
+                next(b for b in buttons if "Automatically &close applications" in b.window_text()).click()
+                next(b for b in buttons if b.window_text() == "OK").click()
+                continue
             if w.process_id() == proc.pid and "请重启 Windows" in details:
                 next(b for b in w.children(class_name="Button") if b.control_id() == 1).click()
         for window in desktop.windows(process=proc.pid, class_name="#32770"):
