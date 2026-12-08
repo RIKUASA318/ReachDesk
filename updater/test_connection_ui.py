@@ -2,6 +2,7 @@
 import os
 import re
 import socket
+import time
 
 import win32clipboard
 from pywinauto.keyboard import send_keys
@@ -41,13 +42,26 @@ def connect_button():
 field = partner_field()
 field.click_input()
 send_keys("^a{BACKSPACE}")
-button_enabled = connect_button().is_enabled()
-if int(os.environ["SOURCE_BUILD"]) >= 10:
-    assert not button_enabled
-print("Empty partner field enables Connect:", button_enabled)
+def button_appearance():
+    # Flutter may expose the label as an enabled text node inside a disabled button.
+    # Capture the label plus button fill to check the actual visible state.
+    time.sleep(.45)
+    button = connect_button()
+    image = button.capture_as_image().convert("RGB")
+    return max(image.getcolors(image.width * image.height))[1]
+
+
+wait_until(5, .1, lambda: field.iface_value.CurrentValue == "")
+empty_color = button_appearance()
 paste("12          3456")
 wait_until(5, .1, lambda: field.iface_value.CurrentValue == "123 456")
-assert connect_button().is_enabled()
+filled_color = button_appearance()
+print("Connect button colors for empty and filled input:", empty_color, filled_color)
+if int(os.environ["SOURCE_BUILD"]) >= 10:
+    assert empty_color != filled_color
+    send_keys("^a{BACKSPACE}")
+    wait_until(5, .1, lambda: field.iface_value.CurrentValue == "")
+    assert button_appearance() == empty_color
 
 with socket.socket() as listener:
     listener.bind(("127.0.0.1", 0))
