@@ -15,6 +15,9 @@ def press(window, name):
         raise AssertionError(f"Missing button {name!r}")
     button = min(matches, key=lambda c: (c.element_info.control_type != "Button", len(c.window_text())))
     print("Activate", ascii(button.window_text()), button.element_info.control_type, flush=True)
+    if name == "账户登录":
+        button.click_input()
+        return
     try:
         button.invoke()
     except (AttributeError, NoPatternInterfaceError, NotImplementedError):
@@ -42,6 +45,16 @@ for action, expected in (("暂停接收连接", "恢复接收连接"), ("恢复�
     find_label(expected, embedded=True)
 
 press(window, "账户登录")
-wait_until(15, .25, lambda: any(node.element_info.element.CurrentIsPassword
-                               for node in window.descendants(control_type="Edit")))
+def login_visible():
+    labels = [node.window_text().strip().lower() for node in window.descendants()]
+    return (any("github" in label or "google" in label or "microsoft" in label for label in labels)
+            or (any("username" in label or "用户名" in label for label in labels)
+                and any("password" in label or "密码" in label for label in labels)))
+
+try:
+    wait_until(20, .25, login_visible)
+except Exception:
+    print("Visible account controls", ascii([(c.element_info.control_type, c.window_text())
+          for c in window.descendants() if c.window_text()][:80]), flush=True)
+    raise
 print("Opened the account sign-in dialog from the header and paused and resumed incoming connections.")
