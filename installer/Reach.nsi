@@ -1,4 +1,4 @@
-Unicode true
+﻿Unicode true
 RequestExecutionLevel user
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
@@ -9,7 +9,7 @@ BrandingText "Reach Remote"
 ManifestDPIAware true
 Icon "../branding/ReachLink.ico"
 !define MUI_ICON "../branding/ReachLink.ico"
-!define MUI_WELCOMEFINISHPAGE_BITMAP "../branding/SetupSidebar.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "..\branding\SetupSidebar.bmp"
 VIProductVersion "${REACH_VERSION}.0"
 VIAddVersionKey "ProductName" "Reach Remote"
 VIAddVersionKey "FileDescription" "Reach Remote Installer"

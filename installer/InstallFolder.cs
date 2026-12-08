@@ -32,7 +32,8 @@ internal static class InstallFolder {
         if ((File.GetAttributes(dir.FullName) & FileAttributes.ReparsePoint) != 0)
             throw new IOException("Choose a directory without junctions or symbolic links.");
         DirectorySecurity acl = dir.GetAccessControl();
-        if (!Trusted(acl.GetOwner(typeof(SecurityIdentifier)).Value))
+        var descriptor = new RawSecurityDescriptor(acl.GetSecurityDescriptorBinaryForm(), 0);
+        if (descriptor.DiscretionaryAcl == null || !Trusted(acl.GetOwner(typeof(SecurityIdentifier)).Value))
             throw new IOException("Choose a directory managed by Windows or Administrators.");
 
         var forbidden = FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership |
@@ -45,7 +46,8 @@ internal static class InstallFolder {
             if ((rule.PropagationFlags & PropagationFlags.InheritOnly) != 0) {
                 if (!leaf || rule.IdentityReference.Value == "S-1-3-0") continue;
             }
-            if ((rule.FileSystemRights & forbidden) != 0)
+            const int genericAllOrWrite = 0x10000000 | 0x40000000;
+            if ((rule.FileSystemRights & forbidden) != 0 || ((int)rule.FileSystemRights & genericAllOrWrite) != 0)
                 throw new IOException("Choose a directory where other users cannot replace the installed program.");
         }
     }
@@ -61,7 +63,7 @@ internal static class InstallFolder {
         if (path.EndsWith(@"\.", StringComparison.Ordinal)) path = path.Substring(0, path.Length - 1);
         path = path.TrimEnd('\\');
         if (path.Length < 4 || path[1] != ':' || path[2] != '\\' ||
-            path.IndexOfAny(new[] {'"', '*', '?', '<', '>', '|', '/', ';', '[', ']'}) >= 0 ||
+            path.IndexOfAny(new[] {'"', '*', '?', '<', '>', '|', '/'}) >= 0 ||
             path.Substring(2).Contains(":") || !String.Equals(Path.GetFullPath(path), path, StringComparison.OrdinalIgnoreCase))
             throw new IOException("Choose an absolute local folder.");
         var destination = new DirectoryInfo(path);

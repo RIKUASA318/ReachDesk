@@ -6,13 +6,11 @@ import win32con
 import win32event
 import win32process
 import time
-from pathlib import Path
 
-from test_settings_ui import dismiss_version_result, open_update
+from test_settings_ui import dismiss_version_result, install_dir, open_update
 from pywinauto import Desktop
 
-app = Path(os.environ["ProgramFiles"]) / "ReachRemote"
-helper = app / "ReachUpdate.exe"
+helper = install_dir / "ReachUpdate.exe"
 digest = lambda p: hashlib.sha256(p.read_bytes()).digest()
 old_hash = digest(helper)
 desktop = Desktop(backend="win32")

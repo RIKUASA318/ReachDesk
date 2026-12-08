@@ -279,7 +279,7 @@ jobs:
         if ($LASTEXITCODE -or (Get-FileHash $verifier).Hash -ne '545d87e096cab55e213f25b6ec5c9a74c958f72d05182cee1cd53a4eb6c2e561') { throw 'Signature verifier integrity check failed' }
         Move-Item ReachPairing.exe rustdesk/ReachPairing.exe
         Move-Item ReachUpdate.exe rustdesk/ReachUpdate.exe
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /out:reach-source/installer/ReachFolder.exe reach-source/installer/InstallFolder.cs
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /out:reach-source\installer\ReachFolder.exe .\reach-source\installer\InstallFolder.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         Copy-Item reach-source/installer/ReachFolder.exe res/msi/Package/Resources/ReachFolder.exe
         Set-Location res/msi

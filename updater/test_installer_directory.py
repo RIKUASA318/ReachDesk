@@ -21,7 +21,12 @@ assert Path(edit.window_text()) == Path(os.environ["ProgramFiles"]) / "ReachRemo
 edit.set_edit_text(str(target))
 app.top_window().capture_as_image().save("reach-setup-directory.png")
 next_button().click()
-wait_until(180, .5, lambda: "Finish" in next_button().window_text())
+try:
+    wait_until(120, .5, lambda: "Finish" in next_button().window_text())
+except Exception:
+    print(ascii([(w.window_text(), [(c.class_name(), c.window_text()) for c in w.descendants()])
+                 for w in app.windows()]))
+    raise
 app.top_window().capture_as_image().save("reach-setup-finish.png")
 next_button().click()
 app.wait_for_process_exit(timeout=20)

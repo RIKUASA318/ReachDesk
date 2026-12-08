@@ -9,7 +9,8 @@ import psutil
 from pywinauto import Desktop
 from pywinauto.uia_defines import NoPatternInterfaceError
 
-app = Path(os.environ["ProgramFiles"]) / "ReachRemote" / "ReachRemote.exe"
+install_dir = Path(os.environ.get("REACH_TEST_INSTALL_DIR", Path(os.environ["ProgramFiles"]) / "ReachRemote"))
+app = install_dir / "ReachRemote.exe"
 win32 = Desktop(backend="win32")
 uia = Desktop(backend="uia")
 
