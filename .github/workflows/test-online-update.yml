@@ -76,6 +76,13 @@ jobs:
       - name: Exercise partner input and reconnect to a loopback peer
         if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 9
         run: python updater/test_connection_ui.py
+      - name: Save the installed connection window
+        if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 21
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: reach-session-preview
+          path: reach-connecting.png
+          retention-days: 3
       - name: Check title bar sign-in and incoming connection controls
         if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 14
         run: python updater/test_account_ui.py

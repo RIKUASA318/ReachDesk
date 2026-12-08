@@ -1,0 +1,98 @@
+use std::time::{Duration, Instant};
+
+/// Decode every frame in dependency order. When several later frames are already
+/// available, spend less time copying superseded pictures into the UI.
+#[derive(Default)]
+pub(crate) struct Presenter {
+    last: Option<Instant>,
+}
+
+impl Presenter {
+    pub(crate) fn should_present(&mut self, waiting: usize, now: Instant) -> bool {
+        if waiting >= 2
+            && self.last.is_some_and(|last| now.duration_since(last) < Duration::from_millis(50))
+        {
+            return false;
+        }
+        self.last = Some(now);
+        true
+    }
+}
+
+/// Queue depth in time at the last requested frame rate. Ignore single frames
+/// and brief bursts. Only severe pressure changes the rate on the first sample.
+pub(crate) fn backlog_limit(
+    waiting: usize,
+    requested: usize,
+    sustainable: usize,
+    previous_pressure: &mut bool,
+) -> Option<usize> {
+    let rate = requested.min(sustainable).max(1);
+    let queued_ms = waiting.saturating_mul(1000) / rate;
+    let pressure = waiting >= 3 && queued_ms >= 150;
+    let sustained = *previous_pressure && pressure;
+    *previous_pressure = pressure;
+    if !pressure || (!sustained && queued_ms < 400) {
+        return None;
+    }
+    let reduced = if queued_ms >= 400 { rate / 2 } else { rate * 3 / 4 };
+    Some(reduced.max(5).min(rate))
+}
+
+/// A persistently delayed path needs a larger bitrate cut. Compare both latest
+/// observations to the same viewer's baseline, so a long-distance route with
+/// stable RTT or a single delayed packet cannot trigger this step.
+pub(crate) fn severe_congestion(older: u32, newer: u32, baseline: u32) -> bool {
+    older.min(newer).saturating_sub(baseline) >= 600
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn severe_congestion_needs_two_excess_delay_observations() {
+        assert!(!severe_congestion(800, 815, 800));
+        assert!(!severe_congestion(40, 900, 40));
+        assert!(!severe_congestion(900, 45, 40));
+        assert!(severe_congestion(780, 800, 90));
+    }
+
+    #[test]
+    fn quiet_desktop_and_first_and_last_frame_present_immediately() {
+        let mut p = Presenter::default();
+        let now = Instant::now();
+        assert!(p.should_present(12, now));
+        assert!(!p.should_present(4, now + Duration::from_millis(1)));
+        assert!(p.should_present(0, now + Duration::from_millis(2)));
+        assert!(p.should_present(0, now + Duration::from_millis(3)));
+    }
+
+    #[test]
+    fn sustained_backlog_still_updates_the_screen() {
+        let mut p = Presenter::default();
+        let start = Instant::now();
+        let painted: Vec<_> = (0..=150)
+            .filter(|ms| p.should_present(8, start + Duration::from_millis(*ms)))
+            .collect();
+        assert_eq!(painted, [0, 50, 100, 150]);
+    }
+
+    #[test]
+    fn normal_cadence_and_short_bursts_keep_the_requested_rate() {
+        let mut pressure = false;
+        for waiting in [0, 1, 5, 1, 6, 0] {
+            assert_eq!(backlog_limit(waiting, 30, 60, &mut pressure), None);
+        }
+    }
+
+    #[test]
+    fn persistent_or_severe_backlog_reduces_rate_without_exceeding_peer_capacity() {
+        let mut pressure = false;
+        assert_eq!(backlog_limit(5, 30, 60, &mut pressure), None);
+        assert_eq!(backlog_limit(5, 30, 60, &mut pressure), Some(22));
+        assert_eq!(backlog_limit(0, 22, 60, &mut pressure), None);
+        assert_eq!(backlog_limit(24, 60, 60, &mut pressure), Some(30));
+        assert_eq!(backlog_limit(10, 5, 2, &mut pressure), Some(2));
+    }
+}

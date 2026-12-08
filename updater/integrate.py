@@ -175,3 +175,9 @@ edit("flutter/pubspec.yaml", "version: 1.5.4+72", f"version: {version}+{build}")
 
 subprocess.run(["git", "apply", str(source_dir / "reach-ui.patch")], cwd=root, check=True)
 edit(settings, "SelectableText('REACH_VERSION')", f"SelectableText('{version}')")
+
+copyfile(source_dir / "session/pacing.rs", root / "src/reach_stream.rs")
+copyfile(source_dir / "session/reach_session.dart",
+         root / "flutter/lib/common/widgets/reach_session.dart")
+copyfile(source_dir / "session/reach_session_test.dart", root / "flutter/test/reach_session_test.dart")
+subprocess.run(["git", "apply", str(source_dir / "reach-session.patch")], cwd=root, check=True)

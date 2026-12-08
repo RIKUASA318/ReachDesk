@@ -1,0 +1,911 @@
+diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
+index a5c8c82..dbcc75d 100644
+--- a/flutter/lib/common.dart
++++ b/flutter/lib/common.dart
+@@ -1,4 +1,6 @@
+ import 'dart:async';
++import 'package:flutter_hbb/common/widgets/reach_session.dart';
++
+ import 'dart:convert';
+ import 'dart:math';
+ 
+@@ -888,8 +890,19 @@ class OverlayDialogManager {
+     return dialog.completer.future;
+   }
+ 
++  Widget reachProgressDialog(String title, String peer, VoidCallback onCancel,
++      {String? detail}) {
++    return CustomAlertDialog(
++      content: ReachConnectionProgress(brand: translate('Reach Remote'),
++          title: translate(title), peer: peer, detail: detail),
++      actions: [dialogButton('Cancel', onPressed: onCancel, isOutline: true)],
++      onCancel: onCancel,
++    );
++  }
++
+   String showLoading(String text,
+-      {bool clickMaskDismiss = false,
++      {String? reachPeer,
++      bool clickMaskDismiss = false,
+       bool showCancel = true,
+       VoidCallback? onCancel,
+       String? tag}) {
+@@ -905,6 +918,9 @@ class OverlayDialogManager {
+         }
+       }
+ 
++      if (isWindows && reachPeer != null && showCancel) {
++        return reachProgressDialog('Connecting to device', reachPeer, cancel);
++      }
+       return CustomAlertDialog(
+         content: Container(
+             constraints: const BoxConstraints(maxWidth: 240),
+diff --git a/flutter/lib/common/widgets/dialog.dart b/flutter/lib/common/widgets/dialog.dart
+index 23f527f..b51e370 100644
+--- a/flutter/lib/common/widgets/dialog.dart
++++ b/flutter/lib/common/widgets/dialog.dart
+@@ -1394,13 +1394,18 @@ void showElevationError(SessionID sessionId, String type, String title,
+ }
+ 
+ void showWaitAcceptDialog(SessionID sessionId, String type, String title,
+-    String text, OverlayDialogManager dialogManager) {
++    String text, OverlayDialogManager dialogManager, {String peerId = ''}) {
+   dialogManager.dismissAll();
+   dialogManager.show((setState, close, context) {
+     onCancel() {
+       closeConnection();
+     }
+ 
++    if (isWindows) {
++      // The detail can contain the device proof used for permanent pairing.
++      return dialogManager.reachProgressDialog('Waiting for approval', peerId,
++          onCancel, detail: translate(text));
++    }
+     return CustomAlertDialog(
+       title: null,
+       content: msgboxContent(type, title, text),
+diff --git a/flutter/lib/common/widgets/overlay.dart b/flutter/lib/common/widgets/overlay.dart
+index fc21ef8..32af7bd 100644
+--- a/flutter/lib/common/widgets/overlay.dart
++++ b/flutter/lib/common/widgets/overlay.dart
+@@ -562,7 +562,7 @@ class QualityMonitor extends StatelessWidget {
+   final QualityMonitorModel qualityMonitorModel;
+   QualityMonitor(this.qualityMonitorModel);
+ 
+-  Widget _row(String info, String? value, {Color? rightColor}) {
++  Widget _row(String info, String? value) {
+     return Row(
+       children: [
+         Expanded(
+@@ -575,7 +575,7 @@ class QualityMonitor extends StatelessWidget {
+         Expanded(
+             flex: 8,
+             child: AutoSizeText(value ?? '',
+-                style: TextStyle(color: rightColor ?? Colors.white),
++                style: const TextStyle(color: Colors.white),
+                 maxLines: 1)),
+       ],
+     );
+@@ -588,24 +588,34 @@ class QualityMonitor extends StatelessWidget {
+           builder: (context, qualityMonitorModel, child) => qualityMonitorModel
+                   .show
+               ? Container(
+-                  constraints: BoxConstraints(maxWidth: 200),
++                  constraints: const BoxConstraints(maxWidth: 228),
+                   padding: const EdgeInsets.all(8),
+-                  color: MyTheme.canvasColor.withAlpha(150),
++                  decoration: BoxDecoration(
++                    color: const Color(0xeb17292c),
++                    borderRadius: BorderRadius.circular(8),
++                  ),
+                   child: Column(
+                     crossAxisAlignment: CrossAxisAlignment.start,
+                     children: [
+-                      _row("Speed", qualityMonitorModel.data.speed ?? '-'),
+-                      _row("FPS", qualityMonitorModel.data.fps ?? '-'),
+-                      // let delay be 0 if fps is 0
+-                      _row(
+-                          "Delay",
+-                          "${qualityMonitorModel.data.delay == null ? '-' : (qualityMonitorModel.data.fps ?? "").replaceAll(' ', '').replaceAll('0', '').isEmpty ? 0 : qualityMonitorModel.data.delay}ms",
+-                          rightColor: Colors.green),
+-                      _row("Target Bitrate",
+-                          "${qualityMonitorModel.data.targetBitrate ?? '-'}kb"),
+-                      _row(
+-                          "Codec", qualityMonitorModel.data.codecFormat ?? '-'),
+-                      _row("Chroma", qualityMonitorModel.data.chroma ?? '-'),
++                      if (isWindows)
++                        _row(translate('Network path'),
++                            switch (qualityMonitorModel.parent.target?.ffiModel.direct) {
++                              true => translate('Direct Connection'),
++                              false => translate('Relay Connection'),
++                              null => '—',
++                            }),
++                      _row(translate('Network RTT'),
++                          (int.tryParse(qualityMonitorModel.data.delay ?? '') ?? 0) > 0
++                              ? '${qualityMonitorModel.data.delay} ms' : '—'),
++                      _row(translate('Receive rate'), qualityMonitorModel.data.speed ?? '—'),
++                      _row('FPS', qualityMonitorModel.data.fps ?? '—'),
++                      if (isWindows)
++                        _row(translate('Peak queued frames'), qualityMonitorModel.data.peakQueue ?? '—'),
++                      _row(translate('Target bitrate'),
++                          qualityMonitorModel.data.targetBitrate == null
++                            ? '—' : '${qualityMonitorModel.data.targetBitrate} kbps'),
++                      _row(translate('Video codec'), qualityMonitorModel.data.codecFormat ?? '—'),
++                      _row(translate('Chroma sampling'), qualityMonitorModel.data.chroma ?? '—'),
+                       if (qualityMonitorModel.webrtcTransport != null)
+                         _row("Transport",
+                             qualityMonitorModel.webrtcTransport!),
+diff --git a/flutter/lib/desktop/pages/remote_page.dart b/flutter/lib/desktop/pages/remote_page.dart
+index 15a6ce6..64664c7 100644
+--- a/flutter/lib/desktop/pages/remote_page.dart
++++ b/flutter/lib/desktop/pages/remote_page.dart
+@@ -193,7 +193,7 @@ class _RemotePageState extends State<RemotePage>
+     WidgetsBinding.instance.addPostFrameCallback((_) {
+       SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
+       _ffi.dialogManager
+-          .showLoading(translate('Connecting...'), onCancel: closeConnection);
++          .showLoading(translate('Connecting...'), reachPeer: widget.id, onCancel: closeConnection);
+     });
+     WakelockManager.enable(_uniqueKey);
+ 
+diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
+index 2830a9d..4090f64 100644
+--- a/flutter/lib/desktop/pages/server_page.dart
++++ b/flutter/lib/desktop/pages/server_page.dart
+@@ -1,6 +1,8 @@
+ // original cm window in Sciter version.
+ 
+ import 'dart:async';
++import 'package:flutter_hbb/common/widgets/reach_session.dart';
++
+ import 'dart:math';
+ import 'dart:io' as io;
+ 
+@@ -458,164 +460,42 @@ class _CmHeaderState extends State<_CmHeader>
+   @override
+   Widget build(BuildContext context) {
+     super.build(context);
+-    return Container(
+-      decoration: BoxDecoration(
+-        borderRadius: BorderRadius.circular(10.0),
+-        gradient: LinearGradient(
+-          begin: Alignment.topRight,
+-          end: Alignment.bottomLeft,
+-          colors: [
+-            Color(0xff00bfe1),
+-            Color(0xff0071ff),
+-          ],
+-        ),
+-      ),
+-      margin: EdgeInsets.symmetric(horizontal: 5.0, vertical: 10.0),
+-      padding: EdgeInsets.only(
+-        top: 10.0,
+-        bottom: 10.0,
+-        left: 10.0,
+-        right: 5.0,
+-      ),
+-      child: Row(
+-        crossAxisAlignment: CrossAxisAlignment.start,
+-        children: [
+-          _buildClientAvatar().marginOnly(right: 10.0),
+-          Expanded(
+-            child: Column(
+-              mainAxisAlignment: MainAxisAlignment.start,
+-              crossAxisAlignment: CrossAxisAlignment.start,
+-              children: [
+-                FittedBox(
+-                    child: Text(
+-                  client.name,
+-                  style: TextStyle(
+-                    color: Colors.white,
+-                    fontWeight: FontWeight.bold,
+-                    fontSize: 20,
+-                    overflow: TextOverflow.ellipsis,
+-                  ),
+-                  maxLines: 1,
+-                )),
+-                FittedBox(
+-                  child: Text(
+-                    "(${client.peerId})",
+-                    style: TextStyle(color: Colors.white, fontSize: 14),
+-                  ),
+-                ),
+-                if (client.type_() == ClientType.terminal)
+-                  FittedBox(
+-                    child: Text(
+-                      translate("Terminal"),
+-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+-                    ),
+-                  ),
+-                if (client.type_() == ClientType.file)
+-                  FittedBox(
+-                    child: Text(
+-                      translate("Transfer file"),
+-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+-                    ),
+-                  ),
+-                if (client.type_() == ClientType.camera)
+-                  FittedBox(
+-                    child: Text(
+-                      translate("View camera"),
+-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+-                    ),
+-                  ),
+-                if (client.portForward.isNotEmpty)
+-                  FittedBox(
+-                    child: Text(
+-                      "Port Forward: ${client.portForward}",
+-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+-                    ),
+-                  ),
+-                SizedBox(height: 10.0),
+-                FittedBox(
+-                    child: Row(
+-                  children: [
+-                    Text(
+-                      client.authorized
+-                          ? client.disconnected
+-                              ? translate("Disconnected")
+-                              : translate("Connected")
+-                          : "${translate("Request access to your device")}...",
+-                      style: TextStyle(color: Colors.white),
+-                    ).marginOnly(right: 8.0),
+-                    if (client.authorized)
+-                      Obx(
+-                        () => Text(
+-                          formatDurationToTime(
+-                            Duration(seconds: _time.value),
+-                          ),
+-                          style: TextStyle(color: Colors.white),
+-                        ),
+-                      )
+-                  ],
+-                ))
+-              ],
+-            ),
+-          ),
+-          Offstage(
+-            offstage: !client.authorized ||
+-                (client.type_() != ClientType.remote &&
+-                    client.type_() != ClientType.file &&
+-                    client.type_() != ClientType.camera),
+-            child: IconButton(
+-              onPressed: () => checkClickTime(client.id, () {
+-                if (client.type_() == ClientType.file) {
+-                  gFFI.chatModel.toggleCMFilePage();
+-                } else {
+-                  gFFI.chatModel
+-                      .toggleCMChatPage(MessageKey(client.peerId, client.id));
+-                }
+-              }),
+-              icon: SvgPicture.asset(client.type_() == ClientType.file
+-                  ? 'assets/file_transfer.svg'
+-                  : 'assets/chat2.svg'),
+-              splashRadius: kDesktopIconButtonSplashRadius,
+-            ),
+-          )
+-        ],
+-      ),
++    final type = client.type_();
++    final state = client.disconnected ? 'Session ended'
++        : client.authorized ? 'Assistance in progress' : 'Incoming request';
++    final mode = switch (type) {
++      ClientType.remote => translate('Remote desktop session'),
++      ClientType.file => translate('Transfer file'),
++      ClientType.camera => translate('View camera'),
++      ClientType.terminal => translate('Terminal'),
++      ClientType.portForward => '${translate("TCP tunneling")} · ${client.portForward}',
++    };
++    final showAction = client.authorized && !client.disconnected &&
++        (type == ClientType.file || type == ClientType.remote || type == ClientType.camera);
++    return ReachSessionIdentity(
++      state: translate(state), name: client.name, peer: client.peerId, mode: mode,
++      elapsed: client.authorized
++          ? Obx(() => Text(formatDurationToTime(Duration(seconds: _time.value))))
++          : null,
++      action: showAction ? IconButton(
++        tooltip: translate(type == ClientType.file ? 'Transfer file' : 'Chat'),
++        icon: Icon(type == ClientType.file ? Icons.folder_open : Icons.chat_bubble_outline),
++        onPressed: () => checkClickTime(client.id, () {
++          if (type == ClientType.file) {
++            gFFI.chatModel.toggleCMFilePage();
++          } else {
++            gFFI.chatModel.toggleCMChatPage(MessageKey(client.peerId, client.id));
++          }
++        }),
++      ) : null,
+     );
+   }
+ 
+   @override
+   bool get wantKeepAlive => true;
+-
+-  Widget _buildClientAvatar() {
+-    return buildAvatarWidget(
+-          avatar: client.avatar,
+-          size: 70,
+-          borderRadius: 15,
+-          fallback: _buildInitialAvatar(),
+-        ) ??
+-        _buildInitialAvatar();
+-  }
+-
+-  Widget _buildInitialAvatar() {
+-    return Container(
+-      width: 70,
+-      height: 70,
+-      alignment: Alignment.center,
+-      decoration: BoxDecoration(
+-        color: str2color(client.name),
+-        borderRadius: BorderRadius.circular(15.0),
+-      ),
+-      child: Text(
+-        client.name.isNotEmpty ? client.name[0] : '?',
+-        style: TextStyle(
+-          fontWeight: FontWeight.bold,
+-          color: Colors.white,
+-          fontSize: 55,
+-        ),
+-      ),
+-    );
+-  }
+ }
+ 
++
+ class _PrivilegeBoard extends StatefulWidget {
+   final Client client;
+ 
+@@ -626,80 +506,40 @@ class _PrivilegeBoard extends StatefulWidget {
+ }
+ 
+ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+-  late final client = widget.client;
++  Client get client => widget.client;
++
+   Widget buildPermissionIcon(bool enabled, IconData iconData,
+-      Function(bool)? onTap, String tooltipText,
++      Function(bool) onTap, String tooltipText, String label,
+       {required bool canModify}) {
+-    return Tooltip(
+-      message: "$tooltipText: ${enabled ? "ON" : "OFF"}",
+-      waitDuration: Duration.zero,
+-      child: Container(
+-        decoration: BoxDecoration(
+-          color: enabled
+-              ? (canModify ? MyTheme.accent : MyTheme.accent.withOpacity(0.6))
+-              : Colors.grey[700],
+-          borderRadius: BorderRadius.circular(10.0),
+-        ),
+-        padding: EdgeInsets.all(8.0),
+-        child: InkWell(
+-          onTap: canModify
+-              ? () =>
+-                  checkClickTime(widget.client.id, () => onTap?.call(!enabled))
+-              : null,
+-          child: Column(
+-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+-            children: [
+-              Expanded(
+-                child: Icon(
+-                  iconData,
+-                  color: Colors.white,
+-                ),
+-              ),
+-            ],
+-          ),
+-        ),
+-      ),
++    return ReachPermissionTile(
++      enabled: enabled, icon: iconData, label: translate(label), hint: tooltipText,
++      onTap: canModify
++          ? () => checkClickTime(widget.client.id, () => onTap(!enabled))
++          : null,
+     );
+   }
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final crossAxisCount = 4;
+-    final spacing = 10.0;
+     final canModifyPermission =
+-        bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) !=
+-            'N';
++        bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) != 'N';
+     return Container(
+-      width: double.infinity,
+-      height: 160.0,
+-      margin: EdgeInsets.all(5.0),
+-      padding: EdgeInsets.all(5.0),
++      width: double.infinity, height: 152,
++      margin: const EdgeInsets.fromLTRB(6, 3, 6, 4),
++      padding: const EdgeInsets.fromLTRB(9, 7, 9, 6),
+       decoration: BoxDecoration(
+-        borderRadius: BorderRadius.circular(10.0),
+-        color: Theme.of(context).colorScheme.background,
+-        boxShadow: [
+-          BoxShadow(
+-            color: Colors.black.withOpacity(0.2),
+-            spreadRadius: 1,
+-            blurRadius: 1,
+-            offset: Offset(0, 1.5),
+-          ),
+-        ],
++        color: Theme.of(context).colorScheme.surface,
++        border: Border.all(color: Theme.of(context).dividerColor),
++        borderRadius: BorderRadius.circular(12),
+       ),
+-      child: Column(
+-        crossAxisAlignment: CrossAxisAlignment.center,
+-        children: [
+-          Text(
+-            translate("Permissions"),
+-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+-            textAlign: TextAlign.center,
+-          ).marginOnly(left: 4.0, bottom: 8.0),
+-          Expanded(
+-            child: GridView.count(
+-              crossAxisCount: crossAxisCount,
+-              padding: EdgeInsets.symmetric(horizontal: spacing),
+-              mainAxisSpacing: spacing,
+-              crossAxisSpacing: spacing,
++      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
++          Text(translate('Session permissions'),
++              style: Theme.of(context).textTheme.labelLarge),
++          const SizedBox(height: 5),
++          Expanded(child: GridView(
++              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
++                  crossAxisCount: 4, mainAxisExtent: 45, mainAxisSpacing: 4, crossAxisSpacing: 4),
++              padding: EdgeInsets.zero,
+               children: client.type_() == ClientType.camera
+                   ? [
+                       buildPermissionIcon(
+@@ -714,7 +554,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.audio = enabled;
+                           });
+                         },
+-                        translate('Enable audio'),
++                        translate('Enable audio'), 'Audio',
+                         canModify: canModifyPermission,
+                       ),
+                       buildPermissionIcon(
+@@ -729,7 +569,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.recording = enabled;
+                           });
+                         },
+-                        translate('Enable recording session'),
++                        translate('Enable recording session'), 'Recording',
+                         canModify: canModifyPermission,
+                       ),
+                     ]
+@@ -746,7 +586,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.keyboard = enabled;
+                           });
+                         },
+-                        translate('Enable keyboard/mouse'),
++                        translate('Enable keyboard/mouse'), 'Keyboard & mouse',
+                         canModify: canModifyPermission,
+                       ),
+                       buildPermissionIcon(
+@@ -761,7 +601,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.clipboard = enabled;
+                           });
+                         },
+-                        translate('Enable clipboard'),
++                        translate('Enable clipboard'), 'Clipboard',
+                         canModify: canModifyPermission,
+                       ),
+                       buildPermissionIcon(
+@@ -776,7 +616,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.audio = enabled;
+                           });
+                         },
+-                        translate('Enable audio'),
++                        translate('Enable audio'), 'Audio',
+                         canModify: canModifyPermission,
+                       ),
+                       buildPermissionIcon(
+@@ -791,7 +631,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.file = enabled;
+                           });
+                         },
+-                        translate('Enable file copy and paste'),
++                        translate('Enable file copy and paste'), 'Copy files',
+                         canModify: canModifyPermission,
+                       ),
+                       buildPermissionIcon(
+@@ -806,7 +646,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.restart = enabled;
+                           });
+                         },
+-                        translate('Enable remote restart'),
++                        translate('Enable remote restart'), 'Restart',
+                         canModify: canModifyPermission,
+                       ),
+                       buildPermissionIcon(
+@@ -821,7 +661,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.recording = enabled;
+                           });
+                         },
+-                        translate('Enable recording session'),
++                        translate('Enable recording session'), 'Recording',
+                         canModify: canModifyPermission,
+                       ),
+                       // only windows support block input
+@@ -838,7 +678,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                               client.blockInput = enabled;
+                             });
+                           },
+-                          translate('Enable blocking user input'),
++                          translate('Enable blocking user input'), 'Block input',
+                           canModify: canModifyPermission,
+                         ),
+                       if (bind.mainSupportedPrivacyModeImpls() != '[]')
+@@ -854,7 +694,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                               client.privacyMode = enabled;
+                             });
+                           },
+-                          translate('Enable privacy mode'),
++                          translate('Enable privacy mode'), 'Privacy mode',
+                           canModify: canModifyPermission,
+                         )
+                     ],
+@@ -1126,9 +966,7 @@ class _CmControlPanelState extends State<_CmControlPanel> {
+             title: Text(translate('Always allow this computer')),
+             value: remember,
+             onChanged: confirming ? null : (value) => setState(() => remember = value == true),
+-          )
+-        else
+-          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(translate('Reach Remote · Connection request'))),
++          ),
+         Row(
+           mainAxisAlignment: MainAxisAlignment.center,
+           children: [
+diff --git a/flutter/lib/models/model.dart b/flutter/lib/models/model.dart
+index a4527db..5a11dae 100644
+--- a/flutter/lib/models/model.dart
++++ b/flutter/lib/models/model.dart
+@@ -271,6 +271,7 @@ class FfiModel with ChangeNotifier {
+     cachedPeerData.streamType = streamType;
+     _secure = secure;
+     _direct = direct;
++    parent.target?.qualityMonitorModel.resetSamples();
+     try {
+       var connectionType = ConnectionTypeState.find(peerId);
+       connectionType.setSecure(secure);
+@@ -952,7 +953,7 @@ class FfiModel with ChangeNotifier {
+       _restartReconnectDelayTimer = null;
+       reconnect(dialogManager, sessionId, false);
+     } else if (type == 'wait-remote-accept-nook') {
+-      showWaitAcceptDialog(sessionId, type, title, text, dialogManager);
++      showWaitAcceptDialog(sessionId, type, title, text, dialogManager, peerId: peerId);
+     } else if (type == 'on-uac' || type == 'on-foreground-elevated') {
+       showOnBlockDialog(sessionId, type, title, text, dialogManager);
+     } else if (type == 'wait-uac') {
+@@ -1123,7 +1124,7 @@ class FfiModel with ChangeNotifier {
+     clearPermissions();
+     dialogManager.dismissAll();
+     dialogManager.showLoading(translate('Connecting...'),
+-        onCancel: closeConnection);
++        reachPeer: parent.target?.id, onCancel: closeConnection);
+   }
+ 
+   Future<void> showRelayHintDialog(
+@@ -1191,7 +1192,10 @@ class FfiModel with ChangeNotifier {
+     // A second show under the same tag would orphan the first overlay: no dismiss can reach it.
+     clearWaitingForImage(dialogManager, sessionId);
+     dialogManager.show(
+-      (setState, close, context) => CustomAlertDialog(
++      (setState, close, context) => isWindows
++          ? dialogManager.reachProgressDialog('Receiving first picture',
++              parent.target?.id ?? '', onClose)
++          : CustomAlertDialog(
+           title: null,
+           content: SelectionArea(child: msgboxContent(type, title, text)),
+           actions: [
+@@ -3901,6 +3905,7 @@ class CursorModel with ChangeNotifier {
+ }
+ 
+ class QualityMonitorData {
++  String? peakQueue;
+   String? speed;
+   String? fps;
+   String? delay;
+@@ -3914,7 +3919,12 @@ class QualityMonitorModel with ChangeNotifier {
+ 
+   QualityMonitorModel(this.parent);
+   var _show = false;
+-  final _data = QualityMonitorData();
++  var _data = QualityMonitorData();
++
++  void resetSamples() {
++    _data = QualityMonitorData();
++    if (_show) notifyListeners();
++  }
+ 
+   bool get show => _show;
+   QualityMonitorData get data => _data;
+@@ -3967,6 +3977,10 @@ class QualityMonitorModel with ChangeNotifier {
+           _data.fps = null;
+         }
+       }
++      final peakQueue = evt['peak_queue'];
++      if (peakQueue is String && peakQueue.isNotEmpty) {
++        _data.peakQueue = peakQueue;
++      }
+       if (evt.containsKey('delay') && (evt['delay'] as String).isNotEmpty) {
+         _data.delay = evt['delay'];
+       }
+diff --git a/src/client.rs b/src/client.rs
+index 1558f4d..b5e526a 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -4008,6 +4008,7 @@ pub fn start_video_thread<F, T>(
+ {
+     let mut video_callback = video_callback;
+     let mut last_chroma = None;
++    let mut presenter = crate::reach_stream::Presenter::default();
+     let is_view_camera = session.is_view_camera();
+ 
+     std::thread::spawn(move || {
+@@ -4061,12 +4062,18 @@ pub fn start_video_thread<F, T>(
+                             let format_changed = handler.decoder.format() != format;
+                             match handler.handle_frame(vf, &mut pixelbuffer, &mut tmp_chroma) {
+                                 Ok(true) => {
+-                                    video_callback(
+-                                        display,
+-                                        &mut handler.rgb,
+-                                        handler.texture.texture,
+-                                        pixelbuffer,
+-                                    );
++                                    if format_changed {
++                                        presenter = crate::reach_stream::Presenter::default();
++                                    }
++                                    let waiting = video_queue.read().unwrap().len();
++                                    if presenter.should_present(waiting, std::time::Instant::now()) {
++                                        video_callback(
++                                            display,
++                                            &mut handler.rgb,
++                                            handler.texture.texture,
++                                            pixelbuffer,
++                                        );
++                                    }
+ 
+                                     // chroma
+                                     if tmp_chroma.is_some() && last_chroma != tmp_chroma {
+@@ -4125,6 +4132,7 @@ pub fn start_video_thread<F, T>(
+                         }
+                     }
+                     MediaData::Reset => {
++                        presenter = crate::reach_stream::Presenter::default();
+                         if let Some(handler) = video_handler.as_mut() {
+                             handler.reset(None);
+                         }
+diff --git a/src/client/helper.rs b/src/client/helper.rs
+index c4649a9..f2e6bd0 100644
+--- a/src/client/helper.rs
++++ b/src/client/helper.rs
+@@ -5,6 +5,7 @@ use std::collections::HashMap;
+ 
+ #[derive(Debug, Default)]
+ pub struct QualityStatus {
++    pub peak_queue: Option<usize>,
+     pub speed: Option<String>,
+     pub fps: HashMap<usize, i32>,
+     pub delay: Option<i32>,
+diff --git a/src/client/io_loop.rs b/src/client/io_loop.rs
+index 8356ae7..23ae864 100644
+--- a/src/client/io_loop.rs
++++ b/src/client/io_loop.rs
+@@ -415,7 +415,10 @@ impl<T: InvokeUiSession> Remote<T> {
+                             } else {
+                                 Some(self.video_format.clone())
+                             };
++                            let peak_queue = self.video_threads.values_mut()
++                                .map(|v| std::mem::take(&mut v.peak_queue)).max();
+                             self.handler.update_quality_status(QualityStatus {
++                                peak_queue,
+                                 speed: Some(speed),
+                                 fps,
+                                 chroma,
+@@ -1581,12 +1584,6 @@ impl<T: InvokeUiSession> Remote<T> {
+             custom_fps = 30;
+         }
+         let inactive_threshold = 15;
+-        let max_queue_len = self
+-            .video_threads
+-            .iter()
+-            .map(|v| v.1.video_queue.read().unwrap().len())
+-            .max()
+-            .unwrap_or_default();
+         let min_decode_fps = self
+             .video_threads
+             .iter()
+@@ -1607,6 +1604,7 @@ impl<T: InvokeUiSession> Remote<T> {
+         }
+         let last_auto_fps = self.last_auto_fps;
+         let displays = self.video_threads.keys().cloned().collect::<Vec<_>>();
++        let mut backlog_cap: Option<usize> = None;
+         let mut fps_trending = |display: usize| {
+             let thread = self.video_threads.get_mut(&display)?;
+             let ctl = &mut thread.fps_control;
+@@ -1614,8 +1612,16 @@ impl<T: InvokeUiSession> Remote<T> {
+             let decode_fps = thread.decode_fps.read().unwrap().clone()?;
+             let last_auto_fps = last_auto_fps.clone().unwrap_or(custom_fps as _);
+             if ctl.inactive_counter > inactive_threshold {
++                ctl.previous_pressure = false;
+                 return None;
+             }
++            if let Some(cap) = crate::reach_stream::backlog_limit(
++                len, last_auto_fps, limited_fps.min(decode_fps), &mut ctl.previous_pressure,
++            ) {
++                backlog_cap = Some(backlog_cap.map_or(cap, |previous| previous.min(cap)));
++                ctl.idle_counter = 0;
++                return Some(false);
++            }
+             if len > 1 && last_auto_fps > limited_fps || len > std::cmp::max(1, decode_fps / 2) {
+                 ctl.idle_counter = 0;
+                 return Some(false);
+@@ -1637,8 +1643,11 @@ impl<T: InvokeUiSession> Remote<T> {
+         if last_auto_fps.is_none() || should_decrease || should_increase {
+             // limited_fps to ensure decoding is faster than encoding
+             let mut auto_fps = limited_fps;
+-            if should_decrease && limited_fps < max_queue_len {
+-                auto_fps = limited_fps / 2;
++            if should_decrease {
++                auto_fps = auto_fps.min(last_auto_fps.unwrap_or(custom_fps));
++                if let Some(cap) = backlog_cap {
++                    auto_fps = auto_fps.min(cap);
++                }
+             }
+             if auto_fps < 1 {
+                 auto_fps = 1;
+@@ -1741,6 +1750,9 @@ impl<T: InvokeUiSession> Remote<T> {
+                             .ok();
+                     } else {
+                         let video_queue = thread.video_queue.read().unwrap();
++                        thread.peak_queue = thread.peak_queue.max(
++                            (video_queue.len() + 1).min(video_queue.capacity()),
++                        );
+                         if video_queue.force_push(vf).is_some() {
+                             drop(video_queue);
+                             self.handler.refresh_video(display as _);
+@@ -2929,6 +2941,7 @@ impl<T: InvokeUiSession> Remote<T> {
+         let frame_count = Arc::new(RwLock::new(0));
+         let discard_queue = Arc::new(RwLock::new(false));
+         let video_thread = VideoThread {
++            peak_queue: 0,
+             video_queue: video_queue.clone(),
+             video_sender,
+             decode_fps: decode_fps.clone(),
+@@ -3172,6 +3185,7 @@ impl RemoveJob {
+ 
+ #[derive(Debug, Default)]
+ struct FpsControl {
++    previous_pressure: bool,
+     refresh_times: usize,
+     last_refresh_instant: Option<Instant>,
+     idle_counter: usize,
+@@ -3179,6 +3193,7 @@ struct FpsControl {
+ }
+ 
+ struct VideoThread {
++    peak_queue: usize,
+     video_queue: Arc<RwLock<ArrayQueue<VideoFrame>>>,
+     video_sender: MediaSender,
+     decode_fps: Arc<RwLock<Option<usize>>>,
+@@ -3269,6 +3284,7 @@ mod tests {
+         remote.video_threads.insert(
+             0,
+             VideoThread {
++                peak_queue: 0,
+                 video_queue: Arc::new(RwLock::new(ArrayQueue::new(client::VIDEO_QUEUE_SIZE))),
+                 video_sender,
+                 decode_fps: Arc::new(RwLock::new(Some(23))),
+diff --git a/src/flutter.rs b/src/flutter.rs
+index 31e6582..2589dc7 100644
+--- a/src/flutter.rs
++++ b/src/flutter.rs
+@@ -719,6 +719,7 @@ impl InvokeUiSession for FlutterHandler {
+         self.push_event(
+             "update_quality_status",
+             &[
++                ("peak_queue", &status.peak_queue.map_or(NULL, |it| it.to_string())),
+                 ("speed", &status.speed.map_or(NULL, |it| it)),
+                 (
+                     "fps",
+diff --git a/src/lang/cn.rs b/src/lang/cn.rs
+index 0a0743f..d96c015 100644
+--- a/src/lang/cn.rs
++++ b/src/lang/cn.rs
+@@ -1,6 +1,27 @@
+ lazy_static::lazy_static! {
+ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+     [
++        ("Connecting to device", "正在连接设备"),
++        ("Waiting for approval", "等待对方允许"),
++        ("Receiving first picture", "已连接，正在接收首帧"),
++        ("Incoming request", "新的协助请求"),
++        ("Session ended", "协助已结束"),
++        ("Assistance in progress", "正在远程协助"),
++        ("Remote desktop session", "桌面控制"),
++        ("Session permissions", "本次协助权限"),
++        ("Keyboard & mouse", "键鼠"),
++        ("Copy files", "复制文件"),
++        ("Clipboard", "剪贴板"),
++        ("Audio", "声音"),
++        ("Restart", "重启"),
++        ("Block input", "屏蔽输入"),
++        ("Network path", "连接方式"),
++        ("Network RTT", "网络往返"),
++        ("Receive rate", "接收速度"),
++        ("Peak queued frames", "排队峰值（帧）"),
++        ("Target bitrate", "目标码率"),
++        ("Video codec", "编码格式"),
++        ("Chroma sampling", "色度采样"),
+         ("Reach Remote", "Reach 远程"),
+         ("My devices", "我的设备"),
+         ("All devices", "全部设备"),
+diff --git a/src/lang/ja.rs b/src/lang/ja.rs
+index 3252509..f74ee2a 100644
+--- a/src/lang/ja.rs
++++ b/src/lang/ja.rs
+@@ -1,6 +1,27 @@
+ lazy_static::lazy_static! {
+ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+     [
++        ("Connecting to device", "デバイスに接続中"),
++        ("Waiting for approval", "相手の許可を待っています"),
++        ("Receiving first picture", "接続済み・最初の画面を受信中"),
++        ("Incoming request", "接続リクエスト"),
++        ("Session ended", "セッション終了"),
++        ("Assistance in progress", "リモート操作中"),
++        ("Remote desktop session", "デスクトップ操作"),
++        ("Session permissions", "このセッションの権限"),
++        ("Keyboard & mouse", "キー・マウス"),
++        ("Copy files", "ファイルコピー"),
++        ("Clipboard", "クリップボード"),
++        ("Audio", "音声"),
++        ("Restart", "再起動"),
++        ("Block input", "入力ブロック"),
++        ("Network path", "接続経路"),
++        ("Network RTT", "往復時間"),
++        ("Receive rate", "受信速度"),
++        ("Peak queued frames", "待機フレーム最大数"),
++        ("Target bitrate", "目標ビットレート"),
++        ("Video codec", "コーデック"),
++        ("Chroma sampling", "色差形式"),
+         ("Reach Remote", "Reach リモート"),
+         ("My devices", "マイデバイス"),
+         ("All devices", "すべてのデバイス"),
+diff --git a/src/lib.rs b/src/lib.rs
+index e35f646..5b17efb 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -19,6 +19,7 @@ mod lan;
+ mod rendezvous_mediator;
+ #[cfg(not(any(target_os = "ios")))]
+ pub use self::rendezvous_mediator::*;
++mod reach_stream;
+ /// cbindgen:ignore
+ pub mod common;
+ #[cfg(not(any(target_os = "ios")))]
+diff --git a/src/server/video_qos.rs b/src/server/video_qos.rs
+index 96ffa63..90c77b7 100644
+--- a/src/server/video_qos.rs
++++ b/src/server/video_qos.rs
+@@ -228,6 +228,15 @@ impl UserDelay {
+         if !self.needs_bitrate_reduction() {
+             return None;
+         }
++        if let (Some(&older), Some(&newer), Some(baseline)) = (
++            self.delay_history.iter().rev().nth(1),
++            self.delay_history.back(),
++            self.rtt_calculator.get_rtt(),
++        ) {
++            if crate::reach_stream::severe_congestion(older, newer, baseline) {
++                return Some(0.5);
++            }
++        }
+         let excess = self.avg_delay();
+         let confirmed = self.consecutive_bad_samples >= 3;
+         Some(if excess < 200 {

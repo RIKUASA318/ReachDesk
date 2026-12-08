@@ -8,7 +8,7 @@ import win32clipboard
 from pywinauto.keyboard import send_keys
 from pywinauto.timings import wait_until
 
-from test_settings_ui import activate, find_label, win32
+from test_settings_ui import activate, find_label, uia, win32
 
 
 def paste(text):
@@ -77,8 +77,17 @@ with socket.socket() as listener:
         send_keys("{ENTER}")
         # Only this runner can reach the test endpoint. Closing the peer simulates a dropped link.
         conn, _ = listener.accept()
-        conn.close()
         remote = win32.window(title_re=re.escape(address) + ".*")
+        with conn:
+            if int(os.environ["SOURCE_BUILD"]) >= 21:
+                remote.wait("visible", timeout=12)
+                controls = uia.window(handle=remote.handle)
+                wait_until(8, .2, lambda: any(
+                    "正在连接设备" in node.window_text() or "Connecting to device" in node.window_text()
+                    for node in controls.descendants()
+                ))
+                if attempt == 0:
+                    remote.capture_as_image().save("reach-connecting.png")
         remote.wait("visible", timeout=15)
         remote.close()
         remote.wait_not("visible", timeout=15)

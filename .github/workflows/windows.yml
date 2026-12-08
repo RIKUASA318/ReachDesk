@@ -24,6 +24,10 @@ jobs:
         persist-credentials: false
     - name: Verify per-host device proofs and replay rejection
       run: cargo test --locked --manifest-path pairing/Cargo.toml
+    - name: Test frame pacing and network backoff
+      run: |
+        rustc --edition=2021 --test session/pacing.rs -o "$RUNNER_TEMP/reach-stream-tests"
+        "$RUNNER_TEMP/reach-stream-tests"
   bridge:
     runs-on: ${{ matrix.job.os }}
     strategy:
@@ -227,6 +231,11 @@ jobs:
         # Windows: build RustDesk
         # --hwcodec is shared by all Windows targets; per-target extras (e.g. --vram) come from the matrix
         python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec ${{ matrix.job.build-args }}
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        Push-Location flutter
+        flutter test --no-pub test/reach_session_test.dart
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        Pop-Location
         mv ./flutter/build/windows/${{ matrix.job.flutter-arch }}/runner/Release ./rustdesk
 
         # Download usbmmidd_v2.zip and extract it to ./rustdesk
