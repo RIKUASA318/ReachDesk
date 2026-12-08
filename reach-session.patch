@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
-index a5c8c82..dbcc75d 100644
+index a5c8c82..df9f8e4 100644
 --- a/flutter/lib/common.dart
 +++ b/flutter/lib/common.dart
 @@ -1,4 +1,6 @@
@@ -13,7 +13,7 @@ index a5c8c82..dbcc75d 100644
      return dialog.completer.future;
    }
  
-+  Widget reachProgressDialog(String title, String peer, VoidCallback onCancel,
++  CustomAlertDialog reachProgressDialog(String title, String peer, VoidCallback onCancel,
 +      {String? detail}) {
 +    return CustomAlertDialog(
 +      content: ReachConnectionProgress(brand: translate('Reach Remote'),
