@@ -39,6 +39,15 @@ jobs:
       - name: Verify interactive installer languages
         if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 16
         run: python updater/test_installer_language.py
+      - name: Save installed Windows settings previews
+        if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 16
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: reach-settings-preview
+          path: |
+            reach-general.png
+            reach-security.png
+          retention-days: 3
       - name: Select Chinese for the Chinese UI regression suite
         shell: pwsh
         run: |
