@@ -12,6 +12,8 @@ version = (source_dir / "VERSION").read_text().strip()
 if not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version):
     raise ValueError("Expected a three-part Reach release version")
 
+copyfile(source_dir / "pairing/proof.rs", root / "src/reach_pairing_proof.rs")
+
 # The runner, tray and MSI shortcuts resolve their icon from different files.
 for target in ("flutter/windows/runner/resources/app_icon.ico", "flutter/assets/icon.ico",
                "res/icon.ico", "res/tray-icon.ico"):
@@ -133,6 +135,12 @@ pub async fn reach_update_idle() -> ResultType<bool> {
 
 pub fn get_id() -> String {""")
 edit("src/core_main.rs", '        if args[0] == "--version" {', '''        #[cfg(windows)]
+        if args[0] == "--reach-pairing-check" {
+            let ok = args.len() == 4 && args[1].parse::<i32>().ok().map_or(false, |id|
+                crate::ipc::reach_pairing_check(id, args[2].clone(), args[3].clone()).unwrap_or(false));
+            std::process::exit(if ok { 0 } else { 2 });
+        }
+        #[cfg(windows)]
         if args[0] == "--reach-update-idle" {
             std::process::exit(if crate::ipc::reach_update_idle().unwrap_or(false) { 0 } else { 2 });
         }

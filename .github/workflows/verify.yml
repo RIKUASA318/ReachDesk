@@ -65,6 +65,11 @@ jobs:
           if ($env:PREVIOUS_VERSION -and [version]$version -le [version]$env:PREVIOUS_VERSION) {
             throw "Upgrade failed: $env:PREVIOUS_VERSION to $version"
           }
+          if ([version]$version -ge [version]'1.5.13') {
+            if (!(Test-Path (Join-Path $app.DirectoryName 'ReachPairing.exe'))) { throw 'Pairing tool missing' }
+            $probe = Start-Process $app.FullName -ArgumentList @('--reach-pairing-check','1234567',('a' * 64),'123456') -PassThru
+            if (!$probe.WaitForExit(12000) -or $probe.ExitCode -ne 2) { throw 'Pairing must require a matching pending request' }
+          }
           Write-Host "Installed $($app.FullName), version $version"
           Get-FileHash $package -Algorithm SHA256
   publish:

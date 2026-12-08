@@ -405,7 +405,7 @@ index 71e3ede..f0e24c3 100644
                    ),
                  ),
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 77d445f..d20a70c 100644
+index 77d445f..681655f 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -16,7 +16,6 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
@@ -600,7 +600,27 @@ index 77d445f..d20a70c 100644
        children.add(_OptionCheckBox(
          context,
          'note-at-conn-end-tip',
-@@ -1178,7 +1220,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1047,6 +1089,19 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+               child: Column(children: [
+                 permissions(context),
+                 password(context),
++                if (isWindows && bind.mainIsInstalled())
++                  _Card(title: '已授权电脑', children: [
++                    Padding(padding: const EdgeInsets.symmetric(horizontal: _kContentHMargin),
++                      child: const Text('首次来访时可在本机选择「始终允许这台电脑」。撤销后，下次连接需要重新确认。')),
++                    _Button('管理已授权电脑', () async {
++                      try {
++                        final folder = File(Platform.resolvedExecutable).parent;
++                        await Process.run('${folder.path}/ReachPairing.exe', ['manage']);
++                      } on ProcessException {
++                        showToast('无法打开本机授权窗口，请检查安装。');
++                      }
++                    }, enabled: !locked),
++                  ]),
+                 _Card(title: '2FA', children: [tfa()]),
+                 if (!isChangeIdDisabled())
+                   _Card(title: 'ID', children: [changeId()]),
+@@ -1178,7 +1233,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
        return Column(
          children: [
            tfa,
@@ -609,7 +629,7 @@ index 77d445f..d20a70c 100644
            trust,
            if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
              trustedDeviceExpiration(
-@@ -1259,10 +1301,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1259,10 +1314,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable keyboard/mouse', kOptionEnableKeyboard,
                  enabled: enabled, fakeValue: fakeValue),
@@ -620,7 +640,7 @@ index 77d445f..d20a70c 100644
              _OptionCheckBox(context, 'Enable clipboard', kOptionEnableClipboard,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(
-@@ -2461,153 +2499,6 @@ class _CheckboxState extends State<_Checkbox> {
+@@ -2461,153 +2512,6 @@ class _CheckboxState extends State<_Checkbox> {
    }
  }
  
@@ -774,7 +794,7 @@ index 77d445f..d20a70c 100644
  class _About extends StatefulWidget {
    const _About({Key? key}) : super(key: key);
  
-@@ -2725,7 +2616,7 @@ Widget _Card(
+@@ -2725,7 +2629,7 @@ Widget _Card(
      children: [
        Flexible(
          child: SizedBox(
@@ -783,7 +803,7 @@ index 77d445f..d20a70c 100644
            child: Card(
              child: Column(
                children: [
-@@ -3106,7 +2997,7 @@ Widget _lock(
+@@ -3106,7 +3010,7 @@ Widget _lock(
          children: [
            Flexible(
              child: SizedBox(
@@ -879,10 +899,80 @@ index 6440e55..6d54048 100644
      return isMacOS || kUseCompatibleUiMode
          ? tabWidget
 diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
-index eeb51b6..1c6742a 100644
+index eeb51b6..8764143 100644
 --- a/flutter/lib/desktop/pages/server_page.dart
 +++ b/flutter/lib/desktop/pages/server_page.dart
-@@ -1069,33 +1069,14 @@ class _CmControlPanel extends StatelessWidget {
+@@ -2,6 +2,7 @@
+ 
+ import 'dart:async';
+ import 'dart:math';
++import 'dart:io' as io;
+ 
+ import 'package:flutter/material.dart';
+ import 'package:flutter_hbb/common/widgets/audio_input.dart';
+@@ -377,7 +378,9 @@ Widget buildConnectionCard(Client client) {
+         Expanded(
+           child: Align(
+             alignment: Alignment.bottomCenter,
+-            child: _CmControlPanel(client: client),
++            child: _CmControlPanel(
++                key: ValueKey((client.id, client.peerId, client.reachPairKey, client.authorized)),
++                client: client),
+           ),
+         )
+       ],
+@@ -865,11 +868,48 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+ 
+ const double buttonBottomMargin = 8;
+ 
+-class _CmControlPanel extends StatelessWidget {
++class _CmControlPanel extends StatefulWidget {
+   final Client client;
+-
+   const _CmControlPanel({Key? key, required this.client}) : super(key: key);
+ 
++  @override
++  State<_CmControlPanel> createState() => _CmControlPanelState();
++}
++
++class _CmControlPanelState extends State<_CmControlPanel> {
++  Client get client => widget.client;
++  bool remember = false;
++  bool confirming = false;
++
++  Future<void> acceptRequest(BuildContext context, bool canRemember) async {
++    if (confirming) return;
++    if (remember && canRemember) {
++      final key = client.reachPairKey;
++      final id = client.id;
++      final peer = client.peerId;
++      setState(() => confirming = true);
++      try {
++        final folder = io.File(io.Platform.resolvedExecutable).parent;
++        final approval = await io.Process.run('${folder.path}/ReachPairing.exe',
++            ['add', key, peer, id.toString()]);
++        if (!mounted || approval.exitCode != 0) return;
++        final model = Provider.of<ServerModel>(context, listen: false);
++        if (!model.clients.any((pending) => pending.id == id &&
++            pending.peerId == peer && pending.reachPairKey == key &&
++            !pending.authorized && !pending.disconnected)) return;
++      } on io.ProcessException {
++        showToast('无法打开本机授权窗口，请检查 Reach 安装。');
++        return;
++      } finally {
++        if (mounted) setState(() => confirming = false);
++      }
++    }
++    if (mounted) {
++      handleAccept(context);
++      windowManager.minimize();
++    }
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     return client.authorized
+@@ -1069,61 +1109,41 @@ class _CmControlPanel extends StatelessWidget {
    }
  
    buildUnAuthorized(BuildContext context) {
@@ -895,6 +985,8 @@ index eeb51b6..1c6742a 100644
 -                key: kOptionHideElevateButtonInAcceptWindow) !=
 -            'Y';
      final showAccept = model.approveMode != 'password';
++    final canRemember = showAccept && isWindows && client.reachPairKey.isNotEmpty &&
++        bind.mainIsInstalled();
      return Column(
        mainAxisAlignment: MainAxisAlignment.end,
        children: [
@@ -913,22 +1005,47 @@ index eeb51b6..1c6742a 100644
 -              ),
 -              textColor: Colors.white,
 -              tooltip: 'accept_and_elevate_btn_tooltip'),
-+        const Padding(
-+          padding: EdgeInsets.only(bottom: 8),
-+          child: Text('Reach Remote · 连接请求'),
-         ),
+-        ),
++        if (canRemember)
++          CheckboxListTile(
++            dense: true,
++            contentPadding: EdgeInsets.zero,
++            visualDensity: VisualDensity.compact,
++            controlAffinity: ListTileControlAffinity.leading,
++            title: const Text('以后始终允许这台电脑'),
++            value: remember,
++            onChanged: confirming ? null : (value) => setState(() => remember = value == true),
++          )
++        else
++          const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Reach Remote · 连接请求')),
          Row(
            mainAxisAlignment: MainAxisAlignment.center,
-@@ -1111,7 +1092,7 @@ class _CmControlPanel extends StatelessWidget {
-                         handleAccept(context);
-                         windowManager.minimize();
-                       },
+           children: [
+             if (showAccept)
+-              Expanded(
+-                child: Column(
+-                  children: [
+-                    buildButton(
+-                      context,
+-                      color: MyTheme.accent,
+-                      onClick: () {
+-                        handleAccept(context);
+-                        windowManager.minimize();
+-                      },
 -                      text: 'Accept',
-+                      text: '允许本次连接',
-                       textColor: Colors.white,
-                     ),
-                   ],
-@@ -1123,7 +1104,7 @@ class _CmControlPanel extends StatelessWidget {
+-                      textColor: Colors.white,
+-                    ),
+-                  ],
+-                ),
+-              ),
++              Expanded(child: buildButton(
++                context, color: MyTheme.accent, textColor: Colors.white,
++                text: remember && canRemember ? '允许并记住' : '允许本次连接',
++                onClick: () => acceptRequest(context, canRemember),
++              )),
+             Expanded(
+               child: buildButton(
+                 context,
                  color: Colors.transparent,
                  border: Border.all(color: Colors.grey),
                  onClick: handleDisconnect,
@@ -976,6 +1093,34 @@ index 665f2f7..4d63ccd 100644
  }
  
  class TabbarTheme extends ThemeExtension<TabbarTheme> {
+diff --git a/flutter/lib/models/server_model.dart b/flutter/lib/models/server_model.dart
+index 384962a..e2cce6f 100644
+--- a/flutter/lib/models/server_model.dart
++++ b/flutter/lib/models/server_model.dart
+@@ -815,6 +815,7 @@ class Client {
+   String portForward = "";
+   String name = "";
+   String avatar = "";
++  String reachPairKey = "";
+   String peerId = ""; // peer user's id,show at app
+   bool keyboard = false;
+   bool clipboard = false;
+@@ -845,6 +846,7 @@ class Client {
+     name = json['name'];
+     avatar = json['avatar'] ?? '';
+     peerId = json['peer_id'];
++    reachPairKey = json['reach_pair_key'] ?? '';
+     keyboard = json['keyboard'];
+     clipboard = json['clipboard'];
+     audio = json['audio'];
+@@ -870,6 +872,7 @@ class Client {
+     data['name'] = name;
+     data['avatar'] = avatar;
+     data['peer_id'] = peerId;
++    data['reach_pair_key'] = reachPairKey;
+     data['keyboard'] = keyboard;
+     data['clipboard'] = clipboard;
+     data['audio'] = audio;
 diff --git a/flutter/test/id_formatter_test.dart b/flutter/test/id_formatter_test.dart
 index b1a271e..d75a652 100644
 --- a/flutter/test/id_formatter_test.dart
@@ -1000,6 +1145,27 @@ index b1a271e..d75a652 100644
 +    expect(IDTextInputFormatter().formatEditUpdate(input, committed).text, '1 234');
 +  });
  }
+diff --git a/libs/base/protos/message.proto b/libs/base/protos/message.proto
+index 5f920bc..7e883d3 100644
+--- a/libs/base/protos/message.proto
++++ b/libs/base/protos/message.proto
+@@ -86,6 +86,8 @@ message LoginRequest {
+   string avatar = 17;
+   bytes trusted_device_v2_token = 18;
+   bool trusted_device_v2_supported = 19;
++  bytes reach_controller_key = 20;
++  bytes reach_controller_signature = 21;
+ }
+ 
+ message Terminal {
+@@ -333,6 +335,7 @@ message CursorPosition {
+ message Hash {
+   string salt = 1;
+   string challenge = 2;
++  bytes reach_pairing_nonce = 3;
+ }
+ 
+ enum ClipboardFormat {
 diff --git a/res/msi/Package/Components/RustDesk.wxs b/res/msi/Package/Components/RustDesk.wxs
 index c847ef5..48c4d10 100644
 --- a/res/msi/Package/Components/RustDesk.wxs
@@ -1026,6 +1192,38 @@ index e4bad91..6e27e2b 100644
              </Dialog>
          </UI>
      </Fragment>
+diff --git a/src/client/io_loop.rs b/src/client/io_loop.rs
+index 5fb8699..d6bd06b 100644
+--- a/src/client/io_loop.rs
++++ b/src/client/io_loop.rs
+@@ -1750,6 +1750,14 @@ impl<T: InvokeUiSession> Remote<T> {
+                     }
+                 }
+                 Some(message::Union::Hash(hash)) => {
++                    #[cfg(windows)]
++                    {
++                        self.trusted_device.reach_nonce = if hash.reach_pairing_nonce.len() == 32 {
++                            hash.reach_pairing_nonce.to_vec()
++                        } else {
++                            Vec::new()
++                        };
++                    }
+                     if !self
+                         .handler
+                         .handle_hash(
+@@ -1770,6 +1778,12 @@ impl<T: InvokeUiSession> Remote<T> {
+                     .union
+                 {
+                     Some(login_response::Union::Error(err)) => {
++                        #[cfg(windows)]
++                        if err == crate::client::LOGIN_MSG_NO_PASSWORD_ACCESS && !self.trusted_device.reach_fingerprint.is_empty() {
++                            let text = format!("正在等待对方允许连接。首次长期授权时，请核对两端的设备密钥指纹：{}", self.trusted_device.reach_fingerprint);
++                            self.handler.msgbox("wait-remote-accept-nook", "Prompt", &text, "");
++                            return true;
++                        }
+                         if !self.handler.handle_login_error(&err) {
+                             return false;
+                         }
 diff --git a/src/common.rs b/src/common.rs
 index 12916ab..aa1b4c6 100644
 --- a/src/common.rs
@@ -1048,6 +1246,55 @@ index 12916ab..aa1b4c6 100644
      #[cfg(debug_assertions)]
      if let Ok(data) = std::fs::read_to_string("./custom.txt") {
          read_custom_client(data.trim());
+diff --git a/src/ipc.rs b/src/ipc.rs
+index aa19574..e49012e 100644
+--- a/src/ipc.rs
++++ b/src/ipc.rs
+@@ -351,6 +351,8 @@ pub enum Data {
+         is_file_transfer: bool,
+         is_view_camera: bool,
+         is_terminal: bool,
++        #[serde(default)]
++        reach_pair_key: String,
+         peer_id: String,
+         name: String,
+         avatar: String,
+@@ -379,6 +381,8 @@ pub enum Data {
+     #[cfg(not(any(target_os = "android", target_os = "ios")))]
+     MouseMoveTime(i64),
+     Authorize,
++    #[cfg(windows)]
++    ReachPairingCheck(i32, String, String, Option<bool>),
+     Close,
+     #[cfg(windows)]
+     SAS,
+@@ -979,6 +983,11 @@ async fn handle(data: Data, stream: &mut Connection) {
+                 .count();
+             allow_err!(stream.send(&Data::VideoConnCount(Some(n))).await);
+         }
++        #[cfg(windows)]
++        Data::ReachPairingCheck(id, key, peer, None) => {
++            let ok = crate::server::Connection::reach_can_pair(id, &key, &peer);
++            allow_err!(stream.send(&Data::ReachPairingCheck(id, key, peer, Some(ok))).await);
++        }
+         Data::Config((name, value)) => match value {
+             None => {
+                 let value;
+@@ -2052,6 +2061,14 @@ async fn sync_security_config_from_server(
+     .context("Host security update succeeded, but updating the local configuration failed")
+ }
+ 
++#[cfg(windows)]
++#[tokio::main(flavor = "current_thread")]
++pub async fn reach_pairing_check(id: i32, key: String, peer: String) -> ResultType<bool> {
++    let mut stream = connect(1500, "").await?;
++    stream.send(&Data::ReachPairingCheck(id, key, peer, None)).await?;
++    Ok(matches!(stream.next_timeout(1500).await?, Some(Data::ReachPairingCheck(_, _, _, Some(true)))))
++}
++
+ pub fn get_id() -> String {
+     // An empty id may come from a process that took over the main IPC with a
+     // config scope that has no id yet (e.g. a user GUI that became the server
 diff --git a/src/lang/cn.rs b/src/lang/cn.rs
 index 1357a40..6b9355d 100644
 --- a/src/lang/cn.rs
@@ -1075,3 +1322,250 @@ index 1357a40..6b9355d 100644
          ("Sync clipboard between sessions", "在会话间同步剪贴板"),
          ("sync-clipboard-between-sessions-tip", "在一个远程会话中复制的文本或图片也会发送到其他已连接会话的剪贴板。"),
          ("terminal-clipboard-write-tip", "终端中的一个应用希望将文本复制到此设备的剪贴板。如果授权，此权限将适用于所有连接中的终端应用，直到您在设置中关闭为止。手动复制和粘贴不受影响。"),
+diff --git a/src/lib.rs b/src/lib.rs
+index f6e48a1..e35f646 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -44,6 +44,11 @@ pub mod flutter_ffi;
+ use common::*;
+ mod auth_2fa;
+ mod trusted_devices;
++#[cfg(windows)]
++mod reach_pairing {
++    use hbb_common::sodiumoxide;
++    include!("reach_pairing_proof.rs");
++}
+ #[cfg(not(target_os = "ios"))]
+ mod clipboard;
+ #[cfg(not(any(target_os = "android", target_os = "ios")))]
+diff --git a/src/server/connection.rs b/src/server/connection.rs
+index f830852..90e3eb8 100644
+--- a/src/server/connection.rs
++++ b/src/server/connection.rs
+@@ -195,6 +195,7 @@ lazy_static::lazy_static! {
+     // decayed in `check_id_whitelist` and cleared on auth, never on a bare id match.
+     static ref LOGIN_FAILURES: [Arc::<Mutex<HashMap<String, (i32, i32, i32)>>>; 3] = Default::default();
+     static ref SESSIONS: Arc::<Mutex<HashMap<SessionKey, Session>>> = Default::default();
++    static ref REACH_PENDING: Mutex<HashMap<i32, (String, String)>> = Mutex::new(HashMap::new());
+     static ref ALIVE_CONNS: Arc::<Mutex<Vec<i32>>> = Default::default();
+     pub static ref AUTHED_CONNS: Arc::<Mutex<Vec<AuthedConn>>> = Default::default();
+     pub static ref CONTROL_PERMISSIONS_ARRAY: Arc::<Mutex<Vec<(i32, ControlPermissions)>>> = Default::default();
+@@ -326,6 +327,8 @@ enum ConnAuditPrimaryAuth {
+     TemporaryPassword = 2,
+     PermanentPassword = 3,
+     SwitchSides = 4,
++    #[cfg(windows)]
++    PairedController = 5,
+ }
+ 
+ impl ConnAuditPrimaryAuth {
+@@ -587,6 +590,8 @@ impl Connection<'_> {
+         let hash = Hash {
+             salt,
+             challenge: Config::get_auto_password(6),
++            #[cfg(windows)]
++            reach_pairing_nonce: hbb_common::sodiumoxide::randombytes::randombytes(32).into(),
+             ..Default::default()
+         };
+         let (tx_from_cm_holder, mut rx_from_cm) = mpsc::unbounded_channel::<ipc::Data>();
+@@ -1985,6 +1990,8 @@ impl Connection<'_> {
+             return false;
+         }
+         self.lr.trusted_device_v2_token.clear();
++        #[cfg(windows)]
++        REACH_PENDING.lock().unwrap().remove(&self.inner.id());
+         self.authorized = true;
+         self.unauthorized_id = None;
+         // One-time means gone once it has let a peer in, not once that peer
+@@ -2483,13 +2490,51 @@ impl Connection<'_> {
+             && crate::get_builtin_option(keys::OPTION_ONE_WAY_FILE_TRANSFER) != "Y"
+     }
+ 
++    #[cfg(windows)]
++    fn reach_verified_controller(&self) -> Option<String> {
++        if self.authorized || self.from_switch || !self.is_remote() || self.lr.union.is_some()
++            || password::approve_mode() != ApproveMode::Click
++            || !self.stream.is_secured() || self.require_2fa.is_some()
++            || !Config::get_option("2fa").is_empty()
++            || crate::common::is_direct_ip_access(&self.lr.username)
++            || self.lr.reach_controller_signature.len() != 64
++        {
++            return None;
++        }
++        let (_, host_key) = Config::get_key_pair();
++        crate::reach_pairing::verify(&self.hash.reach_pairing_nonce, &host_key,
++            &self.lr.my_id, &self.lr.reach_controller_key, &self.lr.reach_controller_signature)
++    }
++
++    #[cfg(windows)]
++    pub fn reach_can_pair(id: i32, key: &str, peer: &str) -> bool {
++        AUTHED_CONNS.lock().map(|c| c.is_empty()).unwrap_or(false)
++            && REACH_PENDING.lock().map(|pending| pending.get(&id)
++                .map_or(false, |(k, p)| k == key && p == peer)).unwrap_or(false)
++    }
++
+     fn try_start_cm(&mut self, peer_id: String, name: String, authorized: bool) {
++        #[cfg(windows)]
++        let reach_pair_key = {
++            let verified = self.reach_verified_controller().filter(|_| !authorized && peer_id == self.lr.my_id);
++            let mut pending = REACH_PENDING.lock().unwrap();
++            if let Some(key) = &verified {
++                pending.insert(self.inner.id(), (key.clone(), peer_id.clone()));
++            } else {
++                pending.remove(&self.inner.id());
++            }
++            verified.unwrap_or_default()
++        };
+         self.send_to_cm(ipc::Data::Login {
+             id: self.inner.id(),
+             is_file_transfer: self.file_transfer.is_some(),
+             is_view_camera: self.view_camera,
+             is_terminal: self.terminal,
+             port_forward: self.port_forward_address.clone(),
++            #[cfg(windows)]
++            reach_pair_key,
++            #[cfg(not(windows))]
++            reach_pair_key: String::new(),
+             peer_id,
+             name,
+             avatar: self.lr.avatar.clone(),
+@@ -3035,6 +3080,8 @@ impl Connection<'_> {
+         }
+         // After handling CloseReason messages, proceed to process other message types
+         if let Some(message::Union::LoginRequest(lr)) = msg.union {
++            #[cfg(windows)]
++            REACH_PENDING.lock().unwrap().remove(&self.inner.id());
+             if !self.check_login_scope(&lr).await {
+                 return false;
+             }
+@@ -3170,6 +3217,25 @@ impl Connection<'_> {
+                 crate::get_builtin_option(keys::OPTION_ALLOW_LOGON_SCREEN_PASSWORD) == "Y"
+                     && is_logon();
+ 
++            // A paired desktop still traverses the normal scope, whitelist, privacy,
++            // host identity, login response and connection-manager paths.
++            #[cfg(windows)]
++            if password::approve_mode() == ApproveMode::Click {
++                if let Some(fingerprint) = self.reach_verified_controller() {
++                    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
++                    let grant: Option<String> = RegKey::predef(HKEY_LOCAL_MACHINE)
++                        .open_subkey(r"SOFTWARE\ReachRemote\PairedControllers").ok()
++                        .and_then(|grants| grants.get_value(&fingerprint).ok());
++                    if grant.as_deref() == Some(self.lr.my_id.as_str()) {
++                        self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::PairedController);
++                        if !self.send_logon_response_and_keep_alive().await {
++                            return false;
++                        }
++                        self.try_start_cm(lr.my_id, lr.my_name, self.authorized);
++                        return true;
++                    }
++                }
++            }
+             if (password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
+                 || password::approve_mode() == ApproveMode::Both && !password::has_valid_password()
+             {
+@@ -7146,6 +7212,8 @@ mod raii {
+ 
+     impl Drop for ConnectionID {
+         fn drop(&mut self) {
++            #[cfg(windows)]
++            super::REACH_PENDING.lock().unwrap().remove(&self.0);
+             let mut active_conns_lock = ALIVE_CONNS.lock().unwrap();
+             active_conns_lock.retain(|&c| c != self.0);
+         }
+diff --git a/src/trusted_devices/client.rs b/src/trusted_devices/client.rs
+index 96a3ae9..9539bd4 100644
+--- a/src/trusted_devices/client.rs
++++ b/src/trusted_devices/client.rs
+@@ -12,6 +12,10 @@ use std::convert::TryInto;
+ 
+ #[derive(Default)]
+ pub struct Session {
++    #[cfg(windows)]
++    pub reach_nonce: Vec<u8>,
++    #[cfg(windows)]
++    pub reach_fingerprint: String,
+     credentials: Option<Credentials>,
+     supported: bool,
+     requested: bool,
+@@ -79,9 +83,24 @@ impl Session {
+         self.supported = false;
+         self.requested = false;
+         self.legacy = false;
++        #[cfg(windows)]
++        self.reach_fingerprint.clear();
+         if let (Some(credentials), Some(message::Union::LoginRequest(request))) =
+             (self.credentials.clone(), message.union.as_mut())
+         {
++            #[cfg(windows)]
++            if request.union.is_none() && self.reach_nonce.len() == 32 {
++                if let Some(host) = credentials.issuer.public_key.as_ref() {
++                    let (secret, _) = Config::get_key_pair();
++                    if let Some((key, sig)) = crate::reach_pairing::create(
++                        &self.reach_nonce, host, &request.my_id, &secret,
++                    ) {
++                        self.reach_fingerprint = key.iter().take(8).map(|b| format!("{b:02x}")).collect();
++                        request.reach_controller_key = key.into();
++                        request.reach_controller_signature = sig.into();
++                    }
++                }
++            }
+             request.trusted_device_v2_supported = true;
+             self.legacy = !request.hwid.is_empty();
+             if !request.password.is_empty() {
+diff --git a/src/ui_cm_interface.rs b/src/ui_cm_interface.rs
+index 64e1370..a8246ad 100644
+--- a/src/ui_cm_interface.rs
++++ b/src/ui_cm_interface.rs
+@@ -138,6 +138,7 @@ pub struct Client {
+     pub name: String,
+     pub avatar: String,
+     pub peer_id: String,
++    pub reach_pair_key: String,
+     pub keyboard: bool,
+     pub clipboard: bool,
+     pub audio: bool,
+@@ -223,6 +224,7 @@ impl<T: InvokeUiCM> ConnectionManager<T> {
+         is_terminal: bool,
+         port_forward: String,
+         peer_id: String,
++        reach_pair_key: String,
+         name: String,
+         avatar: String,
+         authorized: bool,
+@@ -248,6 +250,7 @@ impl<T: InvokeUiCM> ConnectionManager<T> {
+             name: name.clone(),
+             avatar,
+             peer_id: peer_id.clone(),
++            reach_pair_key,
+             keyboard,
+             clipboard,
+             audio,
+@@ -554,9 +557,9 @@ impl<T: InvokeUiCM> IpcTaskRunner<T> {
+                         }
+                         Ok(Some(data)) => {
+                             match data {
+-                                Data::Login{id, is_file_transfer, is_view_camera, is_terminal, port_forward, peer_id, name, avatar, authorized, keyboard, clipboard, audio, file, file_transfer_enabled: _file_transfer_enabled, restart, recording, block_input, privacy_mode, from_switch} => {
++                                Data::Login{id, is_file_transfer, is_view_camera, is_terminal, port_forward, peer_id, reach_pair_key, name, avatar, authorized, keyboard, clipboard, audio, file, file_transfer_enabled: _file_transfer_enabled, restart, recording, block_input, privacy_mode, from_switch} => {
+                                     log::debug!("conn_id: {}", id);
+-                                    self.cm.add_connection(id, is_file_transfer, is_view_camera, is_terminal, port_forward, peer_id, name, avatar, authorized, keyboard, clipboard, audio, file, restart, recording, block_input, privacy_mode, from_switch, self.tx.clone());
++                                    self.cm.add_connection(id, is_file_transfer, is_view_camera, is_terminal, port_forward, peer_id, reach_pair_key, name, avatar, authorized, keyboard, clipboard, audio, file, restart, recording, block_input, privacy_mode, from_switch, self.tx.clone());
+                                     self.conn_id = id;
+                                     #[cfg(target_os = "windows")]
+                                     {
+@@ -896,6 +899,7 @@ pub async fn start_listen<T: InvokeUiCM>(
+                 is_terminal,
+                 port_forward,
+                 peer_id,
++                reach_pair_key,
+                 name,
+                 avatar,
+                 authorized,
+@@ -918,6 +922,7 @@ pub async fn start_listen<T: InvokeUiCM>(
+                     is_terminal,
+                     port_forward,
+                     peer_id,
++                    reach_pair_key,
+                     name,
+                     avatar,
+                     authorized,
