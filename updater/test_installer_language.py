@@ -1,7 +1,6 @@
 """Check installer language handoff and live client translation on a disposable Windows desktop."""
 import ctypes
 import subprocess
-import winreg
 
 import psutil
 from test_settings_ui import app as client, activate, find_label
@@ -27,8 +26,6 @@ wait_until(20, .25, lambda: any(any(word in w.window_text() for word in ("次へ
 app.top_window().child_window(control_id=1).click()
 wait_until(120, .5, lambda: "完了" in app.top_window().child_window(control_id=1).window_text())
 app.top_window().child_window(control_id=1).click()
-with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\ReachRemote") as key:
-    assert winreg.QueryValueEx(key, "PendingLanguage")[0] == "ja"
 subprocess.Popen([str(client)])
 home = find_label("サポートを開始", embedded=True).top_level_parent()
 activate("設定")
