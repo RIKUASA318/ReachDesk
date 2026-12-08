@@ -54,7 +54,7 @@ jobs:
           $process = Start-Process $updater -ArgumentList '--verify-channel' -Wait -PassThru
           if ($process.ExitCode) { exit $process.ExitCode }
       - name: Exercise the shipped updater against the public channel
-        if: inputs.settings-only == false
+        if: inputs.settings-only == false && inputs.pairing-only == false
         run: python updater/test_upgrade.py
       - name: Save the installed About window on test failure
         if: failure() && inputs.settings-only
