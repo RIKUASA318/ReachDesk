@@ -233,7 +233,7 @@ index f0e24c3..4691a05 100644
                    ),
                  ),
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index cece8b3..6a94d7e 100644
+index cece8b3..b7907c5 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -213,7 +213,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
@@ -332,7 +332,7 @@ index cece8b3..6a94d7e 100644
  
    @override
    State<_General> createState() => _GeneralState();
-@@ -507,29 +506,34 @@ class _GeneralState extends State<_General> {
+@@ -507,29 +506,37 @@ class _GeneralState extends State<_General> {
  
    @override
    Widget build(BuildContext context) {
@@ -349,12 +349,15 @@ index cece8b3..6a94d7e 100644
 -            ListTile(title: const Text('登录时启动的应用'),
 -              subtitle: const Text('在 Windows 设置中管理登录后运行的程序'),
 +          _Card(title: 'Windows startup and power', children: [
-+            ListTile(title: Text(translate('Startup apps')),
++            ListTile(leading: const Icon(Icons.power_settings_new), trailing: const Icon(Icons.chevron_right),
++              title: Text(translate('Startup apps')),
 +              subtitle: Text(translate('Manage startup apps in Windows Settings.')),
                onTap: () => launchUrlString('ms-settings:startupapps')),
 -            ListTile(title: const Text('休眠与远程连接'),
 -              subtitle: const Text('电脑休眠后无法接收请求。打开系统设置调整待机时间'),
-+            ListTile(title: Text(translate('Sleep and remote access')),
++            const Divider(height: 1, indent: 64),
++            ListTile(leading: const Icon(Icons.bedtime_outlined), trailing: const Icon(Icons.chevron_right),
++              title: Text(translate('Sleep and remote access')),
 +              subtitle: Text(translate('Open Windows power settings to keep this computer available.')),
                onTap: () => launchUrlString('ms-settings:powersleep')),
            ]),
@@ -373,7 +376,7 @@ index cece8b3..6a94d7e 100644
          if (!isWindows && !bind.isIncomingOnly()) keyboardShortcuts(),
          ],
        ],
-@@ -615,13 +619,8 @@ class _GeneralState extends State<_General> {
+@@ -615,13 +622,8 @@ class _GeneralState extends State<_General> {
        }
  
        final stopped = serviceStop.value;
@@ -389,7 +392,7 @@ index cece8b3..6a94d7e 100644
            if (!serviceBtnEnabled.value) return;
            serviceBtnEnabled.value = false;
            try {
-@@ -1159,25 +1158,32 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1159,25 +1161,32 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              preventMouseKeyBuilder(
                block: locked,
                child: Column(children: [
@@ -429,7 +432,7 @@ index cece8b3..6a94d7e 100644
                ]),
              ),
            ],
-@@ -1393,6 +1399,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1393,6 +1402,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable audio', kOptionEnableAudio,
                  enabled: enabled, fakeValue: fakeValue),
@@ -437,7 +440,7 @@ index cece8b3..6a94d7e 100644
              _OptionCheckBox(context, 'Enable camera', kOptionEnableCamera,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable terminal', kOptionEnableTerminal,
-@@ -1417,6 +1424,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1417,6 +1427,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(context, 'Enable remote configuration modification',
                  kOptionAllowRemoteConfigModification,
                  enabled: enabled, fakeValue: fakeValue),
@@ -445,7 +448,7 @@ index cece8b3..6a94d7e 100644
            ],
          ),
        ]);
-@@ -2056,19 +2064,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -2056,19 +2067,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
            child: Column(
              crossAxisAlignment: CrossAxisAlignment.start,
              children: [
@@ -468,7 +471,7 @@ index cece8b3..6a94d7e 100644
                if (!hideWebSocket && (!hideServer || !hideProxy)) divider,
                if (!hideWebSocket)
                  switchWidget(
-@@ -2120,6 +2124,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -2120,6 +2127,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
                      }
                    },
                  ),
@@ -476,7 +479,7 @@ index cece8b3..6a94d7e 100644
              ],
            ),
          ),
-@@ -2157,6 +2162,7 @@ class _DisplayState extends State<_Display> {
+@@ -2157,6 +2165,7 @@ class _DisplayState extends State<_Display> {
    Widget build(BuildContext context) {
      final scrollController = ScrollController();
      return ListView(controller: scrollController, children: [
@@ -484,7 +487,7 @@ index cece8b3..6a94d7e 100644
        viewStyle(context),
        scrollStyle(context),
        imageQuality(context),
-@@ -2702,7 +2708,11 @@ Widget _Card(
+@@ -2702,7 +2711,11 @@ Widget _Card(
        Flexible(
          child: SizedBox(
            width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
@@ -497,7 +500,7 @@ index cece8b3..6a94d7e 100644
              child: Column(
                children: [
                  Row(
-@@ -2722,7 +2732,7 @@ Widget _Card(
+@@ -2722,7 +2735,7 @@ Widget _Card(
                      .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
                ],
              ).marginOnly(bottom: 10),
@@ -506,6 +509,30 @@ index cece8b3..6a94d7e 100644
          ),
        ),
      ],
+@@ -2775,6 +2788,23 @@ Widget _OptionCheckBox(
+     enabled = false;
+   }
+ 
++  if (isWindows && trailing == null && checkedIcon == null) {
++    const permissionIcons = {
++      kOptionEnableKeyboard: Icons.keyboard_outlined,
++      kOptionEnableFileTransfer: Icons.folder_open,
++      kOptionEnableClipboard: Icons.content_paste,
++      kOptionEnableAudio: Icons.volume_up_outlined,
++    };
++    final icon = permissionIcons[key];
++    if (icon != null) {
++      return Obx(() => SwitchListTile(
++        secondary: Icon(icon),
++        title: Text(translate(label)),
++        value: ref.value,
++        onChanged: enabled && !isOptFixed ? onChanged : null,
++      ));
++    }
++  }
+   return GestureDetector(
+     child: Obx(
+       () => Row(
 diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
 index 6d54048..29153f1 100644
 --- a/flutter/lib/desktop/pages/desktop_tab_page.dart
