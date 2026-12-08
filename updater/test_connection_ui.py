@@ -30,16 +30,24 @@ def partner_field():
     raise RuntimeError("Partner device input missing")
 
 
+def connect_button():
+    window = find_label("连接伙伴设备", embedded=True).top_level_parent()
+    for node in window.descendants():
+        if node.window_text().strip() in ("Connect", "连接"):
+            return node
+    raise RuntimeError("Connect button missing")
+
+
 field = partner_field()
 field.click_input()
 send_keys("^a{BACKSPACE}")
-button_enabled = find_label("连接").is_enabled()
+button_enabled = connect_button().is_enabled()
 if int(os.environ["SOURCE_BUILD"]) >= 10:
     assert not button_enabled
 print("Empty partner field enables Connect:", button_enabled)
 paste("12          3456")
 wait_until(5, .1, lambda: field.iface_value.CurrentValue == "123 456")
-assert find_label("连接").is_enabled()
+assert connect_button().is_enabled()
 
 with socket.socket() as listener:
     listener.bind(("127.0.0.1", 0))
