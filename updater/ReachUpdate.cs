@@ -37,7 +37,10 @@ internal static class ReachUpdate {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             Client.DefaultRequestHeaders.UserAgent.ParseAdd("ReachRemote-Updater/" + ClientVersion);
             try { return Run(quiet, probe); }
-            catch (OperationCanceledException) { return 0; }
+            catch (OperationCanceledException) {
+                if (!quiet && !probe) Show("检查或下载更新超时。请确认网络能够访问 GitHub，然后重新检查更新。");
+                return 1;
+            }
             catch (Exception ex) {
                 if (!quiet && !probe) Show("更新未完成。\n" + ex.GetBaseException().Message);
                 return 1;
@@ -52,7 +55,12 @@ internal static class ReachUpdate {
     }
 
     static int Run(bool quiet, bool probe) {
-        string raw = Client.GetStringAsync("https://api.github.com/repos/" + Repo + "/releases/latest").GetAwaiter().GetResult();
+        string raw;
+        using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
+        using (var response = Client.GetAsync("https://api.github.com/repos/" + Repo + "/releases/latest", deadline.Token).GetAwaiter().GetResult()) {
+            response.EnsureSuccessStatusCode();
+            raw = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+        }
         var rel = new JavaScriptSerializer().Deserialize<Release>(raw);
         var tag = Regex.Match(rel.tag_name ?? "", @"^preview-([1-9][0-9]{0,8})$");
         if (!tag.Success || rel.draft || rel.prerelease) throw new Exception("发布渠道返回了未知版本。");
@@ -85,7 +93,7 @@ internal static class ReachUpdate {
             long size = Int64.Parse(match.Groups[2].Value);
             if (size <= 0 || size > 512L * 1024 * 1024) throw new Exception("安装包大小异常。");
             if (probe) Download(baseUrl, msi, size);
-            else DownloadWithProgress(baseUrl, msi, size);
+            else if (!DownloadWithProgress(baseUrl, msi, size)) return 0;
             using (var stream = File.Open(msi, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var sha = SHA256.Create()) {
                 string digest = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
@@ -109,7 +117,7 @@ internal static class ReachUpdate {
         if (elevate) info.Verb = "runas";
         using (var process = Process.Start(info)) { process.WaitForExit(); return process.ExitCode; }
     }
-    static void DownloadWithProgress(string url, string target, long size) {
+    static bool DownloadWithProgress(string url, string target, long size) {
         Exception failure = null;
         using (var window = new Form())
         using (var cancel = new CancellationTokenSource()) {
@@ -141,24 +149,43 @@ internal static class ReachUpdate {
                 finally { finished = true; window.Close(); }
             };
             window.ShowDialog();
+            if (cancel.IsCancellationRequested) return false;
             if (failure != null) throw failure;
+            return true;
         }
     }
 
-    static void Download(string baseUrl, string path, long limit, Action<int> progress = null,
-                         CancellationToken token = default(CancellationToken)) {
-        using (var response = Client.GetAsync(baseUrl + Path.GetFileName(path), HttpCompletionOption.ResponseHeadersRead, token).GetAwaiter().GetResult()) {
-            response.EnsureSuccessStatusCode();
-            using (var input = response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
-            using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
-                byte[] buf = new byte[65536];
-                int count, previous = -1;
-                while ((count = input.ReadAsync(buf, 0, buf.Length, token).GetAwaiter().GetResult()) != 0) {
-                    if (output.Position + count > limit) throw new IOException("下载文件过大。");
-                    output.Write(buf, 0, count);
-                    int percent = (int)(output.Position * 100 / limit);
-                    if (progress != null && percent != previous) { previous = percent; progress(percent); }
+    internal static void Download(string baseUrl, string path, long limit, Action<int> progress = null,
+                                  CancellationToken token = default(CancellationToken), int idleMillis = 45000) {
+        using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token)) {
+            deadline.CancelAfter(idleMillis);
+            try {
+                using (var response = Client.GetAsync(baseUrl + Path.GetFileName(path),
+                    HttpCompletionOption.ResponseHeadersRead, deadline.Token).GetAwaiter().GetResult()) {
+                    response.EnsureSuccessStatusCode();
+                    // Framework network streams can ignore a read token after headers arrive.
+                    // Closing the response also wakes a blocked read on cancel or timeout.
+                    using (deadline.Token.Register(response.Dispose))
+                    using (var input = response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
+                    using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                        byte[] buf = new byte[65536];
+                        int previous = -1;
+                        while (true) {
+                            deadline.CancelAfter(idleMillis);
+                            int count = input.ReadAsync(buf, 0, buf.Length, deadline.Token).GetAwaiter().GetResult();
+                            deadline.Token.ThrowIfCancellationRequested();
+                            if (count == 0) break;
+                            if (output.Position + count > limit) throw new IOException("下载文件过大。");
+                            output.Write(buf, 0, count);
+                            int percent = (int)(output.Position * 100 / limit);
+                            if (progress != null && percent != previous) { previous = percent; progress(percent); }
+                        }
+                    }
                 }
+            } catch (Exception) {
+                if (!deadline.IsCancellationRequested) throw;
+                token.ThrowIfCancellationRequested();
+                throw new TimeoutException("更新下载长时间没有收到数据。请检查网络后重新点「检查更新」。");
             }
         }
     }

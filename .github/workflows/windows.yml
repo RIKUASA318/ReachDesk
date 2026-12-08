@@ -166,6 +166,9 @@ jobs:
     - name: Get Flutter packages (lockfile enforced)
       working-directory: flutter
       run: flutter pub get --enforce-lockfile
+    - name: Test device code editing and paste
+      working-directory: flutter
+      run: flutter test --no-pub test/id_formatter_test.dart
     - name: Install Rust toolchain
       uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
       with:
@@ -256,6 +259,10 @@ jobs:
         $reachVersion = (Get-Content reach-source/VERSION -Raw).Trim()
         (Get-Content reach-source/updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER','${{ github.run_number }}').Replace('REACH_VERSION', $reachVersion) | Set-Content ReachUpdate.cs -Encoding utf8BOM
         & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source/branding/ReachLink.ico /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:rustdesk/ReachUpdate.exe ReachUpdate.cs
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /main:TestDownload /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:TestDownload.exe ReachUpdate.cs reach-source/updater/TestDownload.cs
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        .\TestDownload.exe
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         Set-Location res/msi
         python preprocess.py --arp -d ../../rustdesk --app-name ReachRemote

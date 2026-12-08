@@ -1,5 +1,71 @@
+diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
+index 17dc0fc..7fcafa3 100644
+--- a/flutter/lib/common.dart
++++ b/flutter/lib/common.dart
+@@ -2611,6 +2611,11 @@ connect(BuildContext context, String id,
+     bool? isSharedPassword,
+     String loginMethod = ''}) async {
+   if (id == '') return;
++  if (isWindows && desktopType == DesktopType.main &&
++      trimID(id).isNotEmpty && trimID(id) == trimID(gFFI.serverModel.serverId.text)) {
++    showToast('这是本机设备码，请输入另一台电脑的设备码。');
++    return;
++  }
+   if (!isDesktop || desktopType == DesktopType.main) {
+     try {
+       if (Get.isRegistered<IDTextEditingController>()) {
+diff --git a/flutter/lib/common/formatter/id_formatter.dart b/flutter/lib/common/formatter/id_formatter.dart
+index 79c4bc6..4a67eb3 100644
+--- a/flutter/lib/common/formatter/id_formatter.dart
++++ b/flutter/lib/common/formatter/id_formatter.dart
+@@ -13,23 +13,29 @@ class IDTextInputFormatter extends TextInputFormatter {
+   @override
+   TextEditingValue formatEditUpdate(
+       TextEditingValue oldValue, TextEditingValue newValue) {
+-    if (newValue.text.isEmpty) {
+-      return newValue.copyWith(text: '');
+-    } else if (newValue.text.compareTo(oldValue.text) == 0) {
+-      return newValue;
+-    } else {
+-      int selectionIndexFromTheRight =
+-          newValue.text.length - newValue.selection.extentOffset;
+-      String newID = formatID(newValue.text);
+-      return TextEditingValue(
+-        text: newID,
+-        selection: TextSelection.collapsed(
+-          offset: newID.length - selectionIndexFromTheRight,
+-        ),
+-        // https://github.com/flutter/flutter/issues/78066#issuecomment-797869906
+-        composing: newValue.composing,
+-      );
++    if (!newValue.composing.isCollapsed) return newValue;
++    final formatted = formatID(newValue.text);
++    if (formatted == newValue.text) return newValue;
++
++    int mapOffset(int offset) {
++      if (offset < 0 || offset >= newValue.text.length) return formatted.length;
++      int remaining = trimID(newValue.text.substring(0, offset)).length;
++      int index = 0;
++      while (index < formatted.length && remaining > 0) {
++        if (formatted[index] != ' ') remaining--;
++        index++;
++      }
++      return index;
+     }
++
++    return newValue.copyWith(
++      text: formatted,
++      selection: newValue.selection.copyWith(
++        baseOffset: mapOffset(newValue.selection.baseOffset),
++        extentOffset: mapOffset(newValue.selection.extentOffset),
++      ),
++      composing: TextRange.empty,
++    );
+   }
+ }
+ 
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index e552a77..c379ebe 100644
+index e552a77..fac585f 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
 @@ -3,6 +3,8 @@
@@ -36,11 +102,11 @@ index e552a77..c379ebe 100644
    bool isWindowMinimized = false;
 +  String panel = 'assist';
 +  String selectedId = '';
-+
++  bool _partnerEdited = false;
  
    final AllPeersLoader _allPeersLoader = AllPeersLoader();
  
-@@ -220,6 +226,11 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -220,11 +226,16 @@ class _ConnectionPageState extends State<ConnectionPage>
    void initState() {
      super.initState();
      _allPeersLoader.init(setState);
@@ -52,6 +118,12 @@ index e552a77..c379ebe 100644
      _idFocusNode.addListener(onFocusChanged);
      if (_idController.text.isEmpty) {
        WidgetsBinding.instance.addPostFrameCallback((_) async {
+         final lastRemoteId = await bind.mainGetLastRemoteId();
+-        if (lastRemoteId != _idController.id) {
++        if (mounted && !_partnerEdited && _idController.id.isEmpty && lastRemoteId.isNotEmpty) {
+           setState(() {
+             _idController.id = lastRemoteId;
+           });
 @@ -303,6 +314,164 @@ class _ConnectionPageState extends State<ConnectionPage>
  
    @override
@@ -235,6 +307,40 @@ index e552a77..c379ebe 100644
              Row(
                children: [
                  Expanded(
+@@ -471,6 +640,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+                           controller: fieldTextEditingController,
+                           inputFormatters: [IDTextInputFormatter()],
+                           onChanged: (v) {
++                            _partnerEdited = true;
+                             _idController.id = v;
+                           },
+                           onSubmitted: (_) {
+@@ -480,6 +650,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+                   },
+                   onSelected: (option) {
+                     setState(() {
++                      _partnerEdited = true;
+                       _idController.id = option.id;
+                       FocusScope.of(context).unfocus();
+                     });
+@@ -553,11 +724,12 @@ class _ConnectionPageState extends State<ConnectionPage>
+               child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                 SizedBox(
+                   height: 28.0,
+-                  child: ElevatedButton(
+-                    onPressed: () {
+-                      onConnect();
+-                    },
+-                    child: Text(translate("Connect")),
++                  child: ValueListenableBuilder<TextEditingValue>(
++                    valueListenable: _idController,
++                    builder: (_, value, __) => ElevatedButton(
++                      onPressed: trimID(value.text).isEmpty ? null : () => onConnect(),
++                      child: Text(translate("Connect")),
++                    ),
+                   ),
+                 ),
+                 const SizedBox(width: 8),
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
 index 71e3ede..f0e24c3 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
@@ -785,6 +891,30 @@ index 665f2f7..4d63ccd 100644
  }
  
  class TabbarTheme extends ThemeExtension<TabbarTheme> {
+diff --git a/flutter/test/id_formatter_test.dart b/flutter/test/id_formatter_test.dart
+index b1a271e..d75a652 100644
+--- a/flutter/test/id_formatter_test.dart
++++ b/flutter/test/id_formatter_test.dart
+@@ -41,4 +41,19 @@ void main() {
+     );
+     expect(formatted.text, '53 464 938');
+   });
++  test('whitespace-heavy paste keeps both selection ends inside the ID', () {
++    final value = IDTextInputFormatter().formatEditUpdate(TextEditingValue.empty,
++      const TextEditingValue(text: '12         34',
++        selection: TextSelection(baseOffset: 11, extentOffset: 1)));
++    expect(value.text, '1 234');
++    expect(value.selection, const TextSelection(baseOffset: 3, extentOffset: 1));
++  });
++
++  test('formatting waits until an IME composition finishes', () {
++    const input = TextEditingValue(text: '1234',
++      selection: TextSelection.collapsed(offset: 4), composing: TextRange(start: 0, end: 4));
++    expect(IDTextInputFormatter().formatEditUpdate(TextEditingValue.empty, input), input);
++    final committed = input.copyWith(composing: TextRange.empty);
++    expect(IDTextInputFormatter().formatEditUpdate(input, committed).text, '1 234');
++  });
+ }
 diff --git a/res/msi/Package/Components/RustDesk.wxs b/res/msi/Package/Components/RustDesk.wxs
 index c847ef5..48c4d10 100644
 --- a/res/msi/Package/Components/RustDesk.wxs
