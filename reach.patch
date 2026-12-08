@@ -405,7 +405,7 @@ index 71e3ede..f0e24c3 100644
                    ),
                  ),
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 77d445f..c9e3ceb 100644
+index 77d445f..d20a70c 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -16,7 +16,6 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
@@ -430,14 +430,16 @@ index 77d445f..c9e3ceb 100644
    static final List<SettingsTabKey> tabKeys = [
      if (bind.mainGetBuildinOption(key: kOptionHideGeneralSetting) != 'Y')
        SettingsTabKey.general,
-@@ -76,20 +75,20 @@ class DesktopSettingPage extends StatefulWidget {
+@@ -75,21 +74,21 @@ class DesktopSettingPage extends StatefulWidget {
+         bind.mainGetBuildinOption(key: kOptionHideNetworkSetting) != 'Y')
        SettingsTabKey.network,
      if (!bind.isIncomingOnly()) SettingsTabKey.display,
-     if (!bind.isDisableAccount()) SettingsTabKey.account,
+-    if (!bind.isDisableAccount()) SettingsTabKey.account,
 -    if (isWindows &&
 -        !bind.isDisableSettings() &&
 -        bind.mainGetBuildinOption(key: kOptionHideRemotePrinterSetting) != 'Y')
 -      SettingsTabKey.printer,
++    if (!isWindows && !bind.isDisableAccount()) SettingsTabKey.account,
      SettingsTabKey.about,
    ];
  
@@ -538,7 +540,40 @@ index 77d445f..c9e3ceb 100644
      return Scaffold(
        backgroundColor: Theme.of(context).colorScheme.background,
        body: _buildBlock(
-@@ -559,7 +595,7 @@ class _GeneralState extends State<_General> {
+@@ -506,16 +542,22 @@ class _GeneralState extends State<_General> {
+         return const Offstage();
+       }
+ 
+-      return _Card(title: 'Service', children: [
+-        _Button(serviceStop.value ? 'Start' : 'Stop', () {
+-          () async {
+-            serviceBtnEnabled.value = false;
+-            await start_service(serviceStop.value);
+-            // enable the button after 1 second
+-            Future.delayed(const Duration(seconds: 1), () {
+-              serviceBtnEnabled.value = true;
+-            });
+-          }();
++      final stopped = serviceStop.value;
++      return _Card(title: isWindows ? '接收远程连接' : 'Service', children: [
++        if (isWindows)
++          Padding(padding: const EdgeInsets.symmetric(horizontal: _kContentHMargin),
++            child: Text(stopped
++                ? '已暂停 · 这台电脑目前无法接收远程协助请求。'
++                : '运行中 · 这台电脑可以接收远程协助请求。暂停后将无法从另一台电脑连入。')),
++        _Button(isWindows ? (stopped ? '恢复接收连接' : '暂停接收连接') : (stopped ? 'Start' : 'Stop'), () async {
++          if (!serviceBtnEnabled.value) return;
++          serviceBtnEnabled.value = false;
++          try {
++            await start_service(stopped);
++            await Future.delayed(const Duration(seconds: 1));
++          } finally {
++            serviceBtnEnabled.value = true;
++          }
+         }, enabled: serviceBtnEnabled.value)
+       ]);
+     });
+@@ -559,7 +601,7 @@ class _GeneralState extends State<_General> {
            kOptionOpenNewConnInTabs,
            isServer: false,
          ),
@@ -547,7 +582,7 @@ index 77d445f..c9e3ceb 100644
            message: translate('port-forward-mux-tip'),
            child: _OptionCheckBox(
              context,
-@@ -601,7 +637,7 @@ class _GeneralState extends State<_General> {
+@@ -601,7 +643,7 @@ class _GeneralState extends State<_General> {
              ),
            ),
        ],
@@ -556,7 +591,7 @@ index 77d445f..c9e3ceb 100644
          _OptionCheckBox(
            context,
            'Check for software update on startup',
-@@ -664,7 +700,7 @@ class _GeneralState extends State<_General> {
+@@ -664,7 +706,7 @@ class _GeneralState extends State<_General> {
        ));
      }
  
@@ -565,7 +600,7 @@ index 77d445f..c9e3ceb 100644
        children.add(_OptionCheckBox(
          context,
          'note-at-conn-end-tip',
-@@ -1178,7 +1214,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1178,7 +1220,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
        return Column(
          children: [
            tfa,
@@ -574,7 +609,7 @@ index 77d445f..c9e3ceb 100644
            trust,
            if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
              trustedDeviceExpiration(
-@@ -1259,10 +1295,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1259,10 +1301,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable keyboard/mouse', kOptionEnableKeyboard,
                  enabled: enabled, fakeValue: fakeValue),
@@ -585,7 +620,7 @@ index 77d445f..c9e3ceb 100644
              _OptionCheckBox(context, 'Enable clipboard', kOptionEnableClipboard,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(
-@@ -2461,153 +2493,6 @@ class _CheckboxState extends State<_Checkbox> {
+@@ -2461,153 +2499,6 @@ class _CheckboxState extends State<_Checkbox> {
    }
  }
  
@@ -739,7 +774,7 @@ index 77d445f..c9e3ceb 100644
  class _About extends StatefulWidget {
    const _About({Key? key}) : super(key: key);
  
-@@ -2725,7 +2610,7 @@ Widget _Card(
+@@ -2725,7 +2616,7 @@ Widget _Card(
      children: [
        Flexible(
          child: SizedBox(
@@ -748,7 +783,7 @@ index 77d445f..c9e3ceb 100644
            child: Card(
              child: Column(
                children: [
-@@ -3106,7 +2991,7 @@ Widget _lock(
+@@ -3106,7 +2997,7 @@ Widget _lock(
          children: [
            Flexible(
              child: SizedBox(
@@ -758,10 +793,18 @@ index 77d445f..c9e3ceb 100644
                  child: ElevatedButton(
                    child: SizedBox(
 diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
-index 6440e55..cbc9645 100644
+index 6440e55..6d54048 100644
 --- a/flutter/lib/desktop/pages/desktop_tab_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
-@@ -18,8 +18,20 @@ class DesktopTabPage extends StatefulWidget {
+@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
+ // import 'package:flutter/services.dart';
+ 
+ import '../../common/shared_state.dart';
++import '../../common/widgets/login.dart';
+ 
+ class DesktopTabPage extends StatefulWidget {
+   const DesktopTabPage({Key? key}) : super(key: key);
+@@ -18,8 +19,20 @@ class DesktopTabPage extends StatefulWidget {
    @override
    State<DesktopTabPage> createState() => _DesktopTabPageState();
  
@@ -782,7 +825,7 @@ index 6440e55..cbc9645 100644
      try {
        DesktopTabController tabController = Get.find<DesktopTabController>();
        tabController.add(TabInfo(
-@@ -93,7 +105,9 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+@@ -93,18 +106,42 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
    Widget build(BuildContext context) {
      final tabWidget = Container(
          child: Scaffold(
@@ -792,7 +835,49 @@ index 6440e55..cbc9645 100644
 +                : Theme.of(context).colorScheme.background,
              body: DesktopTab(
                controller: tabController,
-               tail: Offstage(
+-              tail: Offstage(
+-                offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
+-                child: ActionIcon(
+-                  message: 'Settings',
+-                  icon: IconFont.menu,
+-                  onTap: DesktopTabPage.onAddSetting,
+-                  isClose: false,
+-                ),
+-              ),
++              tail: Row(mainAxisSize: MainAxisSize.min, children: [
++                if (isWindows && !bind.isDisableAccount())
++                  Obx(() {
++                    final user = gFFI.userModel;
++                    final signedIn = user.userName.value.isNotEmpty;
++                    final label = signedIn ? '账户 · ${user.accountLabelWithHandle}' : '账户登录';
++                    return Semantics(button: true, label: label, child: ActionIcon(
++                      message: label, icon: Icons.person_outline_rounded, iconSize: 21,
++                      onTap: () {
++                        if (!signedIn) {
++                          loginDialog();
++                          return;
++                        }
++                        showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
++                          title: const Text('当前账户'),
++                          content: SelectableText(user.accountLabelWithHandle),
++                          actions: [
++                            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('关闭')),
++                            TextButton(onPressed: () {
++                              Navigator.pop(dialogContext);
++                              logOutConfirmDialog();
++                            }, child: const Text('退出登录')),
++                          ],
++                        ));
++                      },
++                    ));
++                  }),
++                if (!bind.isIncomingOnly() && !bind.isDisableSettings())
++                  ActionIcon(message: 'Settings', icon: IconFont.menu,
++                    onTap: DesktopTabPage.onAddSetting),
++              ]),
+             )));
+     return isMacOS || kUseCompatibleUiMode
+         ? tabWidget
 diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
 index eeb51b6..1c6742a 100644
 --- a/flutter/lib/desktop/pages/server_page.dart
