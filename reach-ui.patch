@@ -233,7 +233,7 @@ index f0e24c3..4691a05 100644
                    ),
                  ),
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index cece8b3..0512954 100644
+index cece8b3..6a94d7e 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -213,7 +213,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
@@ -322,7 +322,26 @@ index cece8b3..0512954 100644
        value: bind.mainGetLocalOption(key: ReachUpdateSettings.keyName) == 'Y',
        onChanged: (v) async {
          await bind.mainSetLocalOption(key: ReachUpdateSettings.keyName, value: v ? 'Y' : 'N');
-@@ -513,23 +511,27 @@ class _GeneralState extends State<_General> {
+@@ -493,7 +491,8 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
+ 
+ class _General extends StatefulWidget {
+   final bool keyboardOnly;
+-  const _General({Key? key, this.keyboardOnly = false}) : super(key: key);
++  final bool advancedOnly;
++  const _General({Key? key, this.keyboardOnly = false, this.advancedOnly = false}) : super(key: key);
+ 
+   @override
+   State<_General> createState() => _GeneralState();
+@@ -507,29 +506,34 @@ class _GeneralState extends State<_General> {
+ 
+   @override
+   Widget build(BuildContext context) {
++    if (widget.advancedOnly) {
++      return Column(children: [hwcodec(), audio(context), record(context), other()]);
++    }
+     final scrollController = ScrollController();
+     return ListView(
+       controller: scrollController,
        children: [
          if (widget.keyboardOnly) keyboardShortcuts() else ...[
          if (isWindows) ...[
@@ -344,9 +363,7 @@ index cece8b3..0512954 100644
 +        if (!isWeb && !isWindows) service(),
          theme(),
          _Card(title: 'Language', children: [language()]),
-+        if (isWindows)
-+          ExpansionTile(title: Text(translate('Advanced settings')), children: [hwcodec(), audio(context), record(context), other()])
-+        else ...[
++        if (!isWindows) ...[
          if (!isWeb) hwcodec(),
          if (!isWeb) audio(context),
          if (!isWeb) record(context),
@@ -356,7 +373,7 @@ index cece8b3..0512954 100644
          if (!isWindows && !bind.isIncomingOnly()) keyboardShortcuts(),
          ],
        ],
-@@ -615,13 +617,8 @@ class _GeneralState extends State<_General> {
+@@ -615,13 +619,8 @@ class _GeneralState extends State<_General> {
        }
  
        final stopped = serviceStop.value;
@@ -372,12 +389,12 @@ index cece8b3..0512954 100644
            if (!serviceBtnEnabled.value) return;
            serviceBtnEnabled.value = false;
            try {
-@@ -1160,24 +1157,31 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1159,25 +1158,32 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+             preventMouseKeyBuilder(
                block: locked,
                child: Column(children: [
-                 permissions(context),
+-                permissions(context),
 -                password(context),
-+                if (!isWindows) password(context),
                  if (isWindows && bind.mainIsInstalled())
 -                  _Card(title: '已授权电脑', children: [
 +                  _Card(title: 'Authorized computers', children: [
@@ -397,6 +414,8 @@ index cece8b3..0512954 100644
                        }
                      }, enabled: !locked),
                    ]),
++                permissions(context),
++                if (!isWindows) password(context),
 +                if (isWindows) ExpansionTile(title: Text(translate('Advanced security')), children: [
 +                  _Card(title: '2FA', children: [tfa()]),
 +                  if (!isChangeIdDisabled()) _Card(title: 'ID', children: [changeId()]),
@@ -410,7 +429,7 @@ index cece8b3..0512954 100644
                ]),
              ),
            ],
-@@ -1393,6 +1397,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1393,6 +1399,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable audio', kOptionEnableAudio,
                  enabled: enabled, fakeValue: fakeValue),
@@ -418,7 +437,7 @@ index cece8b3..0512954 100644
              _OptionCheckBox(context, 'Enable camera', kOptionEnableCamera,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable terminal', kOptionEnableTerminal,
-@@ -1417,6 +1422,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1417,6 +1424,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(context, 'Enable remote configuration modification',
                  kOptionAllowRemoteConfigModification,
                  enabled: enabled, fakeValue: fakeValue),
@@ -426,7 +445,7 @@ index cece8b3..0512954 100644
            ],
          ),
        ]);
-@@ -2056,19 +2062,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -2056,19 +2064,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
            child: Column(
              crossAxisAlignment: CrossAxisAlignment.start,
              children: [
@@ -449,7 +468,7 @@ index cece8b3..0512954 100644
                if (!hideWebSocket && (!hideServer || !hideProxy)) divider,
                if (!hideWebSocket)
                  switchWidget(
-@@ -2120,6 +2122,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -2120,6 +2124,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
                      }
                    },
                  ),
@@ -457,16 +476,36 @@ index cece8b3..0512954 100644
              ],
            ),
          ),
-@@ -2703,6 +2706,9 @@ Widget _Card(
+@@ -2157,6 +2162,7 @@ class _DisplayState extends State<_Display> {
+   Widget build(BuildContext context) {
+     final scrollController = ScrollController();
+     return ListView(controller: scrollController, children: [
++      if (isWindows) const _General(advancedOnly: true),
+       viewStyle(context),
+       scrollStyle(context),
+       imageQuality(context),
+@@ -2702,7 +2708,11 @@ Widget _Card(
+       Flexible(
          child: SizedBox(
            width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
-           child: Card(
+-          child: Card(
++          child: Builder(builder: (context) => Card(
++            color: Theme.of(context).brightness == Brightness.light ? Colors.white : Theme.of(context).cardColor,
 +            elevation: 0,
 +            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8),
 +                side: BorderSide(color: const Color(0x40868e98))),
              child: Column(
                children: [
                  Row(
+@@ -2722,7 +2732,7 @@ Widget _Card(
+                     .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
+               ],
+             ).marginOnly(bottom: 10),
+-          ).marginOnly(left: _kCardLeftMargin, top: 15),
++          )).marginOnly(left: _kCardLeftMargin, top: 10),
+         ),
+       ),
+     ],
 diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
 index 6d54048..29153f1 100644
 --- a/flutter/lib/desktop/pages/desktop_tab_page.dart
@@ -563,7 +602,7 @@ index 8764143..2830a9d 100644
                ),
              ),
 diff --git a/flutter/lib/desktop/widgets/tabbar_widget.dart b/flutter/lib/desktop/widgets/tabbar_widget.dart
-index 4d63ccd..c799714 100644
+index 4d63ccd..cbb8356 100644
 --- a/flutter/lib/desktop/widgets/tabbar_widget.dart
 +++ b/flutter/lib/desktop/widgets/tabbar_widget.dart
 @@ -528,13 +528,14 @@ class _DesktopTabState extends State<DesktopTab>
@@ -592,6 +631,35 @@ index 4d63ccd..c799714 100644
                          ]),
                        )
                      else
+@@ -795,6 +796,8 @@ class WindowActionPanelState extends State<WindowActionPanel> {
+             children: [
+               if (widget.showMinimize && !isMacOS)
+                 ActionIcon(
++                  iconSize: isWindows && widget.isMainWindow ? 17 : _kActionIconSize,
++                  boxSize: isWindows && widget.isMainWindow ? 38 : _kTabBarHeight - 1,
+                   message: 'Minimize',
+                   icon: IconFont.min,
+                   onTap: () {
+@@ -808,7 +811,9 @@ class WindowActionPanelState extends State<WindowActionPanel> {
+                 ),
+               if (widget.showMaximize && !isMacOS)
+                 Obx(() => ActionIcon(
+-                      message: stateGlobal.isMaximized.isTrue
++                      iconSize: isWindows && widget.isMainWindow ? 17 : _kActionIconSize,
++                  boxSize: isWindows && widget.isMainWindow ? 38 : _kTabBarHeight - 1,
++                  message: stateGlobal.isMaximized.isTrue
+                           ? 'Restore'
+                           : 'Maximize',
+                       icon: stateGlobal.isMaximized.isTrue
+@@ -821,6 +826,8 @@ class WindowActionPanelState extends State<WindowActionPanel> {
+                     )),
+               if (widget.showClose && !isMacOS)
+                 ActionIcon(
++                  iconSize: isWindows && widget.isMainWindow ? 17 : _kActionIconSize,
++                  boxSize: isWindows && widget.isMainWindow ? 38 : _kTabBarHeight - 1,
+                   message: 'Close',
+                   icon: IconFont.close,
+                   onTap: () async {
 diff --git a/src/client/io_loop.rs b/src/client/io_loop.rs
 index d6bd06b..8356ae7 100644
 --- a/src/client/io_loop.rs
