@@ -276,9 +276,13 @@ jobs:
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         $packages = @(Get-ChildItem Package/bin -Recurse -Filter Package.msi)
         if ($packages.Count -ne 1) { throw 'Expected one MSI' }
-        Copy-Item $packages[0].FullName ../../ReachRemote-x64.msi
+        Set-Location ../../reach-source/installer
+        Copy-Item $packages[0].FullName ReachRemote-x64.msi
+        $version = (Get-Content ../VERSION -Raw).Trim()
+        dotnet build ReachRemote-Setup.wixproj -c Release "-p:ReachVersion=$version" -o ../../setup-output
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: ReachRemote-x64
-        path: ReachRemote-x64.msi
+        path: setup-output/ReachRemote-Setup.exe
         if-no-files-found: error

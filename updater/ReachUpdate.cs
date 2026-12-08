@@ -17,7 +17,7 @@ internal static class ReachUpdate {
     const string ClientVersion = "REACH_VERSION";
     const string Repo = "RIKUASA318/ReachDesktop";
     const string Title = "Reach 远程 · 在线更新";
-    const string Asset = "ReachRemote-x64.msi";
+    const string Asset = "ReachRemote-Setup.exe";
     static string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromMinutes(8) };
     sealed class Release { public string name { get; set; } public string tag_name { get; set; } public bool prerelease { get; set; } public bool draft { get; set; } }
@@ -78,7 +78,7 @@ internal static class ReachUpdate {
             string baseUrl = "https://github.com/" + Repo + "/releases/download/" + rel.tag_name + "/";
             string manifest = Path.Combine(dir, "reach-update.txt");
             string bundle = Path.Combine(dir, "reach-update.sigstore.json");
-            string msi = Path.Combine(dir, Asset);
+            string installer = Path.Combine(dir, Asset);
             Download(baseUrl, manifest, 4096);
             Download(baseUrl, bundle, 262144);
             string identity = "https://github.com/" + Repo + "/.github/workflows/verify.yml@refs/heads/main";
@@ -87,14 +87,14 @@ internal static class ReachUpdate {
                 " --certificate-oidc-issuer https://token.actions.githubusercontent.com " + Q(manifest), false) != 0)
                 throw new Exception("发布签名校验失败，请检查网络后重试。");
             var match = Regex.Match(File.ReadAllText(manifest),
-                @"\AReachRemote-x64\n([0-9]+)\n([0-9]+)\n([a-f0-9]{64})\n\z");
+                @"\AReachRemote-Setup\.exe\n([0-9]+)\n([0-9]+)\n([a-f0-9]{64})\n\z");
             if (!match.Success || Int32.Parse(match.Groups[1].Value) != next)
                 throw new Exception("签名清单与发布版本不匹配。");
             long size = Int64.Parse(match.Groups[2].Value);
             if (size <= 0 || size > 512L * 1024 * 1024) throw new Exception("安装包大小异常。");
-            if (probe) Download(baseUrl, msi, size);
-            else if (!DownloadWithProgress(baseUrl, msi, size)) return 0;
-            using (var stream = File.Open(msi, FileMode.Open, FileAccess.Read, FileShare.Read))
+            if (probe) Download(baseUrl, installer, size);
+            else if (!DownloadWithProgress(baseUrl, installer, size)) return 0;
+            using (var stream = File.Open(installer, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var sha = SHA256.Create()) {
                 string digest = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
                 if (stream.Length != size || digest != match.Groups[3].Value) throw new Exception("安装包校验失败。");
@@ -102,8 +102,7 @@ internal static class ReachUpdate {
                 if (!Confirm("安装包已验证。请保存工作并结束远程会话，然后点击确定升级。")) return 0;
                 if (Execute(Path.Combine(Root, "ReachRemote.exe"), "--reach-update-idle", false) != 0)
                     throw new Exception("有正在使用的远程连接，或当前无法确认连接状态。请稍后再试。");
-                int result = Execute(Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
-                    "/i " + Q(msi) + " /qb /norestart", true);
+                int result = Execute(installer, "/passive /norestart", true);
                 if (result == 3010) { Show("更新完成。请重启 Windows 以完成文件替换。"); return 0; }
                 if (result != 0) throw new Exception("Windows 安装程序返回 " + result + "。");
             }

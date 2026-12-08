@@ -26,9 +26,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ($env:SOURCE_BUILD -notmatch '^[1-9][0-9]*$') { throw 'Invalid source build' }
-          gh release download "preview-$env:SOURCE_BUILD" --pattern ReachRemote-x64.msi
+          gh release download "preview-$env:SOURCE_BUILD" --pattern ReachRemote-Setup.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $p = Start-Process msiexec -ArgumentList '/i ReachRemote-x64.msi /qn /norestart' -Wait -PassThru
+          $p = Start-Process .\ReachRemote-Setup.exe -ArgumentList '/quiet /norestart' -Wait -PassThru
           if ($p.ExitCode -notin 0,3010) { exit $p.ExitCode }
           python -m pip install pywinauto==0.6.9 psutil Pillow
       - name: Check for updates from the installed client
@@ -37,6 +37,12 @@ jobs:
       - name: Exercise partner input and reconnect to a loopback peer
         if: inputs.settings-only && fromJSON(inputs.from-build) >= 9
         run: python updater/test_connection_ui.py
+      - name: Validate the current EXE and signed manifest from the installed updater
+        if: inputs.settings-only
+        run: |
+          $updater = "$env:ProgramFiles/ReachRemote/ReachUpdate.exe"
+          $process = Start-Process $updater -ArgumentList '--verify-channel' -Wait -PassThru
+          if ($process.ExitCode) { exit $process.ExitCode }
       - name: Exercise the shipped updater against the public channel
         if: inputs.settings-only == false
         run: python updater/test_upgrade.py
