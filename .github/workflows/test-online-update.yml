@@ -6,7 +6,7 @@ on:
         required: true
         type: string
       pairing-only:
-        description: Verify the pairing manager of a release candidate
+        description: Verify a release candidate before promoting the online update
         default: false
         type: boolean
       settings-only:
@@ -39,13 +39,13 @@ jobs:
         if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 15
         run: python updater/test_pairing_manager.py
       - name: Check for updates from the installed client
-        if: inputs.settings-only
+        if: inputs.settings-only || inputs.pairing-only
         run: python updater/test_settings_ui.py
       - name: Exercise partner input and reconnect to a loopback peer
-        if: inputs.settings-only && fromJSON(inputs.from-build) >= 9
+        if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 9
         run: python updater/test_connection_ui.py
       - name: Check title bar sign-in and incoming connection controls
-        if: inputs.settings-only && fromJSON(inputs.from-build) >= 14
+        if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 14
         run: python updater/test_account_ui.py
       - name: Validate the current EXE and signed manifest from the installed updater
         if: inputs.settings-only
@@ -57,7 +57,7 @@ jobs:
         if: inputs.settings-only == false && inputs.pairing-only == false
         run: python updater/test_upgrade.py
       - name: Save the installed About window on test failure
-        if: failure() && inputs.settings-only
+        if: failure() && (inputs.settings-only || inputs.pairing-only)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: reach-about-window
