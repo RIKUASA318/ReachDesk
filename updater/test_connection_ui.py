@@ -1,12 +1,13 @@
 """Exercise the installed partner field and repeated connections to a loopback-only test peer."""
+import os
+import re
 import socket
-import time
 
 import win32clipboard
 from pywinauto.keyboard import send_keys
 from pywinauto.timings import wait_until
 
-from test_settings_ui import activate, find_label
+from test_settings_ui import activate, find_label, win32
 
 
 def paste(text):
@@ -32,7 +33,10 @@ def partner_field():
 field = partner_field()
 field.click_input()
 send_keys("^a{BACKSPACE}")
-assert not find_label("连接").is_enabled()
+button_enabled = find_label("连接").is_enabled()
+if int(os.environ["SOURCE_BUILD"]) >= 10:
+    assert not button_enabled
+print("Empty partner field enables Connect:", button_enabled)
 paste("12          3456")
 wait_until(5, .1, lambda: field.iface_value.CurrentValue == "123 456")
 assert find_label("连接").is_enabled()
@@ -52,5 +56,9 @@ with socket.socket() as listener:
         # Only this runner can reach the test endpoint. Closing the peer simulates a dropped link.
         conn, _ = listener.accept()
         conn.close()
-        time.sleep(2)
+        if attempt == 0:
+            remote = win32.window(title_re=re.escape(address) + ".*")
+            remote.wait("visible", timeout=15)
+            remote.close()
+            remote.wait_not("visible", timeout=15)
 print("Verified empty input, spaced paste, local connection attempt and a second attempt after disconnect.")

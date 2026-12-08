@@ -35,7 +35,7 @@ jobs:
         if: inputs.settings-only
         run: python updater/test_settings_ui.py
       - name: Exercise partner input and reconnect to a loopback peer
-        if: inputs.settings-only && fromJSON(inputs.from-build) >= 10
+        if: inputs.settings-only && fromJSON(inputs.from-build) >= 9
         run: python updater/test_connection_ui.py
       - name: Exercise the shipped updater against the public channel
         if: inputs.settings-only == false
