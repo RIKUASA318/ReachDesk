@@ -35,6 +35,27 @@ def edit(path, old, new):
         raise ValueError(f"Unexpected upstream source: {path}, {old}")
     file.write_text(source.replace(old, new), encoding="utf-8")
 
+# The machine's registered location also covers older Reach installations.
+folders = "res/msi/Package/Components/Folders.wxs"
+edit(folders, 'Id="InstallFolderSearch" Root="HKCR" Key="$(var.RegKeyRoot)"',
+     r'Id="InstallFolderSearch" Root="HKLM" Key="Software\Classes\$(var.RegKeyRoot)"')
+edit(folders, '<StandardDirectory Id="ProgramFiles6432Folder">', r'''<Property Id="REACHDESTINATION" Secure="yes" />
+        <Property Id="REACHREGISTERED" Secure="yes">
+            <RegistrySearch Id="ReachMachineLocation" Root="HKLM" Bitness="always64"
+                Key="Software\$(var.Product)\InstallState\$(var.Product)" Name="InstallLocation" Type="raw" />
+        </Property>
+        <SetProperty Id="INSTALLFOLDER_INNER" Action="ReachRestoreDestination" Value="[REACHREGISTERED]"
+            Before="CostInitialize" Sequence="first" Condition="REACHREGISTERED AND NOT REACHDESTINATION AND NOT SavedInstallFolderCmdLineValue" />
+        <SetProperty Id="INSTALLFOLDER_INNER" Action="ReachSelectDestination" Value="[REACHDESTINATION]"
+            Before="CostInitialize" Sequence="first" Condition="REACHDESTINATION" />
+        <StandardDirectory Id="ProgramFiles6432Folder">''')
+package = "res/msi/Package/Package.wxs"
+edit(package, '<InstallExecuteSequence>', r'''<Binary Id="ReachFolderHelper" SourceFile="Resources\ReachFolder.exe" />
+        <CustomAction Id="ReachPrepareFolder" BinaryRef="ReachFolderHelper"
+            ExeCommand='prepare "[INSTALLFOLDER_INNER]." "[REACHREGISTERED]#"' Execute="deferred" Impersonate="no" Return="check" />
+        <InstallExecuteSequence>
+            <Custom Action="ReachPrepareFolder" Before="CreateFolders" Condition='NOT (REMOVE~="ALL")' />''')
+
 pages = "flutter/lib/desktop/pages/"
 settings = pages + "desktop_setting_page.dart"
 conn = pages + "connection_page.dart"

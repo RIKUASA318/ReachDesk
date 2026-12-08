@@ -7,8 +7,11 @@
       <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl=""
           LogoFile="../branding/ReachLink.png" />
     </BootstrapperApplication>
+    <Variable Name="ReachInstallFolder" Type="string" Value="existing" bal:Overridable="yes" />
     <Chain>
-      <MsiPackage SourceFile="ReachRemote-x64.msi" Vital="yes" />
+      <MsiPackage SourceFile="ReachRemote-x64.msi" Vital="yes">
+        <MsiProperty Name="REACHDESTINATION" Value="[ReachInstallFolder]" Condition='ReachInstallFolder &lt;&gt; "existing"' />
+      </MsiPackage>
     </Chain>
   </Bundle>
 </Wix>

@@ -19,15 +19,21 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        install-mode: [fresh, upgrade]
+        install-mode: [fresh, upgrade, choose, relocate]
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: ReachRemote-x64
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run-id || github.event.workflow_run.id }}
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        if: matrix.install-mode == 'choose' || matrix.install-mode == 'relocate'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          path: source
+          persist-credentials: false
       - name: Install the previous public version before migration
-        if: matrix.install-mode == 'upgrade'
+        if: matrix.install-mode == 'upgrade' || matrix.install-mode == 'relocate'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -45,6 +51,32 @@ jobs:
           $app = "$env:ProgramFiles/ReachRemote/ReachRemote.exe"
           $previousVersion = (& $app --version | Out-String).Trim()
           "PREVIOUS_VERSION=$previousVersion" >> $env:GITHUB_ENV
+      - name: Choose a directory on a separate NTFS volume in the installer
+        if: matrix.install-mode == 'choose' || matrix.install-mode == 'relocate'
+        run: |
+          $disk = Join-Path $env:RUNNER_TEMP 'reach-installer-test.vhd'
+          if ((Test-Path $disk) -or (Test-Path V:\)) { throw 'Test volume is already in use' }
+          @(
+            "create vdisk file=`"$disk`" maximum=2048 type=expandable",
+            "select vdisk file=`"$disk`"", "attach vdisk", "create partition primary",
+            "format fs=ntfs quick label=ReachTest", "assign letter=V"
+          ) | Set-Content diskpart.txt -Encoding ascii
+          diskpart /s diskpart.txt
+          if (!(Test-Path V:\)) { throw 'Could not mount fresh test disk' }
+          $path = 'V:\My Apps\远程 Client'
+          icacls V:\
+          python -m pip install pywinauto==0.6.9 Pillow
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python source/updater/test_installer_directory.py "$path"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "CHOSEN_PATH=$path" >> $env:GITHUB_ENV
+      - name: Save installation wizard screenshots
+        if: (success() || failure()) && (matrix.install-mode == 'choose' || matrix.install-mode == 'relocate')
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: installer-${{ matrix.install-mode }}
+          path: reach-setup-*.png
+          if-no-files-found: ignore
       - name: Install EXE and verify the application
         shell: pwsh
         run: |
@@ -54,7 +86,26 @@ jobs:
             Get-Content install.log -Tail 80
             throw "Installation failed ($($process.ExitCode))"
           }
-          $app = Get-ChildItem "$env:ProgramFiles/ReachRemote" -Filter ReachRemote.exe -Recurse | Select-Object -First 1
+          $folder = if ($env:CHOSEN_PATH) { $env:CHOSEN_PATH } else { "$env:ProgramFiles\ReachRemote" }
+          $app = Get-Item (Join-Path $folder 'ReachRemote.exe')
+          if ($env:CHOSEN_PATH) {
+            if (Test-Path "$env:ProgramFiles\ReachRemote\ReachRemote.exe") { throw 'Unexpected duplicate installation' }
+            $state = Get-ItemProperty 'HKLM:/Software/ReachRemote/InstallState/ReachRemote'
+            if ($state.InstallLocation.TrimEnd('\') -ne $folder) { throw "Unexpected location: $($state.InstallLocation)" }
+            $repair = Start-Process msiexec -ArgumentList "/fa $($state.MsiProductCode) /qn /norestart /L*v repair.log" -Wait -PassThru
+            if ($repair.ExitCode -notin 0,3010) { Get-Content repair.log -Tail 70; throw 'In-place repair failed' }
+            $service = Get-CimInstance Win32_Service -Filter "Name='ReachRemote'"
+            if ($service.PathName -notlike "`"$($app.FullName)`"*") { throw "Unexpected service image $($service.PathName)" }
+            $shell = New-Object -ComObject WScript.Shell
+            $links = Get-ChildItem (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'ReachRemote') -Filter *.lnk
+            $match = $links | Where-Object {
+              $dest = $shell.CreateShortcut($_.FullName).TargetPath
+              $dest -and (Test-Path $dest -PathType Leaf) -and ([IO.Path]::GetPathRoot($dest) -eq [IO.Path]::GetPathRoot($folder)) -and
+                ((Get-FileHash $dest).Hash -eq (Get-FileHash $app.FullName).Hash)
+            } | Select-Object -First 1
+            if (!$match) { throw 'Start menu shortcut does not point to the selected application' }
+            if (!(Test-Path (Join-Path $folder 'ReachUpdate.exe'))) { throw 'Updater missing from the chosen directory' }
+          }
           if (!$app) { throw 'Installed application missing' }
           $version = (& $app.FullName --version | Out-String).Trim()
           $info = $app.VersionInfo
