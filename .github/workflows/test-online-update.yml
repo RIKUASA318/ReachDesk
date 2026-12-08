@@ -37,6 +37,9 @@ jobs:
       - name: Exercise partner input and reconnect to a loopback peer
         if: inputs.settings-only && fromJSON(inputs.from-build) >= 9
         run: python updater/test_connection_ui.py
+      - name: Check title bar sign-in and incoming connection controls
+        if: inputs.settings-only && fromJSON(inputs.from-build) >= 14
+        run: python updater/test_account_ui.py
       - name: Validate the current EXE and signed manifest from the installed updater
         if: inputs.settings-only
         run: |
