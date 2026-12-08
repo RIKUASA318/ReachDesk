@@ -130,6 +130,16 @@ jobs:
         git apply reach-source/reach.patch
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         python reach-source/updater/integrate.py . ${{ github.run_number }}
+    - name: Compile and test the Windows updater
+      run: |
+        $reachVersion = (Get-Content reach-source/VERSION -Raw).Trim()
+        (Get-Content reach-source/updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER','${{ github.run_number }}').Replace('REACH_VERSION', $reachVersion) | Set-Content ReachUpdate.cs -Encoding utf8BOM
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:ReachUpdate.exe ReachUpdate.cs
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /main:TestDownload /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:TestDownload.exe ReachUpdate.cs .\reach-source\updater\TestDownload.cs
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        .\TestDownload.exe
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - name: Restore bridge files
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
@@ -256,14 +266,7 @@ jobs:
         $verifier = "rustdesk/reach-verifier.exe"
         curl.exe --retry 3 --fail --location --output $verifier https://github.com/sigstore/cosign/releases/download/v2.5.3/cosign-windows-amd64.exe
         if ($LASTEXITCODE -or (Get-FileHash $verifier).Hash -ne '545d87e096cab55e213f25b6ec5c9a74c958f72d05182cee1cd53a4eb6c2e561') { throw 'Signature verifier integrity check failed' }
-        $reachVersion = (Get-Content reach-source/VERSION -Raw).Trim()
-        (Get-Content reach-source/updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER','${{ github.run_number }}').Replace('REACH_VERSION', $reachVersion) | Set-Content ReachUpdate.cs -Encoding utf8BOM
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source/branding/ReachLink.ico /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:rustdesk/ReachUpdate.exe ReachUpdate.cs
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /main:TestDownload /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:TestDownload.exe ReachUpdate.cs reach-source/updater/TestDownload.cs
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        .\TestDownload.exe
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        Move-Item ReachUpdate.exe rustdesk/ReachUpdate.exe
         Set-Location res/msi
         python preprocess.py --arp -d ../../rustdesk --app-name ReachRemote
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
