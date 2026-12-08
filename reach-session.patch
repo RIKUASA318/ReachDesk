@@ -890,7 +890,7 @@ index e35f646..5b17efb 100644
  pub mod common;
  #[cfg(not(any(target_os = "ios")))]
 diff --git a/src/server/video_qos.rs b/src/server/video_qos.rs
-index 96ffa63..90c77b7 100644
+index 96ffa63..58d43ff 100644
 --- a/src/server/video_qos.rs
 +++ b/src/server/video_qos.rs
 @@ -228,6 +228,15 @@ impl UserDelay {
@@ -903,9 +903,123 @@ index 96ffa63..90c77b7 100644
 +            self.rtt_calculator.get_rtt(),
 +        ) {
 +            if crate::reach_stream::severe_congestion(older, newer, baseline) {
-+                return Some(0.5);
++                return Some(0.3);
 +            }
 +        }
          let excess = self.avg_delay();
          let confirmed = self.consecutive_bad_samples >= 3;
          Some(if excess < 200 {
+@@ -598,6 +607,27 @@ impl VideoQoS {
+     }
+ 
+     pub fn user_delay_response_elapsed(&mut self, id: i32, elapsed: u128) {
++        // TestDelay shares the video path. When a moving desktop has already
++        // queued nearly a second beyond its baseline, waiting for the reply
++        // keeps filling the same queue. Allow one provisional cut per episode.
++        let overdue = self.users.get(&id).is_some_and(|user| {
++            user.delay.replies_after_bitrate_reduction.is_none()
++                && user.delay.rtt_calculator.get_rtt().is_some_and(|base|
++                    elapsed.saturating_sub(base as u128) >= 900)
++        });
++        if overdue
++            && matches!(self.latest_quality(), Quality::Balanced | Quality::Low)
++            && self.can_reduce_bitrate()
++            && self.displays.values().any(|d| d.send_counter >= 6)
++            && self.since(self.adjust_ratio_instant) >= Duration::from_millis(900)
++        {
++            self.ratio = (self.ratio * 0.45).max(self.min_ratio());
++            self.adjust_ratio_instant = self.now();
++            self.reset_send_counters();
++            if let Some(user) = self.users.get_mut(&id) {
++                user.delay.replies_after_bitrate_reduction = Some(0);
++            }
++        }
+         let Some(user) = self.users.get_mut(&id) else {
+             return;
+         };
+@@ -685,7 +715,7 @@ impl VideoQoS {
+             .1
+     }
+ 
+-    // Lowest ratio the latest quality allows: keeps about 1Mbps at high resolutions.
++    // Bound the adaptation floor by the current resolution and quality preset.
+     fn min_ratio(&self) -> f32 {
+         let current_bitrate = self.bitrate();
+         let ratio_1mbps = if current_bitrate > 0 {
+@@ -704,13 +734,12 @@ impl VideoQoS {
+                 min.max(BR_MIN)
+             }
+             Quality::Balanced => {
+-                let mut min = (BR_BALANCED / 2.0).min(0.4);
+-                if let Some(ratio_1mbps) = ratio_1mbps {
+-                    if min > ratio_1mbps {
+-                        min = ratio_1mbps;
+-                    }
++                let floor = (BR_BALANCED / 2.0).min(0.4);
++                if current_bitrate == 0 {
++                    return floor;
+                 }
+-                min.max(BR_MIN_HIGH_RESOLUTION)
++                (self.ratio * 450.0 / current_bitrate as f32)
++                    .clamp(BR_MIN_HIGH_RESOLUTION, floor)
+             }
+             Quality::Low | Quality::Custom(_) => BR_MIN_HIGH_RESOLUTION,
+         }
+@@ -969,6 +998,29 @@ mod tests {
+         assert_eq!(qos.fps(), FPS, "ordinary recovery can still reach the cap");
+     }
+ 
++    #[test]
++    fn busy_screen_cuts_once_for_an_overdue_probe_and_respects_abr() {
++        for abr in [false, true] {
++            let mut qos = stable_qos();
++            qos.new_display("screen".into());
++            qos.set_support_changing_quality("screen", true);
++            qos.abr_config = abr;
++            qos.store_bitrate(4000);
++            qos.advance_ms(1000);
++            qos.displays.get_mut("screen").unwrap().send_counter = 30;
++            let initial = qos.ratio();
++            qos.user_delay_response_elapsed(1, 850);
++            assert_eq!(qos.ratio(), initial);
++            qos.user_delay_response_elapsed(1, 1200);
++            let reduced = qos.ratio();
++            assert_eq!(reduced < initial, abr);
++            qos.advance_ms(1000);
++            qos.displays.get_mut("screen").unwrap().send_counter = 30;
++            qos.user_delay_response_elapsed(1, 1900);
++            assert_eq!(qos.ratio(), reduced);
++        }
++    }
++
+     mod adaptation;
+     mod baseline;
+     mod jitter;
+diff --git a/src/server/video_qos/tests/sim.rs b/src/server/video_qos/tests/sim.rs
+index 790f23b..89d0e84 100644
+--- a/src/server/video_qos/tests/sim.rs
++++ b/src/server/video_qos/tests/sim.rs
+@@ -908,3 +908,23 @@ fn replay_recorded_trace() {
+         trace.len()
+     );
+ }
++
++#[test]
++fn moving_desktop_recovers_from_a_bandwidth_drop_on_a_longer_path() {
++    for (dip_kbps, age_budget_ms) in [(2500.0, 550), (1200.0, 4000)] {
++        let mut ages = Vec::new();
++        for seed in SEEDS {
++            let mut sc = scenarios().into_iter().find(|s| s.name == "bandwidth_halved_30").unwrap();
++            sc.link.base_rtt_ms = 90.0;
++            sc.link.jitter_median_ms = 3.0;
++            sc.link.jitter_sigma = 0.5;
++            sc.link.wobble = 0.12;
++            sc.link.capacity_kbps = vec![(0, 8000.0), (60_000, dip_kbps), (120_000, 8000.0)];
++            sc.seed = seed;
++            ages.push(run(&sc).frame_age_p95_ms);
++        }
++        let age = percentile_u32(&ages, 0.5);
++        println!("30 FPS, baseline 90 ms, 8 Mbps to {dip_kbps} kbps: median frame-age p95 {age} ms");
++        assert!(age <= age_budget_ms, "{age} > {age_budget_ms} ms");
++    }
++}
