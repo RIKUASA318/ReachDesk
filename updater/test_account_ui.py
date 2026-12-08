@@ -2,7 +2,6 @@
 import time
 
 from pywinauto.timings import wait_until
-from pywinauto.uia_defines import NoPatternInterfaceError
 from test_settings_ui import activate, find_label
 
 
@@ -15,13 +14,9 @@ def press(window, name):
         raise AssertionError(f"Missing button {name!r}")
     button = min(matches, key=lambda c: (c.element_info.control_type != "Button", len(c.window_text())))
     print("Activate", ascii(button.window_text()), button.element_info.control_type, flush=True)
-    if name == "账户登录":
-        button.click_input()
-        return
-    try:
-        button.invoke()
-    except (AttributeError, NoPatternInterfaceError, NotImplementedError):
-        button.click_input()
+    window.set_focus()
+    wait_until(8, .2, button.is_enabled)
+    button.click_input()
 
 
 def current_window():
@@ -31,7 +26,6 @@ def current_window():
 def open_general():
     activate("设置")
     current = current_window()
-    print("Window controls", ascii([c.window_text() for c in current.descendants() if c.window_text()][:80]), flush=True)
     return current
 
 

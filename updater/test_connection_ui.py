@@ -78,9 +78,8 @@ with socket.socket() as listener:
         # Only this runner can reach the test endpoint. Closing the peer simulates a dropped link.
         conn, _ = listener.accept()
         conn.close()
-        if attempt == 0:
-            remote = win32.window(title_re=re.escape(address) + ".*")
-            remote.wait("visible", timeout=15)
-            remote.close()
-            remote.wait_not("visible", timeout=15)
+        remote = win32.window(title_re=re.escape(address) + ".*")
+        remote.wait("visible", timeout=15)
+        remote.close()
+        remote.wait_not("visible", timeout=15)
 print("Verified empty input, spaced paste, local connection attempt and a second attempt after disconnect.")
