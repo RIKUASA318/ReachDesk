@@ -29,7 +29,6 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         if: matrix.install-mode == 'choose' || matrix.install-mode == 'relocate'
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           path: source
           persist-credentials: false
       - name: Install the previous public version before migration
