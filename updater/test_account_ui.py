@@ -1,4 +1,5 @@
 """Check Reach account entry and host availability on a disposable Windows install."""
+import os
 import time
 
 from pywinauto.timings import wait_until
@@ -31,12 +32,16 @@ def open_general():
 
 window = open_general()
 assert not any(node.window_text().strip() in ("Account", "账户") for node in window.descendants())
-for action, expected in (("暂停接收连接", "恢复接收连接"), ("恢复接收连接", "暂停接收连接")):
-    find_label(action, embedded=True)
-    press(window, action)
-    time.sleep(2)
-    window = open_general()
-    find_label(expected, embedded=True)
+if int(os.environ["SOURCE_BUILD"]) >= 16:
+    labels = [c.window_text() for c in window.descendants()]
+    assert not any("暂停接收连接" in text or "恢复接收连接" in text for text in labels)
+else:
+    for action, expected in (("暂停接收连接", "恢复接收连接"), ("恢复接收连接", "暂停接收连接")):
+        find_label(action, embedded=True)
+        press(window, action)
+        time.sleep(2)
+        window = open_general()
+        find_label(expected, embedded=True)
 
 press(window, "账户登录")
 def login_visible():

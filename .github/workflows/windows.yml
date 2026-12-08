@@ -138,15 +138,16 @@ jobs:
         git apply reach-source/reach.patch
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         python reach-source/updater/integrate.py . ${{ github.run_number }}
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - name: Compile and test the Windows updater
       run: |
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /out:ReachPairing.exe .\reach-source\pairing\ReachPairing.cs
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /out:ReachPairing.exe .\reach-source\pairing\ReachPairing.cs .\reach-source\installer\Language.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         $reachVersion = (Get-Content reach-source/VERSION -Raw).Trim()
         (Get-Content reach-source/updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER','${{ github.run_number }}').Replace('REACH_VERSION', $reachVersion) | Set-Content ReachUpdate.cs -Encoding utf8BOM
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:ReachUpdate.exe ReachUpdate.cs
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:ReachUpdate.exe ReachUpdate.cs .\reach-source\installer\Language.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /main:TestDownload /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:TestDownload.exe ReachUpdate.cs .\reach-source\updater\TestDownload.cs
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /main:TestDownload /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:TestDownload.exe ReachUpdate.cs .\reach-source\updater\TestDownload.cs .\reach-source\installer\Language.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         .\TestDownload.exe
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -291,6 +292,14 @@ jobs:
         Copy-Item $packages[0].FullName ReachRemote-x64.msi
         $version = (Get-Content ../VERSION -Raw).Trim()
         dotnet build ReachRemote-Setup.wixproj -c Release "-p:ReachVersion=$version" -o ../../setup-output
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        Move-Item ../../setup-output/ReachRemote-Setup.exe ReachEngine.exe
+        $compiler = Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
+        if (!(Test-Path $compiler)) {
+          choco install nsis --version=3.11 -y --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        }
+        & $compiler "/DREACH_VERSION=$version" Reach.nsi
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:

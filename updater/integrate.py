@@ -3,6 +3,7 @@ from pathlib import Path
 from shutil import copyfile
 import re
 import sys
+import subprocess
 
 root = Path(sys.argv[1])
 build = int(sys.argv[2])
@@ -122,7 +123,7 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
   ]);
 }
 
-class _General extends""".replace("REACH_VERSION", version))
+class _General extends""")
 edit("src/ipc.rs", '#[cfg(target_os = "macos")]\n    HasNoActiveConns', '#[cfg(any(windows, target_os = "macos"))]\n    HasNoActiveConns')
 edit("src/ipc.rs", '#[cfg(target_os = "macos")]\n        Data::HasNoActiveConns', '#[cfg(any(windows, target_os = "macos"))]\n        Data::HasNoActiveConns')
 edit("src/ipc.rs", "pub fn get_id() -> String {", """#[cfg(windows)]
@@ -150,3 +151,6 @@ edit("src/core_main.rs", '        if args[0] == "--version" {', '''        #[cfg
 edit("src/core_main.rs", 'println!("{}", crate::VERSION);\n            return None;',
      f'println!("{version}");\n            return None;')
 edit("flutter/pubspec.yaml", "version: 1.5.4+72", f"version: {version}+{build}")
+
+subprocess.run(["git", "apply", str(source_dir / "reach-ui.patch")], cwd=root, check=True)
+edit(settings, "SelectableText('REACH_VERSION')", f"SelectableText('{version}')")

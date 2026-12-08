@@ -20,6 +20,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 15
     env:
+      REACH_UI_LANGUAGE: zh-cn
       SOURCE_BUILD: ${{ inputs.from-build }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -35,6 +36,14 @@ jobs:
           $p = Start-Process .\ReachRemote-Setup.exe -ArgumentList '/quiet /norestart' -Wait -PassThru
           if ($p.ExitCode -notin 0,3010) { exit $p.ExitCode }
           python -m pip install pywinauto==0.6.9 psutil Pillow
+      - name: Verify interactive installer languages
+        if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 16
+        run: python updater/test_installer_language.py
+      - name: Select Chinese for the Chinese UI regression suite
+        shell: pwsh
+        run: |
+          New-Item 'HKCU:/Software/ReachRemote' -Force | Out-Null
+          Set-ItemProperty 'HKCU:/Software/ReachRemote' PendingLanguage 'zh-cn'
       - name: Verify revocation of one authorized local device
         if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 15
         run: python updater/test_pairing_manager.py

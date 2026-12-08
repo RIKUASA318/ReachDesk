@@ -1,0 +1,737 @@
+diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
+index 7fcafa3..a5c8c82 100644
+--- a/flutter/lib/common.dart
++++ b/flutter/lib/common.dart
+@@ -2613,7 +2613,7 @@ connect(BuildContext context, String id,
+   if (id == '') return;
+   if (isWindows && desktopType == DesktopType.main &&
+       trimID(id).isNotEmpty && trimID(id) == trimID(gFFI.serverModel.serverId.text)) {
+-    showToast('这是本机设备码，请输入另一台电脑的设备码。');
++    showToast(translate('Enter the ID of the other computer.'));
+     return;
+   }
+   if (!isDesktop || desktopType == DesktopType.main) {
+diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
+index 97afabc..322ff4a 100644
+--- a/flutter/lib/desktop/pages/connection_page.dart
++++ b/flutter/lib/desktop/pages/connection_page.dart
+@@ -215,6 +215,8 @@ class _ConnectionPageState extends State<ConnectionPage>
+   bool isWindowMinimized = false;
+   String panel = 'assist';
+   String selectedId = '';
++  bool showFavorites = false;
++  Future<bool>? publicServer;
+   bool _partnerEdited = false;
+ 
+   final AllPeersLoader _allPeersLoader = AllPeersLoader();
+@@ -335,7 +337,10 @@ class _ConnectionPageState extends State<ConnectionPage>
+   Widget buildDeviceCenter(BuildContext context, SettingsTabKey? section) {
+     void navigate(String destination) {
+       DesktopTabPage.settingsSection.value = null;
+-      setState(() => panel = destination);
++      setState(() {
++        panel = destination;
++        if (destination == 'all') publicServer = bind.mainIsUsingPublicServer();
++      });
+     }
+     final theme = Theme.of(context);
+     final peers = _allPeersLoader.peers;
+@@ -376,7 +381,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+           color: DesktopTabPage.shellColor(theme),
+           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+             Expanded(child: ListView(children: [
+-              group('我的设备'),
++              group(translate('My devices')),
+               for (final peer in peers)
+                 item(deviceName(peer), Icons.desktop_windows_outlined,
+                     section == null && panel == 'device' && selectedId == peer.id, () {
+@@ -384,16 +389,14 @@ class _ConnectionPageState extends State<ConnectionPage>
+                   setState(() { selectedId = peer.id; panel = 'device'; });
+                   _allPeersLoader.queryOnlines([peer]);
+                 }),
+-              item('全部设备', Icons.grid_view, section == null && panel == 'all',
++              item(translate('All devices'), Icons.grid_view, section == null && panel == 'all',
+                   () => navigate('all')),
+-              group('远程协助'),
+-              item('开始协助', Icons.connected_tv, section == null && panel == 'assist',
++              group(translate('Remote assistance')),
++              item(translate('Start assistance'), Icons.connected_tv, section == null && panel == 'assist',
+                   () => navigate('assist')),
+-              item('收藏设备', Icons.star_outline, section == null && panel == 'favorites',
+-                  () => navigate('favorites')),
+             ])),
+             const Divider(height: 1),
+-            item('设置', Icons.settings_outlined, section != null,
++            item(translate('Settings'), Icons.settings_outlined, section != null,
+                 () => DesktopTabPage.onAddSetting(initialPage: section ?? SettingsTabKey.general)),
+           ]),
+         ),
+@@ -406,8 +409,21 @@ class _ConnectionPageState extends State<ConnectionPage>
+           clipBehavior: Clip.antiAlias,
+           child: section != null
+             ? DesktopSettingPage(initialTabkey: section, embedded: true)
+-            : panel == 'favorites' ? FavoritePeersView(menuPadding: kDesktopMenuPadding)
+-            : panel == 'all' ? PeerTabPage()
++            : panel == 'all' ? FutureBuilder<bool>(
++                future: publicServer,
++                builder: (context, snapshot) {
++                  if (snapshot.data == false) return PeerTabPage();
++                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
++                    Padding(padding: const EdgeInsets.all(20), child: Wrap(spacing: 12, children: [
++                      ChoiceChip(label: Text(translate('Connection history')), selected: !showFavorites,
++                        onSelected: (_) => setState(() => showFavorites = false)),
++                      ChoiceChip(label: Text(translate('Favorites')), selected: showFavorites,
++                        onSelected: (_) => setState(() => showFavorites = true)),
++                    ])),
++                    Expanded(child: showFavorites ? FavoritePeersView(menuPadding: kDesktopMenuPadding)
++                        : RecentPeersView(menuPadding: kDesktopMenuPadding)),
++                  ]);
++                })
+             : panel == 'device' && selected != null ? devicePanel(selected)
+             : buildReachAssistance(context, compact))),
+       ]);
+@@ -425,14 +441,14 @@ class _ConnectionPageState extends State<ConnectionPage>
+     );
+     return Column(children: [
+       Expanded(child: ListView(padding: EdgeInsets.all(compact ? 14 : 28), children: [
+-        Text('开始协助', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
++        Text(translate('Start assistance'), style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+         const SizedBox(height: 20),
+         if (!bind.isOutgoingOnly()) ...[
+           card(widget.localPane!(context)),
+           const SizedBox(height: 16),
+         ],
+         card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+-          Text('连接伙伴设备', style: theme.textTheme.titleMedium),
++          Text(translate('Connect to a device'), style: theme.textTheme.titleMedium),
+           const SizedBox(height: 14),
+           _buildRemoteIDTextField(context),
+         ])),
+@@ -446,7 +462,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+     return ListView(padding: const EdgeInsets.all(28), children: [
+       Text(deviceName(peer), style: Theme.of(context).textTheme.headlineMedium),
+       const SizedBox(height: 6),
+-      Text(peer.online ? '在线 · ${peer.id}' : '设备码 · ${peer.id}'),
++      Text("${translate(peer.online ? 'Online' : 'Device ID')} · ${peer.id}"),
+       const SizedBox(height: 18),
+       ClipRRect(borderRadius: BorderRadius.circular(10), child: Material(
+         child: Ink(
+@@ -457,20 +473,20 @@ class _ConnectionPageState extends State<ConnectionPage>
+           child: Stack(fit: StackFit.expand, children: [
+             Image.file(io.File('${io.Platform.environment["SystemRoot"] ?? "C:/Windows"}/Web/Wallpaper/Windows/img0.jpg'),
+                 fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+-            Material(color: Colors.black26, child: InkWell(onTap: enterDesktop, child: const Center(
++            Material(color: Colors.black26, child: InkWell(onTap: enterDesktop, child: Center(
+             child: Row(mainAxisSize: MainAxisSize.min, children: [
+               Icon(Icons.desktop_windows_outlined, color: Colors.white),
+               SizedBox(width: 12),
+-              Text('进入桌面  →', style: TextStyle(color: Colors.white, fontSize: 23)),
++              Text(translate('Open desktop →'), style: TextStyle(color: Colors.white, fontSize: 23)),
+             ])))),
+           ]),
+         ),
+       )),
+       const SizedBox(height: 12),
+       Wrap(spacing: 12, children: [
+-        TextButton.icon(icon: const Icon(Icons.folder_open), label: const Text('文件传输'),
++        TextButton.icon(icon: const Icon(Icons.folder_open), label: Text(translate('File transfer')),
+             onPressed: () => connect(context, peer.id, isFileTransfer: true)),
+-        TextButton.icon(icon: const Icon(Icons.devices), label: const Text('全部设备'),
++        TextButton.icon(icon: const Icon(Icons.devices), label: Text(translate('All devices')),
+             onPressed: () => setState(() => panel = 'all')),
+       ]),
+     ]);
+@@ -514,39 +530,6 @@ class _ConnectionPageState extends State<ConnectionPage>
+         isTcpTunneling: isTcpTunneling);
+   }
+ 
+-  MenuEntrySubMenu<String> _requestApprovalMenu(BuildContext context) {
+-    MenuEntryButton<String> action(String title,
+-            {bool isFileTransfer = false,
+-            bool isViewCamera = false,
+-            bool isTerminal = false,
+-            bool isTcpTunneling = false}) =>
+-        MenuEntryButton<String>(
+-          childBuilder: (style) => Text(translate(title), style: style),
+-          proc: () => connect(context, _idController.id,
+-              loginMethod: 'request-approval',
+-              isFileTransfer: isFileTransfer,
+-              isViewCamera: isViewCamera,
+-              isTerminal: isTerminal,
+-              isTcpTunneling: isTcpTunneling),
+-          padding: EdgeInsets.symmetric(horizontal: kDesktopMenuPadding.left),
+-          dismissOnClicked: true,
+-        );
+-
+-    return MenuEntrySubMenu<String>(
+-      text: translate('Request approval'),
+-      dismissParentOnCanceled: true,
+-      padding: EdgeInsets.symmetric(horizontal: kDesktopMenuPadding.left),
+-      arrowScale: MenuConfig.iconScale,
+-      entries: [
+-        action('Connect'),
+-        action('Transfer file', isFileTransfer: true),
+-        action('View camera', isViewCamera: true),
+-        action('${translate('Terminal')} (beta)', isTerminal: true),
+-        if (isDesktop) action('TCP tunneling', isTcpTunneling: true),
+-      ],
+-    );
+-  }
+-
+   /// UI for the remote ID TextField.
+   /// Search for a peer.
+   Widget _buildRemoteIDTextField(BuildContext context) {
+@@ -802,10 +785,6 @@ class _ConnectionPageState extends State<ConnectionPage>
+                                                     kDesktopMenuPadding.left),
+                                             dismissOnClicked: true,
+                                           ))
+-                                      .followedBy([
+-                                        MenuEntryDivider<String>(),
+-                                        _requestApprovalMenu(context),
+-                                      ])
+                                       .map((e) => e.build(
+                                           context,
+                                           const MenuConfig(
+diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
+index f0e24c3..4691a05 100644
+--- a/flutter/lib/desktop/pages/desktop_home_page.dart
++++ b/flutter/lib/desktop/pages/desktop_home_page.dart
+@@ -86,7 +86,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+         final id = value.text.replaceAll(RegExp(r'\s'), '');
+         final ready = id.isNotEmpty && value.text != translate('Generating ...');
+         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+-          Text('本机设备码', style: theme.textTheme.titleMedium),
++          Text(translate('This device ID'), style: theme.textTheme.titleMedium),
+           const SizedBox(height: 8),
+           Wrap(spacing: 18, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center,
+               children: [
+@@ -95,7 +95,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+                   fontWeight: FontWeight.w700, letterSpacing: 1.6)),
+             OutlinedButton.icon(
+               icon: const Icon(Icons.copy_outlined, size: 16),
+-              label: const Text('复制设备码'),
++              label: Text(translate('Copy device ID')),
+               onPressed: ready ? () async {
+                 await Clipboard.setData(ClipboardData(text: id));
+                 showToast(translate('Copied'));
+@@ -103,7 +103,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+             ),
+           ]),
+           const SizedBox(height: 10),
+-          Text('把设备码发给对方，收到连接请求后在本机点允许。',
++          Text(translate('Share this ID, then approve the incoming request on this computer.'),
+               style: theme.textTheme.bodyMedium),
+           buildHelpCards(''),
+         ]);
+@@ -437,7 +437,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+                 Align(
+                   alignment: Alignment.centerLeft,
+                   child: Text(
+-                    'Reach Remote · 本机设备',
++                    translate('Reach Remote · This device'),
+                     style: Theme.of(context).textTheme.titleLarge,
+                   ),
+                 ),
+diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
+index cece8b3..0512954 100644
+--- a/flutter/lib/desktop/pages/desktop_setting_page.dart
++++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
+@@ -213,7 +213,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+               .add(_TabInfo(tab, 'Network', Icons.link_outlined, Icons.link));
+           break;
+         case SettingsTabKey.display:
+-          settingTabs.add(_TabInfo(tab, 'Display',
++          settingTabs.add(_TabInfo(tab, isWindows ? 'Advanced settings' : 'Display',
+               Icons.desktop_windows_outlined, Icons.desktop_windows));
+           break;
+         case SettingsTabKey.account:
+@@ -291,26 +291,23 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+       final theme = Theme.of(context);
+       return _buildBlock(children: [
+         Expanded(child: Padding(
+-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
++          padding: const EdgeInsets.fromLTRB(28, 26, 28, 16),
+           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+             Padding(padding: const EdgeInsets.only(left: 8, bottom: 12),
+-              child: Text('设置', style: theme.textTheme.headlineMedium?.copyWith(
++              child: Text(translate('Settings'), style: theme.textTheme.headlineMedium?.copyWith(
+                   fontWeight: FontWeight.bold))),
+-            Wrap(spacing: 4, runSpacing: 2, children: [
++            SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+               for (final tab in _settingTabs())
+-                Semantics(selected: tab.key == widget.initialTabkey, child: TextButton(
+-                  style: TextButton.styleFrom(
+-                    backgroundColor: tab.key == widget.initialTabkey
+-                        ? theme.colorScheme.primary.withOpacity(.10) : null,
+-                    foregroundColor: tab.key == widget.initialTabkey
+-                        ? theme.colorScheme.primary : theme.colorScheme.onSurface,
+-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+-                  ),
+-                  onPressed: () => DesktopTabPage.onAddSetting(initialPage: tab.key),
+-                  child: Text(tab.key == SettingsTabKey.about ? '关于' : translate(tab.label)),
+-                )),
+-            ]),
+-            const SizedBox(height: 8),
++                Semantics(selected: tab.key == widget.initialTabkey, child: InkWell(
++                  onTap: () => DesktopTabPage.onAddSetting(initialPage: tab.key),
++                  child: Container(
++                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
++                    decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3,
++                      color: tab.key == widget.initialTabkey ? theme.colorScheme.primary : Colors.transparent))),
++                    child: Text(translate(tab.label)),
++                  ))),
++            ])),
++            const SizedBox(height: 16),
+             Expanded(child: PageView(
+               controller: controller,
+               physics: const NeverScrollableScrollPhysics(),
+@@ -449,7 +446,8 @@ class ReachUpdateSettings extends StatefulWidget {
+     final dir = await Directory.systemTemp.createTemp('ReachCheck-');
+     try {
+       final exe = await File('${app.path}/ReachUpdate.exe').copy('${dir.path}/ReachUpdate.exe');
+-      final p = await Process.start(exe.path, ['--root', app.path, if (startup) '--startup']);
++      final p = await Process.start(exe.path, ['--root', app.path, if (startup) '--startup'], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
++            ? Platform.localeName : bind.mainGetLocalOption(key: 'lang')});
+       return await p.exitCode;
+     } finally {
+       try { await dir.delete(recursive: true); } catch (_) {}
+@@ -469,20 +467,20 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
+   bool busy = false;
+   String error = '';
+   @override
+-  Widget build(BuildContext context) => _Card(title: 'Reach 远程', children: [
+-    ListTile(title: const Text('客户端版本'),
++  Widget build(BuildContext context) => _Card(title: 'Reach Remote', children: [
++    ListTile(title: Text(translate('Client version')),
+       subtitle: const SelectableText('REACH_VERSION'),
+       trailing: TextButton(onPressed: busy ? null : () async {
+         setState(() { busy = true; error = ''; });
+         try {
+           await ReachUpdateSettings.launch();
+         } catch (_) {
+-          if (mounted) setState(() => error = '无法启动更新组件，请重新安装 Reach。');
++          if (mounted) setState(() => error = translate('Could not open the updater. Reinstall Reach.'));
+         } finally { if (mounted) setState(() => busy = false); }
+-      }, child: Text(busy ? '正在检查或更新…' : '检查更新'))),
++      }, child: Text(busy ? translate('Checking for updates…') : translate('Check for updates')))),
+     if (error.isNotEmpty) Text(error),
+-    SwitchListTile(title: const Text('启动时检查更新'),
+-      subtitle: const Text('发现新版时提醒我，安装前询问'),
++    SwitchListTile(title: Text(translate('Check for updates at startup')),
++      subtitle: Text(translate('Notify me when an update is available and ask before installing.')),
+       value: bind.mainGetLocalOption(key: ReachUpdateSettings.keyName) == 'Y',
+       onChanged: (v) async {
+         await bind.mainSetLocalOption(key: ReachUpdateSettings.keyName, value: v ? 'Y' : 'N');
+@@ -513,23 +511,27 @@ class _GeneralState extends State<_General> {
+       children: [
+         if (widget.keyboardOnly) keyboardShortcuts() else ...[
+         if (isWindows) ...[
+-          _Card(title: 'Windows 启动与电源', children: [
+-            ListTile(title: const Text('登录时启动的应用'),
+-              subtitle: const Text('在 Windows 设置中管理登录后运行的程序'),
++          _Card(title: 'Windows startup and power', children: [
++            ListTile(title: Text(translate('Startup apps')),
++              subtitle: Text(translate('Manage startup apps in Windows Settings.')),
+               onTap: () => launchUrlString('ms-settings:startupapps')),
+-            ListTile(title: const Text('休眠与远程连接'),
+-              subtitle: const Text('电脑休眠后无法接收请求。打开系统设置调整待机时间'),
++            ListTile(title: Text(translate('Sleep and remote access')),
++              subtitle: Text(translate('Open Windows power settings to keep this computer available.')),
+               onTap: () => launchUrlString('ms-settings:powersleep')),
+           ]),
+         ],
+-        if (!isWeb) service(),
++        if (!isWeb && !isWindows) service(),
+         theme(),
+         _Card(title: 'Language', children: [language()]),
++        if (isWindows)
++          ExpansionTile(title: Text(translate('Advanced settings')), children: [hwcodec(), audio(context), record(context), other()])
++        else ...[
+         if (!isWeb) hwcodec(),
+         if (!isWeb) audio(context),
+         if (!isWeb) record(context),
+         if (!isWeb) WaylandCard(),
+         other(),
++        ],
+         if (!isWindows && !bind.isIncomingOnly()) keyboardShortcuts(),
+         ],
+       ],
+@@ -615,13 +617,8 @@ class _GeneralState extends State<_General> {
+       }
+ 
+       final stopped = serviceStop.value;
+-      return _Card(title: isWindows ? '接收远程连接' : 'Service', children: [
+-        if (isWindows)
+-          Padding(padding: const EdgeInsets.symmetric(horizontal: _kContentHMargin),
+-            child: Text(stopped
+-                ? '已暂停 · 这台电脑目前无法接收远程协助请求。'
+-                : '运行中 · 这台电脑可以接收远程协助请求。暂停后将无法从另一台电脑连入。')),
+-        _Button(isWindows ? (stopped ? '恢复接收连接' : '暂停接收连接') : (stopped ? 'Start' : 'Stop'), () async {
++      return _Card(title: 'Service', children: [
++        _Button(stopped ? 'Start' : 'Stop', () async {
+           if (!serviceBtnEnabled.value) return;
+           serviceBtnEnabled.value = false;
+           try {
+@@ -1160,24 +1157,31 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+               block: locked,
+               child: Column(children: [
+                 permissions(context),
+-                password(context),
++                if (!isWindows) password(context),
+                 if (isWindows && bind.mainIsInstalled())
+-                  _Card(title: '已授权电脑', children: [
++                  _Card(title: 'Authorized computers', children: [
+                     Padding(padding: const EdgeInsets.symmetric(horizontal: _kContentHMargin),
+-                      child: const Text('首次来访时可在本机选择「始终允许这台电脑」。撤销后，下次连接需要重新确认。')),
+-                    _Button('管理已授权电脑', () async {
++                      child: Text(translate('Remember a computer when approving its request. Revoke access here to require approval again.'))),
++                    _Button('Manage authorized computers', () async {
+                       try {
+                         final folder = File(Platform.resolvedExecutable).parent;
+-                        await Process.run('${folder.path}/ReachPairing.exe', ['manage']);
++                        await Process.run('${folder.path}/ReachPairing.exe', ['manage'], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
++            ? Platform.localeName : bind.mainGetLocalOption(key: 'lang')});
+                       } on ProcessException {
+-                        showToast('无法打开本机授权窗口，请检查安装。');
++                        showToast(translate('Could not open authorization settings.'));
+                       }
+                     }, enabled: !locked),
+                   ]),
++                if (isWindows) ExpansionTile(title: Text(translate('Advanced security')), children: [
++                  _Card(title: '2FA', children: [tfa()]),
++                  if (!isChangeIdDisabled()) _Card(title: 'ID', children: [changeId()]),
++                  more(context),
++                ]) else ...[
+                 _Card(title: '2FA', children: [tfa()]),
+                 if (!isChangeIdDisabled())
+                   _Card(title: 'ID', children: [changeId()]),
+                 more(context),
++                ],
+               ]),
+             ),
+           ],
+@@ -1393,6 +1397,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+                 enabled: enabled, fakeValue: fakeValue),
+             _OptionCheckBox(context, 'Enable audio', kOptionEnableAudio,
+                 enabled: enabled, fakeValue: fakeValue),
++            ExpansionTile(title: Text(translate('More permissions')), children: [
+             _OptionCheckBox(context, 'Enable camera', kOptionEnableCamera,
+                 enabled: enabled, fakeValue: fakeValue),
+             _OptionCheckBox(context, 'Enable terminal', kOptionEnableTerminal,
+@@ -1417,6 +1422,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+             _OptionCheckBox(context, 'Enable remote configuration modification',
+                 kOptionAllowRemoteConfigModification,
+                 enabled: enabled, fakeValue: fakeValue),
++            ]),
+           ],
+         ),
+       ]);
+@@ -2056,19 +2062,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+           child: Column(
+             crossAxisAlignment: CrossAxisAlignment.start,
+             children: [
++              if (!hideProxy)
++                listTile(icon: Icons.network_ping_outlined, title: 'Socks5/Http(s) Proxy', onTap: changeSocks5Proxy),
++              ExpansionTile(title: Text(translate('Advanced settings')), children: [
+               if (!hideServer)
+                 listTile(
+                   icon: Icons.dns_outlined,
+                   title: 'ID/Relay Server',
+                   onTap: () => showServerSettings(gFFI.dialogManager, setState),
+                 ),
+-              if (!hideProxy && !hideServer) divider,
+-              if (!hideProxy)
+-                listTile(
+-                  icon: Icons.network_ping_outlined,
+-                  title: 'Socks5/Http(s) Proxy',
+-                  onTap: changeSocks5Proxy,
+-                ),
+               if (!hideWebSocket && (!hideServer || !hideProxy)) divider,
+               if (!hideWebSocket)
+                 switchWidget(
+@@ -2120,6 +2122,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+                     }
+                   },
+                 ),
++              ]),
+             ],
+           ),
+         ),
+@@ -2703,6 +2706,9 @@ Widget _Card(
+         child: SizedBox(
+           width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
+           child: Card(
++            elevation: 0,
++            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8),
++                side: BorderSide(color: const Color(0x40868e98))),
+             child: Column(
+               children: [
+                 Row(
+diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
+index 6d54048..29153f1 100644
+--- a/flutter/lib/desktop/pages/desktop_tab_page.dart
++++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
+@@ -116,30 +116,30 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+                   Obx(() {
+                     final user = gFFI.userModel;
+                     final signedIn = user.userName.value.isNotEmpty;
+-                    final label = signedIn ? '账户 · ${user.accountLabelWithHandle}' : '账户登录';
++                    final label = signedIn ? "${translate('Account')} · ${user.accountLabelWithHandle}" : translate('Sign in to Reach');
+                     return Semantics(button: true, label: label, child: ActionIcon(
+-                      message: label, icon: Icons.person_outline_rounded, iconSize: 21,
++                      message: label, icon: Icons.person_outline_rounded, iconSize: 17, boxSize: 38,
+                       onTap: () {
+                         if (!signedIn) {
+                           loginDialog();
+                           return;
+                         }
+                         showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+-                          title: const Text('当前账户'),
++                          title: Text(translate('Current account')),
+                           content: SelectableText(user.accountLabelWithHandle),
+                           actions: [
+-                            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('关闭')),
++                            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(translate('Close'))),
+                             TextButton(onPressed: () {
+                               Navigator.pop(dialogContext);
+                               logOutConfirmDialog();
+-                            }, child: const Text('退出登录')),
++                            }, child: Text(translate('Log out'))),
+                           ],
+                         ));
+                       },
+                     ));
+                   }),
+                 if (!bind.isIncomingOnly() && !bind.isDisableSettings())
+-                  ActionIcon(message: 'Settings', icon: IconFont.menu,
++                  ActionIcon(message: 'Settings', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
+                     onTap: DesktopTabPage.onAddSetting),
+               ]),
+             )));
+diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
+index 8764143..2830a9d 100644
+--- a/flutter/lib/desktop/pages/server_page.dart
++++ b/flutter/lib/desktop/pages/server_page.dart
+@@ -891,14 +891,15 @@ class _CmControlPanelState extends State<_CmControlPanel> {
+       try {
+         final folder = io.File(io.Platform.resolvedExecutable).parent;
+         final approval = await io.Process.run('${folder.path}/ReachPairing.exe',
+-            ['add', key, peer, id.toString()]);
++            ['add', key, peer, id.toString()], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
++            ? io.Platform.localeName : bind.mainGetLocalOption(key: 'lang')});
+         if (!mounted || approval.exitCode != 0) return;
+         final model = Provider.of<ServerModel>(context, listen: false);
+         if (!model.clients.any((pending) => pending.id == id &&
+             pending.peerId == peer && pending.reachPairKey == key &&
+             !pending.authorized && !pending.disconnected)) return;
+       } on io.ProcessException {
+-        showToast('无法打开本机授权窗口，请检查 Reach 安装。');
++        showToast(translate('Could not open device authorization. Check your Reach installation.'));
+         return;
+       } finally {
+         if (mounted) setState(() => confirming = false);
+@@ -1122,19 +1123,19 @@ class _CmControlPanelState extends State<_CmControlPanel> {
+             contentPadding: EdgeInsets.zero,
+             visualDensity: VisualDensity.compact,
+             controlAffinity: ListTileControlAffinity.leading,
+-            title: const Text('以后始终允许这台电脑'),
++            title: Text(translate('Always allow this computer')),
+             value: remember,
+             onChanged: confirming ? null : (value) => setState(() => remember = value == true),
+           )
+         else
+-          const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Reach Remote · 连接请求')),
++          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(translate('Reach Remote · Connection request'))),
+         Row(
+           mainAxisAlignment: MainAxisAlignment.center,
+           children: [
+             if (showAccept)
+               Expanded(child: buildButton(
+                 context, color: MyTheme.accent, textColor: Colors.white,
+-                text: remember && canRemember ? '允许并记住' : '允许本次连接',
++                text: remember && canRemember ? translate('Allow and remember') : translate('Allow this connection'),
+                 onClick: () => acceptRequest(context, canRemember),
+               )),
+             Expanded(
+@@ -1143,7 +1144,7 @@ class _CmControlPanelState extends State<_CmControlPanel> {
+                 color: Colors.transparent,
+                 border: Border.all(color: Colors.grey),
+                 onClick: handleDisconnect,
+-                text: '拒绝',
++                text: translate('Reject'),
+                 textColor: null,
+               ),
+             ),
+diff --git a/flutter/lib/desktop/widgets/tabbar_widget.dart b/flutter/lib/desktop/widgets/tabbar_widget.dart
+index 4d63ccd..c799714 100644
+--- a/flutter/lib/desktop/widgets/tabbar_widget.dart
++++ b/flutter/lib/desktop/widgets/tabbar_widget.dart
+@@ -528,13 +528,14 @@ class _DesktopTabState extends State<DesktopTab>
+         if (stateGlobal.showTabBar.isTrue &&
+             !(kUseCompatibleUiMode && isHideSingleItem())) {
+           final showBottomDivider = _showTabBarBottomDivider(tabType);
++          final barHeight = _kTabBarHeight + (isWindows && tabType == DesktopTabType.main ? 8.0 : 0.0);
+           return SizedBox(
+-            height: _kTabBarHeight,
++            height: barHeight,
+             child: Column(
+               children: [
+                 SizedBox(
+                   height:
+-                      showBottomDivider ? _kTabBarHeight - 1 : _kTabBarHeight,
++                      showBottomDivider ? barHeight - 1 : barHeight,
+                   child: _buildBar(),
+                 ),
+                 if (showBottomDivider)
+@@ -651,7 +652,7 @@ class _DesktopTabState extends State<DesktopTab>
+                         child: Row(mainAxisSize: MainAxisSize.min, children: [
+                           loadIcon(21),
+                           const SizedBox(width: 9),
+-                          const Text('Reach 远程', style: TextStyle(fontWeight: FontWeight.w600)),
++                          Text(translate('Reach Remote'), style: TextStyle(fontWeight: FontWeight.w600)),
+                         ]),
+                       )
+                     else
+diff --git a/src/client/io_loop.rs b/src/client/io_loop.rs
+index d6bd06b..8356ae7 100644
+--- a/src/client/io_loop.rs
++++ b/src/client/io_loop.rs
+@@ -1780,7 +1780,7 @@ impl<T: InvokeUiSession> Remote<T> {
+                     Some(login_response::Union::Error(err)) => {
+                         #[cfg(windows)]
+                         if err == crate::client::LOGIN_MSG_NO_PASSWORD_ACCESS && !self.trusted_device.reach_fingerprint.is_empty() {
+-                            let text = format!("正在等待对方允许连接。首次长期授权时，请核对两端的设备密钥指纹：{}", self.trusted_device.reach_fingerprint);
++                            let text = format!("{}: {}", crate::lang::translate("Waiting for approval. For permanent access, compare the fingerprint on both computers".into()), self.trusted_device.reach_fingerprint);
+                             self.handler.msgbox("wait-remote-accept-nook", "Prompt", &text, "");
+                             return true;
+                         }
+diff --git a/src/core_main.rs b/src/core_main.rs
+index 1c5e7f6..fb73d37 100644
+--- a/src/core_main.rs
++++ b/src/core_main.rs
+@@ -145,6 +145,19 @@ pub fn core_main() -> Option<CoreMainAction> {
+     if _is_flutter_invoke_new_connection {
+         return core_main_invoke_new_connection(std::env::args()).map(CoreMainAction::StartUi);
+     }
++    #[cfg(windows)]
++    if args.is_empty() {
++        use winreg::{enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE}, RegKey};
++        if let Ok(settings) = RegKey::predef(HKEY_CURRENT_USER)
++            .open_subkey_with_flags(r"Software\ReachRemote", KEY_READ | KEY_SET_VALUE) {
++            if let Ok(language) = settings.get_value::<String, _>("PendingLanguage") {
++                if matches!(language.as_str(), "en" | "ja" | "zh-cn") {
++                    hbb_common::config::LocalConfig::set_option("lang".into(), language);
++                    let _ = settings.delete_value("PendingLanguage");
++                }
++            }
++        }
++    }
+     let click_setup = cfg!(windows) && args.is_empty() && crate::common::is_setup(&arg_exe);
+     if click_setup && !config::is_disable_installation() {
+         args.push("--install".to_owned());
+diff --git a/src/lang/cn.rs b/src/lang/cn.rs
+index 6b9355d..0a0743f 100644
+--- a/src/lang/cn.rs
++++ b/src/lang/cn.rs
+@@ -1,6 +1,48 @@
+ lazy_static::lazy_static! {
+ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+     [
++        ("Reach Remote", "Reach 远程"),
++        ("My devices", "我的设备"),
++        ("All devices", "全部设备"),
++        ("Remote assistance", "远程协助"),
++        ("Start assistance", "开始协助"),
++        ("Connect to a device", "连接伙伴设备"),
++        ("Open desktop →", "进入桌面  →"),
++        ("File transfer", "文件传输"),
++        ("This device ID", "本机设备码"),
++        ("Copy device ID", "复制设备码"),
++        ("Share this ID, then approve the incoming request on this computer.", "把设备码发给对方，收到连接请求后在本机点允许。"),
++        ("Reach Remote · This device", "Reach Remote · 本机设备"),
++        ("Enter the ID of the other computer.", "这是本机设备码，请输入另一台电脑的设备码。"),
++        ("Could not open device authorization. Check your Reach installation.", "无法打开本机授权窗口，请检查 Reach 安装。"),
++        ("Always allow this computer", "以后始终允许这台电脑"),
++        ("Reach Remote · Connection request", "Reach Remote · 连接请求"),
++        ("Allow and remember", "允许并记住"),
++        ("Allow this connection", "允许本次连接"),
++        ("Reject", "拒绝"),
++        ("Client version", "客户端版本"),
++        ("Could not open the updater. Reinstall Reach.", "无法启动更新组件，请重新安装 Reach。"),
++        ("Checking for updates…", "正在检查或更新…"),
++        ("Check for updates", "检查更新"),
++        ("Check for updates at startup", "启动时检查更新"),
++        ("Notify me when an update is available and ask before installing.", "发现新版时提醒我，安装前询问"),
++        ("Windows startup and power", "Windows 启动与电源"),
++        ("Startup apps", "登录时启动的应用"),
++        ("Manage startup apps in Windows Settings.", "在 Windows 设置中管理登录后运行的程序"),
++        ("Sleep and remote access", "休眠与远程连接"),
++        ("Open Windows power settings to keep this computer available.", "电脑休眠后无法接收请求。打开系统设置调整待机时间"),
++        ("Authorized computers", "已授权电脑"),
++        ("Remember a computer when approving its request. Revoke access here to require approval again.", "首次来访时可在本机选择「始终允许这台电脑」。撤销后，下次连接需要重新确认。"),
++        ("Manage authorized computers", "管理已授权电脑"),
++        ("Could not open authorization settings.", "无法打开本机授权窗口，请检查安装。"),
++        ("Sign in to Reach", "账户登录"),
++        ("Current account", "当前账户"),
++        ("Log out", "退出登录"),
++        ("Connection history", "连接历史"),
++        ("Advanced settings", "高级设置"),
++        ("Advanced security", "高级安全设置"),
++        ("More permissions", "更多权限"),
++        ("Waiting for approval. For permanent access, compare the fingerprint on both computers", "正在等待对方允许连接。首次长期授权时，请核对两端的设备密钥指纹"),
+         ("Status", "状态"),
+         ("Your Desktop", "你的桌面"),
+         ("desk_tip", "你的桌面可以通过下面的 ID 和密码访问。"),
+diff --git a/src/lang/ja.rs b/src/lang/ja.rs
+index cb63f9d..3252509 100644
+--- a/src/lang/ja.rs
++++ b/src/lang/ja.rs
+@@ -1,6 +1,48 @@
+ lazy_static::lazy_static! {
+ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+     [
++        ("Reach Remote", "Reach リモート"),
++        ("My devices", "マイデバイス"),
++        ("All devices", "すべてのデバイス"),
++        ("Remote assistance", "リモートサポート"),
++        ("Start assistance", "サポートを開始"),
++        ("Connect to a device", "相手のデバイスに接続"),
++        ("Open desktop →", "デスクトップを開く →"),
++        ("File transfer", "ファイル転送"),
++        ("This device ID", "このデバイスの ID"),
++        ("Copy device ID", "デバイス ID をコピー"),
++        ("Share this ID, then approve the incoming request on this computer.", "この ID を相手に伝え、このパソコンで接続要求を許可してください。"),
++        ("Reach Remote · This device", "Reach リモート · このデバイス"),
++        ("Enter the ID of the other computer.", "相手のパソコンの ID を入力してください。"),
++        ("Could not open device authorization. Check your Reach installation.", "承認画面を開けません。Reach のインストールを確認してください。"),
++        ("Always allow this computer", "今後もこのパソコンを許可"),
++        ("Reach Remote · Connection request", "Reach リモート · 接続要求"),
++        ("Allow and remember", "許可して記憶"),
++        ("Allow this connection", "今回のみ許可"),
++        ("Reject", "拒否"),
++        ("Client version", "クライアントのバージョン"),
++        ("Could not open the updater. Reinstall Reach.", "更新ツールを開けません。Reach を再インストールしてください。"),
++        ("Checking for updates…", "更新を確認中…"),
++        ("Check for updates", "更新を確認"),
++        ("Check for updates at startup", "起動時に更新を確認"),
++        ("Notify me when an update is available and ask before installing.", "更新があるときに通知し、インストール前に確認します。"),
++        ("Windows startup and power", "Windows の起動と電源"),
++        ("Startup apps", "スタートアップ アプリ"),
++        ("Manage startup apps in Windows Settings.", "Windows の設定でスタートアップを管理します。"),
++        ("Sleep and remote access", "スリープとリモート接続"),
++        ("Open Windows power settings to keep this computer available.", "スリープ中は接続できません。Windows の電源設定を開きます。"),
++        ("Authorized computers", "許可済みのパソコン"),
++        ("Remember a computer when approving its request. Revoke access here to require approval again.", "接続を許可するときに相手を記憶できます。許可を取り消すと次回は再確認します。"),
++        ("Manage authorized computers", "許可済みのパソコンを管理"),
++        ("Could not open authorization settings.", "承認設定を開けません。"),
++        ("Sign in to Reach", "Reach にログイン"),
++        ("Current account", "現在のアカウント"),
++        ("Log out", "ログアウト"),
++        ("Connection history", "接続履歴"),
++        ("Advanced settings", "詳細設定"),
++        ("Advanced security", "セキュリティの詳細設定"),
++        ("More permissions", "その他の権限"),
++        ("Waiting for approval. For permanent access, compare the fingerprint on both computers", "接続の許可を待っています。継続して許可する場合は両方の指紋を照合してください"),
+         ("Status", "状態"),
+         ("Your Desktop", "あなたのコンピューター"),
+         ("desk_tip", "下記の ID とパスワードでこのコンピューターにアクセスできます。"),

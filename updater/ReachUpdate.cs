@@ -16,7 +16,7 @@ internal static class ReachUpdate {
     const int Build = BUILD_NUMBER;
     const string ClientVersion = "REACH_VERSION";
     const string Repo = "RIKUASA318/ReachDesktop";
-    const string Title = "Reach 远程 · 在线更新";
+    static string Title { get { return Language.Text("Reach 远程 · 在线更新", "Reach Remote · Updates", "Reach リモート · 更新"); } }
     const string Asset = "ReachRemote-Setup.exe";
     static string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromMinutes(8) };
@@ -32,17 +32,17 @@ internal static class ReachUpdate {
         bool quiet = Array.IndexOf(args, "--startup") >= 0;
         bool probe = Array.IndexOf(args, "--verify-channel") >= 0;
         using (var mutex = new Mutex(false, @"Local\ReachRemote.Update")) {
-            try { if (!mutex.WaitOne(0)) { if (!quiet && !probe) Show("另一个更新窗口正在运行。"); return 0; } }
+            try { if (!mutex.WaitOne(0)) { if (!quiet && !probe) Show(Language.Text("另一个更新窗口正在运行。", "An update window is already open.", "更新画面は既に開いています。")); return 0; } }
             catch (AbandonedMutexException) { /* prior updater terminated */ }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             Client.DefaultRequestHeaders.UserAgent.ParseAdd("ReachRemote-Updater/" + ClientVersion);
             try { return Run(quiet, probe); }
             catch (OperationCanceledException) {
-                if (!quiet && !probe) Show("检查或下载更新超时。请确认网络能够访问 GitHub，然后重新检查更新。");
+                if (!quiet && !probe) Show(Language.Text("检查或下载更新超时。请确认网络能够访问 GitHub，然后重新检查更新。", "The update request timed out. Check your connection to GitHub and try again.", "更新がタイムアウトしました。GitHub への接続を確認して再試行してください。"));
                 return 1;
             }
             catch (Exception ex) {
-                if (!quiet && !probe) Show("更新未完成。\n" + ex.GetBaseException().Message);
+                if (!quiet && !probe) Show(Language.Text("更新未完成。\n", "Update incomplete.\n", "更新が完了しませんでした。\n") + ex.GetBaseException().Message);
                 return 1;
             }
         }
@@ -63,15 +63,15 @@ internal static class ReachUpdate {
         }
         var rel = new JavaScriptSerializer().Deserialize<Release>(raw);
         var tag = Regex.Match(rel.tag_name ?? "", @"^preview-([1-9][0-9]{0,8})$");
-        if (!tag.Success || rel.draft || rel.prerelease) throw new Exception("发布渠道返回了未知版本。");
+        if (!tag.Success || rel.draft || rel.prerelease) throw new Exception(Language.Text("发布渠道返回了未知版本。", "Unrecognized release version.", "リリースのバージョンを確認できません。"));
         int next = Int32.Parse(tag.Groups[1].Value);
         if (next < Build || (next == Build && !probe)) {
-            if (!quiet && !probe) Show("当前已是最新版本（" + ClientVersion + "）。");
+            if (!quiet && !probe) Show(Language.Text("当前已是最新版本（", "You are up to date (", "最新バージョンです（") + ClientVersion + Language.Text("）。", ").", "）。"));
             return 0;
         }
         var label = Regex.Match(rel.name ?? "", @"(?:^|\s)v?([0-9]+\.[0-9]+\.[0-9]+)$");
-        string update = label.Success ? ClientVersion + " → " + label.Groups[1].Value : "有新版本可用";
-        if (!probe && !Confirm("发现 Reach 远程更新：" + update + "。\n现在下载安装包并验证发布签名？")) return 0;
+        string update = label.Success ? ClientVersion + " → " + label.Groups[1].Value : Language.Text("有新版本可用", "An update is available", "更新があります");
+        if (!probe && !Confirm(Language.Text("发现 Reach 远程更新：", "Reach Remote update: ", "Reach リモートの更新：") + update + Language.Text("。\n现在下载安装包并验证发布签名？", ".\nDownload the installer and verify its signature?", "。\nインストーラーをダウンロードし、署名を検証しますか？"))) return 0;
         string dir = Path.Combine(Path.GetTempPath(), "ReachUpdate-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try {
@@ -85,26 +85,26 @@ internal static class ReachUpdate {
             if (Execute(Path.Combine(Root, "reach-verifier.exe"),
                 "verify-blob --bundle " + Q(bundle) + " --certificate-identity " + identity +
                 " --certificate-oidc-issuer https://token.actions.githubusercontent.com " + Q(manifest), false) != 0)
-                throw new Exception("发布签名校验失败，请检查网络后重试。");
+                throw new Exception(Language.Text("发布签名校验失败，请检查网络后重试。", "Release signature verification failed. Check your connection and retry.", "リリース署名を検証できません。接続を確認して再試行してください。"));
             var match = Regex.Match(File.ReadAllText(manifest),
                 @"\AReachRemote-Setup\.exe\n([0-9]+)\n([0-9]+)\n([a-f0-9]{64})\n\z");
             if (!match.Success || Int32.Parse(match.Groups[1].Value) != next)
-                throw new Exception("签名清单与发布版本不匹配。");
+                throw new Exception(Language.Text("签名清单与发布版本不匹配。", "The signed manifest does not match this release.", "署名された情報がリリースと一致しません。"));
             long size = Int64.Parse(match.Groups[2].Value);
-            if (size <= 0 || size > 512L * 1024 * 1024) throw new Exception("安装包大小异常。");
+            if (size <= 0 || size > 512L * 1024 * 1024) throw new Exception(Language.Text("安装包大小异常。", "Unexpected installer size.", "インストーラーのサイズが正しくありません。"));
             if (probe) Download(baseUrl, installer, size);
             else if (!DownloadWithProgress(baseUrl, installer, size)) return 0;
             using (var stream = File.Open(installer, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var sha = SHA256.Create()) {
                 string digest = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
-                if (stream.Length != size || digest != match.Groups[3].Value) throw new Exception("安装包校验失败。");
+                if (stream.Length != size || digest != match.Groups[3].Value) throw new Exception(Language.Text("安装包校验失败。", "Installer verification failed.", "インストーラーの検証に失敗しました。"));
                 if (probe) return 0;
-                if (!Confirm("安装包已验证。请保存工作并结束远程会话，然后点击确定升级。")) return 0;
+                if (!Confirm(Language.Text("安装包已验证。请保存工作并结束远程会话，然后点击确定升级。", "Installer verified. Save your work and end remote sessions, then select OK to update.", "検証が完了しました。作業を保存し、遠隔セッションを終了してから OK で更新してください。"))) return 0;
                 if (Execute(Path.Combine(Root, "ReachRemote.exe"), "--reach-update-idle", false) != 0)
-                    throw new Exception("有正在使用的远程连接，或当前无法确认连接状态。请稍后再试。");
+                    throw new Exception(Language.Text("有正在使用的远程连接，或当前无法确认连接状态。请稍后再试。", "A remote session is active or its status could not be checked. Try again later.", "使用中のセッションがあるか、状態を確認できません。後でもう一度お試しください。"));
                 int result = Execute(installer, "/passive /norestart", true);
-                if (result == 3010) { Show("更新完成。请重启 Windows 以完成文件替换。"); return 0; }
-                if (result != 0) throw new Exception("Windows 安装程序返回 " + result + "。");
+                if (result == 3010) { Show(Language.Text("更新完成。请重启 Windows 以完成文件替换。", "Updated. Restart Windows to finish replacing the files.", "更新しました。Windows を再起動して完了してください。")); return 0; }
+                if (result != 0) throw new Exception(Language.Text("Windows 安装程序返回 ", "Windows Installer returned ", "Windows インストーラーの終了コード：") + result + Language.Text("。", ".", "。"));
             }
             Process.Start(Path.Combine(Root, "ReachRemote.exe"));
             return 0;
@@ -125,7 +125,7 @@ internal static class ReachUpdate {
             window.ClientSize = new System.Drawing.Size(430, 95);
             window.FormBorderStyle = FormBorderStyle.FixedDialog;
             window.MaximizeBox = false;
-            var label = new Label { Left = 16, Top = 12, Width = 400, Text = "正在下载安装包…" };
+            var label = new Label { Left = 16, Top = 12, Width = 400, Text = Language.Text("正在下载安装包…", "Downloading installer…", "インストーラーをダウンロード中…") };
             var bar = new ProgressBar { Left = 16, Top = 45, Width = 398 };
             window.Controls.Add(label);
             window.Controls.Add(bar);
@@ -133,7 +133,7 @@ internal static class ReachUpdate {
             window.FormClosing += (sender, args) => {
                 if (!finished) {
                     args.Cancel = true;
-                    label.Text = "正在取消下载…";
+                    label.Text = Language.Text("正在取消下载…", "Cancelling download…", "ダウンロードを取り消しています…");
                     cancel.Cancel();
                 }
             };
@@ -142,7 +142,7 @@ internal static class ReachUpdate {
                     await Task.Run(() => Download(url, target, size, percent =>
                         window.BeginInvoke((Action)(() => {
                             bar.Value = percent;
-                            label.Text = "正在下载安装包 · " + percent + "%";
+                            label.Text = Language.Text("正在下载安装包 · ", "Downloading installer · ", "ダウンロード中 · ") + percent + "%";
                         })), cancel.Token));
                 } catch (Exception ex) { failure = ex; }
                 finally { finished = true; window.Close(); }
@@ -174,7 +174,7 @@ internal static class ReachUpdate {
                             int count = input.ReadAsync(buf, 0, buf.Length, deadline.Token).GetAwaiter().GetResult();
                             deadline.Token.ThrowIfCancellationRequested();
                             if (count == 0) break;
-                            if (output.Position + count > limit) throw new IOException("下载文件过大。");
+                            if (output.Position + count > limit) throw new IOException(Language.Text("下载文件过大。", "The downloaded file is too large.", "ダウンロードしたファイルが大きすぎます。"));
                             output.Write(buf, 0, count);
                             int percent = (int)(output.Position * 100 / limit);
                             if (progress != null && percent != previous) { previous = percent; progress(percent); }
@@ -184,7 +184,7 @@ internal static class ReachUpdate {
             } catch (Exception) {
                 if (!deadline.IsCancellationRequested) throw;
                 token.ThrowIfCancellationRequested();
-                throw new TimeoutException("更新下载长时间没有收到数据。请检查网络后重新点「检查更新」。");
+                throw new TimeoutException(Language.Text("更新下载长时间没有收到数据。请检查网络后重新点「检查更新」。", "The download stalled. Check your connection and try again.", "ダウンロードが停止しました。ネットワークを確認して再試行してください。"));
             }
         }
     }

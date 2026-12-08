@@ -77,7 +77,7 @@ def open_update(check_assist=False, *, about=False):
     activate("设置")
     if about:
         find_label("开始协助")
-        find_label("收藏设备")
+        find_label("全部设备")
         activate("关于")
         find_label("客户端版本", embedded=True)
         activate("开始协助")
