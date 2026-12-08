@@ -1,5 +1,10 @@
-"""Exercise the real language chooser and cancel before installation."""
+"""Check installer language handoff and live client translation on a disposable Windows desktop."""
 import ctypes
+import subprocess
+import winreg
+
+import psutil
+from test_settings_ui import app as client, activate, find_label
 from pathlib import Path
 from pywinauto import Application
 
@@ -17,7 +22,28 @@ jp = next(s for s in names if "日本" in s or "Japanese" in s)
 combo.select(jp)
 dialog.child_window(control_id=1).click()
 from pywinauto.timings import wait_until
-wait_until(15, .25, lambda: any("次へ" in w.window_text()
+wait_until(20, .25, lambda: any(any(word in w.window_text() for word in ("次へ", "インストール"))
     for w in app.top_window().descendants(class_name="Button")))
-app.kill()
-print("Verified Windows installer default and Japanese wizard.")
+app.top_window().child_window(control_id=1).click()
+wait_until(120, .5, lambda: "完了" in app.top_window().child_window(control_id=1).window_text())
+app.top_window().child_window(control_id=1).click()
+with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\ReachRemote") as key:
+    assert winreg.QueryValueEx(key, "PendingLanguage")[0] == "ja"
+subprocess.Popen([str(client)])
+home = find_label("サポートを開始", embedded=True).top_level_parent()
+activate("設定")
+activate("日本語")
+activate("English")
+find_label("Start assistance", embedded=True)
+activate("All devices")
+find_label("Connection history", embedded=True)
+find_label("Favorites", embedded=True)
+activate("Settings")
+activate("About")
+find_label("Client version", embedded=True)
+# Leave the CI desktop ready for a new user-interface process in the Chinese smoke suite.
+process = psutil.Process(home.process_id())
+assert Path(process.exe()) == client
+process.terminate()
+process.wait(15)
+print("Verified Japanese setup and first launch, then English navigation, device tabs and About.")
