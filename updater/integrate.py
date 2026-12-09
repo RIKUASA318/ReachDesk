@@ -240,3 +240,4 @@ for key, value in (('SC_Client','ReachDesk'), ('SC_Client_Desc','ReachDesk'), ('
 copyfile(source_dir / "settings/reach_settings.dart",
          root / "flutter/lib/desktop/pages/reach_settings.dart")
 subprocess.run(["git", "apply", str(source_dir / "settings/desktop.patch")], cwd=root, check=True)
+subprocess.run(["git", "apply", str(source_dir / "settings/caption.patch")], cwd=root, check=True)

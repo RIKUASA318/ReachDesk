@@ -1,0 +1,86 @@
+diff --git a/flutter/lib/desktop/widgets/tabbar_widget.dart b/flutter/lib/desktop/widgets/tabbar_widget.dart
+index b4ccb81..9b4d1ef 100644
+--- a/flutter/lib/desktop/widgets/tabbar_widget.dart
++++ b/flutter/lib/desktop/widgets/tabbar_widget.dart
+@@ -1306,6 +1306,16 @@ class ActionIcon extends StatefulWidget {
+ class _ActionIconState extends State<ActionIcon> {
+   final hover = false.obs;
+ 
++  Widget _glyph(Color? color) {
++    if (isWindows && _CaptionGlyph.icons.contains(widget.icon)) {
++      return Center(child: CustomPaint(
++        size: const Size.square(16),
++        painter: _CaptionGlyph(widget.icon, color ?? Theme.of(context).colorScheme.onSurface),
++      ));
++    }
++    return Icon(widget.icon, color: color, size: widget.iconSize);
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     return Tooltip(
+@@ -1322,26 +1332,50 @@ class _ActionIconState extends State<ActionIcon> {
+           height: widget.boxSize,
+           width: widget.boxSize,
+           child: widget.onTap == null
+-              ? Icon(
+-                  widget.icon,
+-                  color: Colors.grey,
+-                  size: widget.iconSize,
+-                )
+-              : Obx(
+-                  () => Icon(
+-                    widget.icon,
+-                    color: hover.value && widget.isClose
+-                        ? Colors.white
+-                        : MyTheme.tabbar(context).unSelectedIconColor,
+-                    size: widget.iconSize,
+-                  ),
+-                ),
++              ? _glyph(Colors.grey)
++              : Obx(() => _glyph(hover.value && widget.isClose
++                    ? Colors.white
++                    : MyTheme.tabbar(context).unSelectedIconColor)),
+         ),
+       ),
+     );
+   }
+ }
+ 
++// The strokes are drawn at logical size so Windows display scaling stays sharp.
++class _CaptionGlyph extends CustomPainter {
++  static const icons = {IconFont.min, IconFont.max, IconFont.restore, IconFont.close};
++  final IconData icon;
++  final Color color;
++  const _CaptionGlyph(this.icon, this.color);
++
++  @override
++  void paint(Canvas canvas, Size size) {
++    final pen = Paint()
++      ..color = color
++      ..style = PaintingStyle.stroke
++      ..strokeWidth = 1.35
++      ..strokeCap = StrokeCap.round
++      ..strokeJoin = StrokeJoin.round;
++    if (icon == IconFont.min) {
++      canvas.drawLine(const Offset(2, 8), const Offset(14, 8), pen);
++    } else if (icon == IconFont.max) {
++      canvas.drawRRect(RRect.fromLTRBR(2.25, 2.25, 13.75, 13.75, const Radius.circular(1)), pen);
++    } else if (icon == IconFont.restore) {
++      final back = Path()..moveTo(4.5, 3.5)..lineTo(4.5, 2)..lineTo(14, 2)
++        ..lineTo(14, 11.5)..lineTo(12.5, 11.5);
++      canvas.drawPath(back, pen);
++      canvas.drawRRect(RRect.fromLTRBR(2, 4.5, 11.5, 14, const Radius.circular(1)), pen);
++    } else {
++      canvas.drawLine(const Offset(2.5, 2.5), const Offset(13.5, 13.5), pen);
++      canvas.drawLine(const Offset(13.5, 2.5), const Offset(2.5, 13.5), pen);
++    }
++  }
++
++  @override
++  bool shouldRepaint(_CaptionGlyph old) => icon != old.icon || color != old.color;
++}
++
+ class AddButton extends StatelessWidget {
+   const AddButton({
+     Key? key,
