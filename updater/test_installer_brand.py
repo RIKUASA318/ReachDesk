@@ -24,7 +24,12 @@ combo.select(next(s for s in labels if any(key in s for key in aliases[lang])))
 dialog.child_window(control_id=1).click()
 wizard = app.window(title_re=".*ReachDesk.*", class_name="#32770")
 wizard.wait("visible", timeout=30)
-wizard.child_window(control_id=1).click()  # welcome
+next_label = {"en": "Next", "zh-cn": "下一步", "ja": "次へ"}[lang]
+def welcome_ready():
+    button = wizard.child_window(control_id=1).wrapper_object()
+    return button.is_visible() and button.is_enabled() and next_label in button.window_text()
+wait_until(30, .25, welcome_ready)
+wizard.child_window(control_id=1).click_input()
 wizard.child_window(control_id=1019).wait("visible", timeout=20)
 wizard.child_window(control_id=1).click()  # install in the default directory
 done = {"en": "Finish", "zh-cn": "完成", "ja": "完了"}[lang]
