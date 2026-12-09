@@ -193,3 +193,46 @@ for module, destination in (
     copyfile(source_dir / "devices" / module, root / destination / module)
 
 subprocess.run(["git", "apply", str(source_dir / "reach-desktop-controls.patch")], cwd=root, check=True)
+
+# Windows reads these version resources when listing startup applications.
+runner = "flutter/windows/runner/Runner.rc"
+edit(runner, '"RustDesk Remote Desktop"', '"ReachDesk"')
+edit(runner, '"ProductName", "RustDesk"', '"ProductName", "ReachDesk"')
+edit(runner, '"CompanyName", "Purslane Tech Pte. Ltd."', '"CompanyName", "ReachDesk"')
+edit(runner, '"InternalName", "rustdesk"', '"InternalName", "ReachDesk"')
+edit(runner, '"OriginalFilename", "rustdesk.exe"', '"OriginalFilename", "ReachRemote.exe"')
+edit(runner, 'VS_VERSION_INFO VERSIONINFO', 'STRINGTABLE\nBEGIN\n  4101 "ReachDesk"\nEND\n\nVS_VERSION_INFO VERSIONINFO')
+
+# Retain the upgrade code, service, settings and startup approval identifiers.
+# MSI owns both desktop shortcut variants, including their removal.
+shortcuts = "res/msi/Package/Components/RustDesk.wxs"
+regs = "res/msi/Package/Components/Regs.wxs"
+loc = "res/msi/Package/Language/Package.en-us.wxl"
+edit(package, '<Package Name="$(var.Product)"', '<Package Name="ReachDesk" Codepage="936"')
+edit(loc, 'Codepage="1252"', 'Codepage="936"')
+edit(folders, '<Directory Id="App.StartMenu" Name="$(var.Product)"', '<Directory Id="App.StartMenu" Name="ReachDesk"')
+edit(regs, '<RegistryValue Type="string" Name="InstallLocation"', '''<RegistryValue Type="string" Name="SetupLanguage" Value="[REACHLANG]" />
+                    <RegistryValue Type="string" Name="BundleId" Value="[REACHBUNDLEID]" />
+                    <RegistryValue Type="string" Name="InstallLocation"''')
+for prop, reg_name in (("REACHLANG", "SetupLanguage"), ("REACHBUNDLEID", "BundleId")):
+    edit(folders, '<Property Id="REACHDESTINATION"', f'''<Property Id="{prop}" Secure="yes" />
+        <Property Id="SAVED{prop}" Secure="yes">
+            <RegistrySearch Id="Find{prop}" Root="HKLM" Bitness="always64"
+                Key="Software\\ReachRemote\\InstallState\\ReachRemote" Name="{reg_name}" Type="raw" />
+        </Property>
+        <SetProperty Id="{prop}" Value="[SAVED{prop}]" After="AppSearch" Sequence="first"
+            Condition="NOT {prop} AND SAVED{prop}" />
+        <Property Id="REACHDESTINATION"''')
+desktop = re.search(r'<Component Id="App.Desktop.Shortcut".*?</Component>', (root / shortcuts).read_text(), re.S).group()
+en = desktop.replace('Condition="', 'Transitive="yes" Condition="REACHLANG &lt;&gt; &quot;zh-cn&quot; AND (', 1).replace('&quot;y&quot;">', '&quot;y&quot;)">', 1)
+en = en.replace('Name="!(loc.SC_Client)"', 'Name="ReachDesk"')
+cn = en.replace('App.Desktop.Shortcut','App.Desktop.ShortcutCN').replace('CA8FB7AA-17F7-4E36-A58A-5A016A303709','D3457018-8950-4BFC-A8EC-CA261A369486').replace('&lt;&gt;', '=').replace('Name="ReachDesk"', 'Name="Reach 远程"')
+edit(shortcuts, desktop, en+'\n            '+cn)
+edit(shortcuts, '<ComponentRef Id="App.Desktop.Shortcut" />', '<ComponentRef Id="App.Desktop.Shortcut" />\n            <ComponentRef Id="App.Desktop.ShortcutCN" />')
+edit(shortcuts, 'Id="App.StartupFolder.ShortcutTray" Name=', 'Id="App.StartupFolder.ShortcutTray" DisplayResourceDLL="[!App.exe]" DisplayResourceId="4101" Name=')
+edit(shortcuts, 'Id="App.StartMenu.ShortcutUninstall" Name="!(loc.SC_Uninstall)" Description="!(loc.SC_Uninstall_Desc)" Target="[System6432Folder]msiexec.exe" Arguments="/x [ProductCode]"',
+     'Id="App.StartMenu.ShortcutUninstall" Name="!(loc.SC_Uninstall)" Description="!(loc.SC_Uninstall_Desc)" Target="[INSTALLFOLDER_INNER]ReachUpdate.exe" Arguments="--uninstall"')
+for key, value in (('SC_Client','ReachDesk'), ('SC_Client_Desc','ReachDesk'), ('SC_Uninstall','Uninstall ReachDesk'),
+                   ('SC_Uninstall_Desc','Uninstall ReachDesk'), ('SC_Client_Tray_Desc','ReachDesk')):
+    old = re.search(r'<String Id="'+key+r'" Value="[^"]+"', (root / loc).read_text()).group()
+    edit(loc, old, f'<String Id="{key}" Value="{value}"')

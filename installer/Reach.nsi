@@ -2,19 +2,19 @@
 RequestExecutionLevel user
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
-Name "Reach Remote"
-OutFile "../../setup-output/ReachRemote-Setup.exe"
+Name "ReachDesk"
+OutFile "../../setup-output/ReachDesk.exe"
 InstallDir "$PROGRAMFILES64\ReachRemote"
-BrandingText "Reach Remote"
+BrandingText "ReachDesk"
 ManifestDPIAware true
 Icon "../branding/ReachLink.ico"
 !define MUI_ICON "../branding/ReachLink.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "..\branding\SetupSidebar.bmp"
 VIProductVersion "${REACH_VERSION}.0"
-VIAddVersionKey "ProductName" "Reach Remote"
-VIAddVersionKey "FileDescription" "Reach Remote Installer"
+VIAddVersionKey "ProductName" "ReachDesk"
+VIAddVersionKey "FileDescription" "ReachDesk Installer"
 VIAddVersionKey "FileVersion" "${REACH_VERSION}"
-VIAddVersionKey "LegalCopyright" "Reach Remote contributors"
+VIAddVersionKey "LegalCopyright" "ReachDesk contributors"
 SetCompressor /FINAL zlib
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_CUSTOMFUNCTION_PRE MaybeChooseFolder
@@ -33,6 +33,21 @@ Var sameVersion
 Var params
 Var interactive
 Function .onInit
+  SetRegView 64
+  ReadRegStr $1 HKLM "Software\ReachRemote\InstallState\ReachRemote" "SetupLanguage"
+  System::Call 'kernel32::GetUserDefaultUILanguage() i.r0'
+  IntOp $0 $0 & 0x3ff
+  StrCpy $LANGUAGE ${LANG_ENGLISH}
+  StrCmp $0 4 0 +2
+  StrCpy $LANGUAGE ${LANG_SIMPCHINESE}
+  StrCmp $0 17 0 +2
+  StrCpy $LANGUAGE ${LANG_JAPANESE}
+  StrCmp $1 "en" 0 +2
+  StrCpy $LANGUAGE ${LANG_ENGLISH}
+  StrCmp $1 "zh-cn" 0 +2
+  StrCpy $LANGUAGE ${LANG_SIMPCHINESE}
+  StrCmp $1 "ja" 0 +2
+  StrCpy $LANGUAGE ${LANG_JAPANESE}
   ${GetParameters} $params
   StrCpy $interactive 0
   ; Existing updaters, repair, uninstall and enterprise installs use the Burn CLI.
@@ -52,13 +67,6 @@ Function .onInit
   StrCmp $0 "${REACH_VERSION}." 0 locale
   StrCpy $sameVersion 1
   locale:
-  System::Call 'kernel32::GetUserDefaultUILanguage() i.r0'
-  IntOp $0 $0 & 0x3ff
-  StrCpy $LANGUAGE ${LANG_ENGLISH}
-  StrCmp $0 4 0 +2
-  StrCpy $LANGUAGE ${LANG_SIMPCHINESE}
-  StrCmp $0 17 0 +2
-  StrCpy $LANGUAGE ${LANG_JAPANESE}
   !insertmacro MUI_LANGDLL_DISPLAY
 FunctionEnd
 Function MaybeChooseFolder
@@ -82,7 +90,17 @@ FunctionEnd
 Section
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
-  File "ReachEngine.exe"
+  File "ReachRemote-x64.msi"
+  StrCmp $LANGUAGE ${LANG_SIMPCHINESE} chinese_engine
+  StrCmp $LANGUAGE ${LANG_JAPANESE} japanese_engine
+  File /oname=ReachEngine.exe "ReachEngine-en.exe"
+  Goto engine_ready
+  chinese_engine:
+  File /oname=ReachEngine.exe "ReachEngine-zh-cn.exe"
+  Goto engine_ready
+  japanese_engine:
+  File /oname=ReachEngine.exe "ReachEngine-ja.exe"
+  engine_ready:
   StrCmp $interactive 1 0 run
   StrCpy $params "/quiet /norestart"
   StrCmp $sameVersion 1 run

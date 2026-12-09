@@ -17,8 +17,8 @@ internal static class ReachUpdate {
     const int Build = BUILD_NUMBER;
     const string ClientVersion = "REACH_VERSION";
     const string Repo = "RIKUASA318/ReachDesk";
-    static string Title { get { return Language.Text("Reach 远程 · 在线更新", "Reach Remote · Updates", "Reach リモート · 更新"); } }
-    const string Asset = "ReachRemote-Setup.exe";
+    static string Title { get { return Language.Text("Reach 远程 · 在线更新", "ReachDesk · Updates", "ReachDesk · 更新"); } }
+    const string Asset = "ReachDesk.exe";
     static string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromMinutes(8) };
     sealed class Release { public string name { get; set; } public string tag_name { get; set; } public bool prerelease { get; set; } public bool draft { get; set; } }
@@ -27,6 +27,7 @@ internal static class ReachUpdate {
     static int Main(string[] args) {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (args.Length == 1 && args[0] == "--uninstall") return Maintenance.Uninstall();
         int rootArg = Array.IndexOf(args, "--root");
         if (rootArg >= 0) {
             if (rootArg + 1 >= args.Length) return 1;
@@ -78,7 +79,7 @@ internal static class ReachUpdate {
             body.Controls.Add(new PictureBox { Image = image, SizeMode = PictureBoxSizeMode.Zoom,
                 Size = new Size(26, 26), Margin = new Padding(0, 0, 9, 0) }, 0, 0);
             body.Controls.Add(new Label { AutoSize = true, Anchor = AnchorStyles.Left, Font = headingFont,
-                Text = Language.Text("Reach 远程更新", "Reach Remote updates", "Reach リモートの更新") }, 1, 0);
+                Text = Language.Text("Reach 远程更新", "ReachDesk updates", "ReachDeskの更新") }, 1, 0);
             var detail = new Label { AutoSize = true, MinimumSize = new Size(310, 0),
                 MaximumSize = new Size(410, 0), Margin = new Padding(0, 16, 0, 18), Text = message };
             body.Controls.Add(detail, 0, 1);
@@ -122,7 +123,7 @@ internal static class ReachUpdate {
         }
         var label = Regex.Match(rel.name ?? "", @"(?:^|\s)v?([0-9]+\.[0-9]+\.[0-9]+)$");
         string update = label.Success ? ClientVersion + " → " + label.Groups[1].Value : Language.Text("有新版本可用", "An update is available", "更新があります");
-        if (!probe && !Confirm(Language.Text("发现 Reach 远程更新：", "Reach Remote update: ", "Reach リモートの更新：") + update + Language.Text("。\n现在下载安装包并验证发布签名？", ".\nDownload the installer and verify its signature?", "。\nインストーラーをダウンロードし、署名を検証しますか？"))) return 0;
+        if (!probe && !Confirm(Language.Text("发现 Reach 远程更新：", "ReachDesk update: ", "ReachDeskの更新：") + update + Language.Text("。\n现在下载安装包并验证发布签名？", ".\nDownload the installer and verify its signature?", "。\nインストーラーをダウンロードし、署名を検証しますか？"))) return 0;
         string dir = Path.Combine(Path.GetTempPath(), "ReachUpdate-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try {
@@ -138,7 +139,7 @@ internal static class ReachUpdate {
                 " --certificate-oidc-issuer https://token.actions.githubusercontent.com " + Q(manifest), false) != 0)
                 throw new Exception(Language.Text("发布签名校验失败，请检查网络后重试。", "Release signature verification failed. Check your connection and retry.", "リリース署名を検証できません。接続を確認して再試行してください。"));
             var match = Regex.Match(File.ReadAllText(manifest),
-                @"\AReachRemote-Setup\.exe\n([0-9]+)\n([0-9]+)\n([a-f0-9]{64})\n\z");
+                @"\A" + Regex.Escape(Asset) + @"\n([0-9]+)\n([0-9]+)\n([a-f0-9]{64})\n\z");
             if (!match.Success || Int32.Parse(match.Groups[1].Value) != next)
                 throw new Exception(Language.Text("签名清单与发布版本不匹配。", "The signed manifest does not match this release.", "署名された情報がリリースと一致しません。"));
             long size = Int64.Parse(match.Groups[2].Value);

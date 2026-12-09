@@ -478,7 +478,7 @@ index afc9643..062e918 100644
 +        ("How to add a device", "如何添加设备"),
 +        ("Feedback", "反馈问题"),
 +        ("Menu", "菜单"),
-         ("Reach Remote", "Reach 远程"),
+         ("ReachDesk", "Reach 远程"),
          ("My devices", "我的设备"),
          ("All devices", "全部设备"),
 diff --git a/src/lang/ja.rs b/src/lang/ja.rs
@@ -495,6 +495,6 @@ index 595caa2..f353cce 100644
 +        ("How to add a device", "デバイスの追加方法"),
 +        ("Feedback", "問題を報告"),
 +        ("Menu", "メニュー"),
-         ("Reach Remote", "Reach リモート"),
+         ("ReachDesk", "ReachDesk"),
          ("My devices", "マイデバイス"),
          ("All devices", "すべてのデバイス"),

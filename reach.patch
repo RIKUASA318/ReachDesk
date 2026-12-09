@@ -400,7 +400,7 @@ index 71e3ede..f0e24c3 100644
                    alignment: Alignment.centerLeft,
                    child: Text(
 -                    translate("Your Desktop"),
-+                    'Reach Remote · 本机设备',
++                    'ReachDesk · 本机设备',
                      style: Theme.of(context).textTheme.titleLarge,
                    ),
                  ),
@@ -1017,7 +1017,7 @@ index eeb51b6..8764143 100644
 +            onChanged: confirming ? null : (value) => setState(() => remember = value == true),
 +          )
 +        else
-+          const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Reach Remote · 连接请求')),
++          const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('ReachDesk · 连接请求')),
          Row(
            mainAxisAlignment: MainAxisAlignment.center,
            children: [

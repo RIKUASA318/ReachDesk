@@ -16,7 +16,7 @@ index a5c8c82..df9f8e4 100644
 +  CustomAlertDialog reachProgressDialog(String title, String peer, VoidCallback onCancel,
 +      {String? detail}) {
 +    return CustomAlertDialog(
-+      content: ReachConnectionProgress(brand: translate('Reach Remote'),
++      content: ReachConnectionProgress(brand: translate('ReachDesk'),
 +          title: translate(title), peer: peer, detail: detail),
 +      actions: [dialogButton('Cancel', onPressed: onCancel, isOutline: true)],
 +      onCancel: onCancel,
@@ -555,7 +555,7 @@ index 2830a9d..4090f64 100644
              onChanged: confirming ? null : (value) => setState(() => remember = value == true),
 -          )
 -        else
--          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(translate('Reach Remote · Connection request'))),
+-          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(translate('ReachDesk · Connection request'))),
 +          ),
          Row(
            mainAxisAlignment: MainAxisAlignment.center,
@@ -842,7 +842,7 @@ index 0a0743f..d96c015 100644
 +        ("Target bitrate", "目标码率"),
 +        ("Video codec", "编码格式"),
 +        ("Chroma sampling", "色度采样"),
-         ("Reach Remote", "Reach 远程"),
+         ("ReachDesk", "Reach 远程"),
          ("My devices", "我的设备"),
          ("All devices", "全部设备"),
 diff --git a/src/lang/ja.rs b/src/lang/ja.rs
@@ -874,7 +874,7 @@ index 3252509..f74ee2a 100644
 +        ("Target bitrate", "目標ビットレート"),
 +        ("Video codec", "コーデック"),
 +        ("Chroma sampling", "色差形式"),
-         ("Reach Remote", "Reach リモート"),
+         ("ReachDesk", "ReachDesk"),
          ("My devices", "マイデバイス"),
          ("All devices", "すべてのデバイス"),
 diff --git a/src/lib.rs b/src/lib.rs

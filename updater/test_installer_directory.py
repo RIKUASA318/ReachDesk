@@ -6,7 +6,7 @@ from pywinauto import Application
 from pywinauto.timings import wait_until
 
 target = Path(sys.argv[1])
-app = Application(backend="win32").start(str(Path("ReachRemote-Setup.exe").resolve()))
+app = Application(backend="win32").start(str(Path("ReachDesk.exe").resolve()))
 language = app.window(class_name="#32770")
 language.wait("visible", timeout=30)
 languages = language.child_window(class_name="ComboBox").wrapper_object()
@@ -15,7 +15,7 @@ language.child_window(control_id=1).click()
 next_button = lambda: app.top_window().child_window(control_id=1)
 wait_until(20, .25, lambda: "Next" in next_button().window_text())
 next_button().click()
-wizard = app.window(title_re=r"Reach Remote Setup.*", class_name="#32770")
+wizard = app.window(title_re=r"ReachDesk Setup.*", class_name="#32770")
 edit = wizard.child_window(control_id=1019)
 edit.wait("visible", timeout=15)
 assert Path(edit.window_text()) == Path(os.environ["ProgramFiles"]) / "ReachRemote", edit.window_text()

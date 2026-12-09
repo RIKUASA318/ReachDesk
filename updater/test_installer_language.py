@@ -7,7 +7,7 @@ from test_settings_ui import app as client, activate, find_label
 from pathlib import Path
 from pywinauto import Application
 
-app = Application(backend="win32").start(str(Path("ReachRemote-Setup.exe").resolve()))
+app = Application(backend="win32").start(str(Path("ReachDesk.exe").resolve()))
 dialog = app.window(class_name="#32770")
 dialog.wait("visible", timeout=30)
 combo = dialog.child_window(class_name="ComboBox").wrapper_object()

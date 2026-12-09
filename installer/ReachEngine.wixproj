@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>Bundle</OutputType>
     <InstallerPlatform>x64</InstallerPlatform>
-    <DefineConstants>ReachVersion=$(ReachVersion)</DefineConstants>
+    <DefineConstants>ReachVersion=$(ReachVersion);ReachLanguage=$(ReachLanguage)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WixToolset.Bal.wixext" Version="4.0.5" />

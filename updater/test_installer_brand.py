@@ -1,0 +1,57 @@
+"""Validate the actual desktop link and registered uninstall UI for each setup language."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import winreg
+
+from pywinauto import Application, Desktop
+from pywinauto.timings import wait_until
+
+lang = sys.argv[1]
+shortcut, caption, remove, success = {
+    "en": ("ReachDesk", "ReachDesk Setup", "Uninstall", "Uninstall Successfully Completed"),
+    "zh-cn": ("Reach 远程", "ReachDesk 安装维护", "卸载", "卸载完成"),
+    "ja": ("ReachDesk", "ReachDesk セットアップ", "アンインストール", "アンインストールが完了しました"),
+}[lang]
+app = Application(backend="win32").start(str(Path("ReachDesk.exe").resolve()))
+dialog = app.window(class_name="#32770")
+dialog.wait("visible", timeout=30)
+combo = dialog.child_window(class_name="ComboBox").wrapper_object()
+labels = combo.item_texts()
+aliases = {"en": ("English",), "zh-cn": ("简体", "简体中文", "簡體", "Simp", "中文"), "ja": ("日本", "Japanese")}
+combo.select(next(s for s in labels if any(key in s for key in aliases[lang])))
+dialog.child_window(control_id=1).click()
+wizard = app.window(title_re=".*ReachDesk.*", class_name="#32770")
+wizard.wait("visible", timeout=30)
+wizard.child_window(control_id=1).click()  # welcome
+wizard.child_window(control_id=1019).wait("visible", timeout=20)
+wizard.child_window(control_id=1).click()  # install in the default directory
+done = {"en": "Finish", "zh-cn": "完成", "ja": "完了"}[lang]
+wait_until(160, .5, lambda: done in wizard.child_window(control_id=1).window_text())
+wizard.child_window(control_id=1).click()
+app.wait_for_process_exit(timeout=20)
+desktop = Path(os.environ["PUBLIC"]) / "Desktop"
+assert (desktop / (shortcut + ".lnk")).is_file(), list(desktop.glob("*.lnk"))
+with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\ReachRemote\InstallState\ReachRemote") as state:
+    assert winreg.QueryValueEx(state, "SetupLanguage")[0] == lang
+    bundle = winreg.QueryValueEx(state, "BundleId")[0]
+with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" + "\\" + bundle) as entry:
+    assert winreg.QueryValueEx(entry, "DisplayName")[0] == "ReachDesk"
+    command = winreg.QueryValueEx(entry, "UninstallString")[0]
+subprocess.Popen(command)
+window = Desktop(backend="win32").window(title=caption)
+window.wait("visible", timeout=45)
+def advance():
+    elements = [c for c in window.descendants() if c.is_visible()]
+    for c in elements:
+        label = c.window_text().replace("&", "")
+        if success in label:
+            return True
+        if c.friendly_class_name() == "Button" and label == remove and c.is_enabled():
+            c.click()
+            break
+    return False
+wait_until(150, .5, advance)
+assert not (desktop / (shortcut + ".lnk")).exists()
+print("Verified desktop shortcut, install language and completed uninstall:", lang)

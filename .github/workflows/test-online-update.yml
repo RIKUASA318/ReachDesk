@@ -31,9 +31,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ($env:SOURCE_BUILD -notmatch '^[1-9][0-9]*$') { throw 'Invalid source build' }
-          gh release download "preview-$env:SOURCE_BUILD" --pattern ReachRemote-Setup.exe
+          $names = gh release view "preview-$env:SOURCE_BUILD" --json assets --jq '.assets[].name'
+          $asset = @('ReachDesk.exe','ReachRemote-Setup.exe') | Where-Object { $_ -in $names } | Select-Object -First 1
+          if (!$asset) { throw 'Source installer missing' }
+          gh release download "preview-$env:SOURCE_BUILD" --pattern $asset --output ReachDesk.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $p = Start-Process .\ReachRemote-Setup.exe -ArgumentList '/quiet /norestart' -Wait -PassThru
+          $p = Start-Process .\ReachDesk.exe -ArgumentList '/quiet /norestart' -Wait -PassThru
           if ($p.ExitCode -notin 0,3010) { exit $p.ExitCode }
           python -m pip install pywinauto==0.6.9 psutil Pillow
       - name: Validate the current EXE and signed manifest from the installed updater
@@ -49,7 +52,7 @@ jobs:
           $cached = @(Get-ChildItem "$env:ProgramData/Package Cache" -Recurse -Filter ReachRemote-x64.msi)
           if ($cached.Count -ne 1) { throw 'Expected a single cached Reach package' }
           Copy-Item $cached[0].FullName previous-client.msi
-          $remove = Start-Process .\ReachRemote-Setup.exe -ArgumentList '/uninstall /quiet /norestart' -Wait -PassThru
+          $remove = Start-Process .\ReachDesk.exe -ArgumentList '/uninstall /quiet /norestart' -Wait -PassThru
           if ($remove.ExitCode -notin 0,3010) { throw "Could not reset test machine: $($remove.ExitCode)" }
           $folder = "$env:ProgramFiles\Reach Update Test\ReachRemote"
           $msi = (Resolve-Path previous-client.msi).Path

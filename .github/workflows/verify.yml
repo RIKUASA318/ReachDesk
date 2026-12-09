@@ -1,7 +1,7 @@
 name: Verify Windows installer
 on:
   workflow_run:
-    workflows: ["Build Reach Remote"]
+    workflows: ["Build ReachDesk"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -39,8 +39,10 @@ jobs:
         run: |
           $previous = gh api "repos/$env:GH_REPO/releases/latest" | ConvertFrom-Json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $oldExe = $previous.assets.name -contains 'ReachRemote-Setup.exe'
-          $asset = if ($oldExe) { 'ReachRemote-Setup.exe' } else { 'ReachRemote-x64.msi' }
+          $asset = @('ReachDesk.exe','ReachRemote-Setup.exe','ReachRemote-x64.msi') |
+            Where-Object { $_ -in $previous.assets.name } | Select-Object -First 1
+          if (!$asset) { throw 'Previous installer missing' }
+          $oldExe = $asset.EndsWith('.exe')
           gh release download $previous.tag_name --pattern $asset --dir previous
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $old = (Resolve-Path "previous/$asset").Path
@@ -79,7 +81,7 @@ jobs:
       - name: Install EXE and verify the application
         shell: pwsh
         run: |
-          $package = (Resolve-Path ReachRemote-Setup.exe).Path
+          $package = (Resolve-Path ReachDesk.exe).Path
           $process = Start-Process $package -ArgumentList '/quiet /norestart /log install.log' -Wait -PassThru
           if ($process.ExitCode -notin 0,3010) {
             Get-Content install.log -Tail 80
@@ -96,7 +98,7 @@ jobs:
             $service = Get-CimInstance Win32_Service -Filter "Name='ReachRemote'"
             if ($service.PathName -notlike "`"$($app.FullName)`"*") { throw "Unexpected service image $($service.PathName)" }
             $shell = New-Object -ComObject WScript.Shell
-            $links = Get-ChildItem (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'ReachRemote') -Filter *.lnk
+            $links = Get-ChildItem (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'ReachDesk') -Filter *.lnk
             $match = $links | Where-Object {
               $dest = $shell.CreateShortcut($_.FullName).TargetPath
               $dest -and (Test-Path $dest -PathType Leaf) -and ([IO.Path]::GetPathRoot($dest) -eq [IO.Path]::GetPathRoot($folder)) -and
@@ -108,6 +110,7 @@ jobs:
           if (!$app) { throw 'Installed application missing' }
           $version = (& $app.FullName --version | Out-String).Trim()
           $info = $app.VersionInfo
+          if ($info.FileDescription -ne 'ReachDesk' -or $info.ProductName -ne 'ReachDesk') { throw 'Startup application branding missing' }
           $fileVersion = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
           if ($version -notmatch '^\d+\.\d+\.\d+$' -or $version -ne $fileVersion) {
             throw "Client version $version does not match Windows file version $fileVersion"
@@ -129,8 +132,28 @@ jobs:
           }
           Write-Host "Installed $($app.FullName), version $version"
           Get-FileHash $package -Algorithm SHA256
+  languages:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: windows-2022
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [en, zh-cn, ja]
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c1c64a875d1fc6a0a
+        with:
+          name: ReachRemote-x64
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run-id || github.event.workflow_run.id }}
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: source
+          persist-credentials: false
+      - run: python -m pip install pywinauto==0.6.9
+      - run: python source/updater/test_installer_brand.py "${{ matrix.language }}"
   publish:
-    needs: install
+    needs: [install, languages]
     permissions:
       id-token: write
       contents: write
@@ -157,8 +180,8 @@ jobs:
           echo "783b5d6c74105401c63946c68d9b2a4e1aab3c8abce043e06b8510b02b623ec9  cosign" | sha256sum -c -
           chmod +x cosign
           curl -fsSL --retry 3 "https://raw.githubusercontent.com/sigstore/cosign/v2.5.3/LICENSE" -o cosign-LICENSE.txt
-          sha256sum ReachRemote-Setup.exe > SHA256SUMS.txt
-          printf 'ReachRemote-Setup.exe\n%s\n%s\n%s\n' "$RUN_NUMBER" "$(stat -c %s ReachRemote-Setup.exe)" "$(cut -d ' ' -f 1 SHA256SUMS.txt)" > reach-update.txt
+          sha256sum ReachDesk.exe > SHA256SUMS.txt
+          printf 'ReachDesk.exe\n%s\n%s\n%s\n' "$RUN_NUMBER" "$(stat -c %s ReachDesk.exe)" "$(cut -d ' ' -f 1 SHA256SUMS.txt)" > reach-update.txt
           ./cosign sign-blob --yes --new-bundle-format --bundle reach-update.sigstore.json reach-update.txt
           ./cosign verify-blob --bundle reach-update.sigstore.json --certificate-identity "https://github.com/$GH_REPO/.github/workflows/verify.yml@refs/heads/main" --certificate-oidc-issuer https://token.actions.githubusercontent.com reach-update.txt
           echo "REACH_TAG=preview-$RUN_NUMBER" >> "$GITHUB_ENV"
@@ -179,8 +202,8 @@ jobs:
         run: |
           set -euo pipefail
           if ! gh release view "$REACH_TAG" >/dev/null 2>&1; then
-            gh release create "$REACH_TAG" --target "$BUILD_SHA" --draft --prerelease --title "Reach Remote · $REACH_TAG" --notes "Windows x64 在线更新版本。"
+            gh release create "$REACH_TAG" --target "$BUILD_SHA" --draft --prerelease --title "ReachDesk · $REACH_TAG" --notes "Windows x64 在线更新版本。"
           fi
           test "$(gh release view "$REACH_TAG" --json isDraft --jq .isDraft)" = true
-          gh release upload "$REACH_TAG" ReachRemote-Setup.exe SHA256SUMS.txt reach-update.txt reach-update.sigstore.json cosign-LICENSE.txt --clobber
+          gh release upload "$REACH_TAG" ReachDesk.exe SHA256SUMS.txt reach-update.txt reach-update.sigstore.json cosign-LICENSE.txt --clobber
           gh release edit "$REACH_TAG" --draft=false --prerelease
