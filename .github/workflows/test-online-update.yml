@@ -130,7 +130,7 @@ jobs:
 
           # Exercise the new updater against a real newer signed release without publishing a dummy version.
           (Get-Content updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER',$env:SOURCE_BUILD).Replace('REACH_VERSION',$previous) | Set-Content AutoProbe.cs -Encoding utf8BOM
-          & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:AutoProbe.exe AutoProbe.cs installer/Language.cs
+          & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:AutoProbe.exe AutoProbe.cs .\installer\Language.cs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $p = Start-Process .\AutoProbe.exe -ArgumentList "--startup --automatic --root `"$root`"" -PassThru
           if (!$p.WaitForExit(300000)) { throw 'Automatic update did not finish without manual clicks' }
