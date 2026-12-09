@@ -64,4 +64,5 @@
   <String Id="FilesInUseRetryButton" Value="再試行" />
   <String Id="FilesInUseIgnoreButton" Value="無視" />
   <String Id="FilesInUseExitButton" Value="終了" />
+  <String Id="ReachUninstallQuestion" Value="このコンピューターから ReachDesk をアンインストールしますか？" />
 </WixLocalization>
