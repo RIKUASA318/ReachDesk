@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 9fc0fec..0a4b124 100644
+index 9fc0fec..e5a5d35 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -27,6 +27,8 @@ import 'package:url_launcher/url_launcher_string.dart';
@@ -122,7 +122,7 @@ index 9fc0fec..0a4b124 100644
 +        if (isWindows) language() else _Card(title: 'Language', children: [language()]),
          if (!isWindows) ...[
 -        if (!isWeb) hwcodec(),
-+        if (!isWeb) _hardwareCodec(),
++        if (!isWeb) _hardwareCodec(context),
          if (!isWeb) audio(context),
          if (!isWeb) record(context),
          if (!isWeb) WaylandCard(),
@@ -210,25 +210,25 @@ index 9fc0fec..0a4b124 100644
    }
  }
  
-+Widget _hardwareCodec() {
-+    final hwcodec = bind.mainHasHwcodec();
-+    final vram = bind.mainHasVram();
-+    return Offstage(
-+      offstage: !(hwcodec || vram),
-+      child: _Card(title: 'Hardware Codec', children: [
-+        _OptionCheckBox(
-+          context,
-+          'Enable hardware codec',
-+          kOptionEnableHwcodec,
-+          update: (bool v) {
-+            if (v) {
-+              bind.mainCheckHwcodec();
-+            }
-+          },
-+        )
-+      ]),
-+    );
-+  }
++Widget _hardwareCodec(BuildContext context) {
++  final hwcodec = bind.mainHasHwcodec();
++  final vram = bind.mainHasVram();
++  return Offstage(
++    offstage: !(hwcodec || vram),
++    child: _Card(title: 'Hardware Codec', children: [
++      _OptionCheckBox(
++        context,
++        'Enable hardware codec',
++        kOptionEnableHwcodec,
++        update: (bool v) {
++          if (v) {
++            bind.mainCheckHwcodec();
++          }
++        },
++      )
++    ]),
++  );
++}
 +
  enum _AccessMode {
    custom,
@@ -471,7 +471,7 @@ index 9fc0fec..0a4b124 100644
 +      return ListView(padding: _settingsPadding, children: [
 +        viewStyle(context), imageQuality(context),
 +        ExpansionTile(title: Text(translate('Advanced settings')), children: [
-+          scrollStyle(context), _hardwareCodec(), codec(context),
++          scrollStyle(context), _hardwareCodec(context), codec(context),
 +          privacyModeImpl(context), other(context),
 +        ]),
 +      ]);
