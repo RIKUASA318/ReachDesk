@@ -6,6 +6,7 @@ import psutil
 from test_settings_ui import app as client, activate, find_label
 from pathlib import Path
 from pywinauto import Application
+from pywinauto.uia_defines import NoPatternInterfaceError
 
 app = Application(backend="win32").start(str(Path("ReachRemote-Setup.exe").resolve()))
 dialog = app.window(class_name="#32770")
@@ -29,8 +30,29 @@ app.top_window().child_window(control_id=1).click()
 subprocess.Popen([str(client)])
 home = find_label("サポートを開始", embedded=True).top_level_parent()
 activate("設定")
-activate("日本語")
-activate("English")
+# The language row is below the Windows power and theme cards. Bring it into
+# the visible scroll area before clicking the custom picker.
+language = find_label("日本語", embedded=True)
+try:
+    language.iface_scroll_item.ScrollIntoView()
+except (AttributeError, NotImplementedError, NoPatternInterfaceError):
+    pass
+window = language.top_level_parent()
+area = window.rectangle()
+from pywinauto import mouse
+import time
+mouse.scroll(coords=(area.left + area.width()*3//4, area.top + area.height()*3//4), wheel_dist=-7)
+time.sleep(.5)
+language = find_label("日本語", embedded=True)
+print("Language row:", language.rectangle(), "window:", area, flush=True)
+language.click_input()
+try:
+    english = find_label("English", embedded=True)
+except RuntimeError:
+    print(ascii([(e.element_info.control_type, e.window_text(), str(e.rectangle()))
+                 for e in window.descendants() if e.window_text()]), flush=True)
+    raise
+english.click_input()
 find_label("Start assistance", embedded=True)
 activate("All devices")
 find_label("Connection history", embedded=True)
