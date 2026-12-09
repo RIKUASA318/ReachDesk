@@ -303,6 +303,9 @@ jobs:
         Set-Location ../../reach-source/installer
         Copy-Item $packages[0].FullName ReachRemote-x64.msi
         $version = (Get-Content ../VERSION -Raw).Trim()
+        msbuild ReachWindow.vcxproj -restore -p:Configuration=Release -p:Platform=x64
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        Copy-Item x64/Release/ReachWindow.dll .
         foreach ($lang in 'en','zh-cn','ja') {
           dotnet build ReachEngine.wixproj -t:Rebuild -c Release "-p:ReachVersion=$version" "-p:ReachLanguage=$lang" -o "../../burn-$lang"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

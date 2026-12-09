@@ -10,9 +10,9 @@ from pywinauto.timings import wait_until
 
 lang = sys.argv[1]
 shortcut, caption, remove, success = {
-    "en": ("ReachDesk", "ReachDesk Setup", "Uninstall", "Uninstall Successfully Completed"),
-    "zh-cn": ("Reach 远程", "ReachDesk 安装维护", "卸载", "卸载完成"),
-    "ja": ("ReachDesk", "ReachDesk セットアップ", "アンインストール", "アンインストールが完了しました"),
+    "en": ("ReachDesk", "Uninstall", "Uninstall", "Uninstall Successfully Completed"),
+    "zh-cn": ("Reach 远程", "卸载", "卸载", "卸载完成"),
+    "ja": ("ReachDesk", "アンインストール", "アンインストール", "アンインストールが完了しました"),
 }[lang]
 app = Application(backend="win32").start(str(Path("ReachDesk.exe").resolve()))
 dialog = app.window(class_name="#32770")
@@ -47,6 +47,17 @@ with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\Curr
 subprocess.Popen(command)
 window = Desktop(backend="win32").window(title=caption)
 window.wait("visible", timeout=45)
+question, repair = {
+    "en": ("Uninstall ReachDesk from this computer?", "Repair"),
+    "zh-cn": ("要从这台电脑卸载 ReachDesk 吗？", "修复"),
+    "ja": ("このコンピューターから ReachDesk をアンインストールしますか？", "修復"),
+}[lang]
+
+def visible_labels():
+    return [c.window_text().replace("&", "") for c in window.descendants() if c.is_visible()]
+
+wait_until(30, .3, lambda: question in visible_labels())
+assert not ({"ReachDesk", repair} & set(visible_labels())), visible_labels()
 def advance():
     elements = [c for c in window.descendants() if c.is_visible()]
     for c in elements:

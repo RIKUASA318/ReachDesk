@@ -64,4 +64,5 @@
   <String Id="FilesInUseRetryButton" Value="重试" />
   <String Id="FilesInUseIgnoreButton" Value="忽略" />
   <String Id="FilesInUseExitButton" Value="退出" />
+  <String Id="ReachUninstallQuestion" Value="要从这台电脑卸载 ReachDesk 吗？" />
 </WixLocalization>
