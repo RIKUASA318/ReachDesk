@@ -55,6 +55,20 @@ def select_language_option(label, picker=False):
         time.sleep(.3)
     raise RuntimeError("Missing visible language option " + label)
 time.sleep(1.5)
+# Flutter reports the entire language card through UIA, even when its bottom
+# is clipped by the scroll view. Reveal the final row before targeting it.
+from pywinauto import Desktop
+from win32api import MonitorFromWindow, GetMonitorInfo
+win = Desktop(backend="win32").window(handle=window.handle)
+win.maximize()
+work = GetMonitorInfo(MonitorFromWindow(window.handle))["Work"]
+box = win.rectangle()
+visible_right = min(box.right, work[2])
+visible_bottom = min(box.bottom, work[3])
+scroll_at = (visible_right - 96, visible_bottom - 110)
+mouse.move(coords=scroll_at)
+mouse.scroll(coords=scroll_at, wheel_dist=-6)
+time.sleep(.6)
 for _ in range(3):
     select_language_option("日本語", picker=True)
     time.sleep(.8)
