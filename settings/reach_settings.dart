@@ -22,6 +22,7 @@ class _SettingRow extends StatelessWidget {
       ],
     ]);
     return Card(
+      semanticContainer: false,
       color: theme.brightness == Brightness.light ? Colors.white : theme.cardColor,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 7),
@@ -49,11 +50,11 @@ Widget _settingSwitch(String title, bool value, ValueChanged<bool>? change) =>
     Row(mainAxisSize: MainAxisSize.min, children: [
       ExcludeSemantics(child: Text(translate(value ? 'On' : 'Off'))),
       const SizedBox(width: 6),
-      Semantics(label: translate(title), child: Switch(value: value, onChanged: change)),
+      Semantics(container: true, label: translate(title), child: Switch(value: value, onChanged: change)),
     ]);
 
 Widget _settingChoice(String title, String current, Map<String, String> choices,
-    ValueChanged<String>? change) => Semantics(label: translate(title), child:
+    ValueChanged<String>? change) => Semantics(container: true, label: translate(title), child:
   PopupMenuButton<String>(
     enabled: change != null,
     tooltip: translate(title),
