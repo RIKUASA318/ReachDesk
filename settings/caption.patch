@@ -49,7 +49,7 @@ index b4ccb81..9b4d1ef 100644
  
 +// The strokes are drawn at logical size so Windows display scaling stays sharp.
 +class _CaptionGlyph extends CustomPainter {
-+  static const icons = {IconFont.min, IconFont.max, IconFont.restore, IconFont.close};
++  static final icons = {IconFont.min, IconFont.max, IconFont.restore, IconFont.close};
 +  final IconData icon;
 +  final Color color;
 +  const _CaptionGlyph(this.icon, this.color);
