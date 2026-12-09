@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 9fc0fec..a6860ea 100644
+index 9fc0fec..0a4b124 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -27,6 +27,8 @@ import 'package:url_launcher/url_launcher_string.dart';
@@ -19,21 +19,22 @@ index 9fc0fec..a6860ea 100644
    keyboard,
    network,
    display,
-@@ -71,11 +74,12 @@ class DesktopSettingPage extends StatefulWidget {
+@@ -71,11 +74,13 @@ class DesktopSettingPage extends StatefulWidget {
          !bind.isDisableSettings() &&
          bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) != 'Y')
        SettingsTabKey.safety,
-+    if (!bind.isIncomingOnly()) SettingsTabKey.display,
++    if (isWindows && !bind.isIncomingOnly()) SettingsTabKey.display,
      if (isWindows && !bind.isIncomingOnly()) SettingsTabKey.keyboard,
      if (!bind.isDisableSettings() &&
          bind.mainGetBuildinOption(key: kOptionHideNetworkSetting) != 'Y')
        SettingsTabKey.network,
 -    if (!bind.isIncomingOnly()) SettingsTabKey.display,
++    if (!isWindows && !bind.isIncomingOnly()) SettingsTabKey.display,
 +    if (isWindows && !bind.isIncomingOnly()) SettingsTabKey.advanced,
      if (!isWindows && !bind.isDisableAccount()) SettingsTabKey.account,
      SettingsTabKey.about,
    ];
-@@ -212,8 +216,11 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -212,8 +217,11 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
            settingTabs
                .add(_TabInfo(tab, 'Network', Icons.link_outlined, Icons.link));
            break;
@@ -46,7 +47,7 @@ index 9fc0fec..a6860ea 100644
                Icons.desktop_windows_outlined, Icons.desktop_windows));
            break;
          case SettingsTabKey.account:
-@@ -245,6 +252,9 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -245,6 +253,9 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
          case SettingsTabKey.network:
            children.add(const _Network());
            break;
@@ -56,7 +57,7 @@ index 9fc0fec..a6860ea 100644
          case SettingsTabKey.display:
            children.add(const _Display());
            break;
-@@ -293,7 +303,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -293,7 +304,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
        final theme = Theme.of(context);
        return _buildBlock(children: [
          Expanded(child: Padding(
@@ -65,7 +66,16 @@ index 9fc0fec..a6860ea 100644
            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
              Padding(padding: const EdgeInsets.only(left: 8, bottom: 12),
                child: Text(translate('Settings'), style: theme.textTheme.headlineMedium?.copyWith(
-@@ -517,31 +527,29 @@ class _GeneralState extends State<_General> {
+@@ -508,7 +519,7 @@ class _General extends StatefulWidget {
+   State<_General> createState() => _GeneralState();
+ }
+ 
+-class _GeneralState extends State<_General> {
++class _GeneralState extends State<_General> with _InputSettings<_General> {
+   final RxBool serviceStop =
+       isWeb ? RxBool(false) : Get.find<RxBool>(tag: 'stop-service');
+   RxBool serviceBtnEnabled = true.obs;
+@@ -517,31 +528,33 @@ class _GeneralState extends State<_General> {
    @override
    Widget build(BuildContext context) {
      if (widget.advancedOnly) {
@@ -78,7 +88,12 @@ index 9fc0fec..a6860ea 100644
 -      controller: scrollController,
 +      padding: _settingsPadding,
        children: [
-         if (widget.keyboardOnly) keyboardShortcuts() else ...[
+-        if (widget.keyboardOnly) keyboardShortcuts() else ...[
++        if (widget.keyboardOnly) ...[
++          keyboardShortcuts(),
++          if (shouldShowKeyboardModeSetting()) keyboardMode(),
++          trackpadSpeed(context),
++        ] else ...[
          if (isWindows) ...[
 -          _Card(title: 'Windows startup and power', children: [
 -            ListTile(leading: const Icon(Icons.power_settings_new), trailing: const Icon(Icons.chevron_right),
@@ -111,7 +126,7 @@ index 9fc0fec..a6860ea 100644
          if (!isWeb) audio(context),
          if (!isWeb) record(context),
          if (!isWeb) WaylandCard(),
-@@ -550,7 +558,7 @@ class _GeneralState extends State<_General> {
+@@ -550,7 +563,7 @@ class _GeneralState extends State<_General> {
          if (!isWindows && !bind.isIncomingOnly()) keyboardShortcuts(),
          ],
        ],
@@ -120,7 +135,7 @@ index 9fc0fec..a6860ea 100644
    }
  
    Widget keyboardShortcuts() {
-@@ -599,6 +607,12 @@ class _GeneralState extends State<_General> {
+@@ -599,6 +612,12 @@ class _GeneralState extends State<_General> {
      }
  
      final isOptFixed = isOptionFixed(kCommConfKeyTheme);
@@ -133,7 +148,7 @@ index 9fc0fec..a6860ea 100644
      return _Card(title: 'Theme', children: [
        _Radio<String>(context,
            value: 'light',
-@@ -888,26 +902,6 @@ class _GeneralState extends State<_General> {
+@@ -888,26 +907,6 @@ class _GeneralState extends State<_General> {
      });
    }
  
@@ -160,23 +175,38 @@ index 9fc0fec..a6860ea 100644
    Widget audio(BuildContext context) {
      if (bind.isOutgoingOnly()) {
        return const Offstage();
-@@ -1032,6 +1026,15 @@ class _GeneralState extends State<_General> {
+@@ -1032,6 +1031,16 @@ class _GeneralState extends State<_General> {
      final lang = (stored.isEmpty || stored == defaultOptionLang ? Platform.localeName : stored).toLowerCase();
      final current = lang.startsWith('zh') ? 'zh-cn' : lang.startsWith('ja') ? 'ja' : 'en';
      final fixed = isOptionFixed(kCommConfKeyLang);
++    Future<void> select(String selected) async {
++      if (selected == current) return;
++      await bind.mainSetLocalOption(key: kCommConfKeyLang, value: selected);
++      bind.mainChangeLanguage(lang: selected);
++      reloadAllWindows();
++    }
 +    if (isWindows) {
-+      return _SettingRow(Icons.language, 'Language', _settingChoice('Language',
-+        current, choices, fixed ? null : (selected) async {
-+          if (selected == current) return;
-+          await bind.mainSetLocalOption(key: kCommConfKeyLang, value: selected);
-+          bind.mainChangeLanguage(lang: selected);
-+          reloadAllWindows();
-+        }));
++      return _SettingRow(Icons.language, 'Language',
++          _settingChoice('Language', current, choices, fixed ? null : select));
 +    }
      return PopupMenuButton<String>(
        enabled: !fixed,
        tooltip: translate('Language'),
-@@ -1140,6 +1143,26 @@ class _GeneralState extends State<_General> {
+@@ -1045,12 +1054,7 @@ class _GeneralState extends State<_General> {
+           if (current == choice.key) const Icon(Icons.check, size: 16),
+         ]),
+       )).toList(),
+-      onSelected: (selected) async {
+-        if (selected == current) return;
+-        await bind.mainSetLocalOption(key: kCommConfKeyLang, value: selected);
+-        bind.mainChangeLanguage(lang: selected);
+-        reloadAllWindows();
+-      },
++      onSelected: select,
+       child: ListTile(
+         enabled: !fixed,
+         leading: const Icon(Icons.language),
+@@ -1140,6 +1144,26 @@ class _GeneralState extends State<_General> {
    }
  }
  
@@ -203,11 +233,20 @@ index 9fc0fec..a6860ea 100644
  enum _AccessMode {
    custom,
    full,
-@@ -1172,51 +1195,88 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1172,51 +1196,97 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
      }
    }
  
 +  bool showAdvanced = false;
++
++  void openManager(String section) {
++    final pin = bind.mainGetUnlockPin();
++    if (locked && pin.isNotEmpty && !isUnlockPinDisabled()) {
++      checkUnlockPinDialog(pin, () { if (mounted) manage(section); });
++    } else {
++      manage(section); // The manager requests its own Windows elevation.
++    }
++  }
 +
 +  Future<void> manage(String section) async {
 +    final stored = bind.mainGetLocalOption(key: 'lang');
@@ -249,7 +288,7 @@ index 9fc0fec..a6860ea 100644
 +        for (final entry in const {'manage': 'Manage authorized computers', 'apps': 'Shared quick launch apps'}.entries)
 +          _SettingRow(entry.key == 'manage' ? Icons.devices : Icons.apps, entry.value,
 +            IconButton(tooltip: translate(entry.value), icon: const Icon(Icons.chevron_right),
-+              onPressed: () => editSecurity(afterUnlock: () => manage(entry.key)))),
++              onPressed: () => openManager(entry.key))),
 +      ],
 +      _SettingRow(Icons.tune, 'Advanced security',
 +        IconButton(tooltip: translate('Advanced security'),
@@ -334,7 +373,20 @@ index 9fc0fec..a6860ea 100644
    }
  
    Widget tfa() {
-@@ -1987,6 +2047,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1398,11 +1468,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+           break;
+       }
+ 
+-      return _Card(title: 'Permissions', title_suffix: [
+-        if (isWindows && locked)
+-          TextButton.icon(onPressed: () => editSecurity(),
+-            icon: const Icon(Icons.edit_outlined, size: 16), label: Text(translate('Edit'))),
+-      ], children: [
++      return _Card(title: 'Permissions', children: [
+         ComboBox(
+             keys: [
+               defaultOptionAccessMode,
+@@ -1987,6 +2053,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -354,20 +406,81 @@ index 9fc0fec..a6860ea 100644
      return ListView(controller: scrollController, children: [
        _lock(locked, 'Unlock Network Settings', () {
          locked = false;
-@@ -2193,18 +2266,17 @@ class _Display extends StatefulWidget {
- class _DisplayState extends State<_Display> {
+@@ -2183,6 +2262,49 @@ bool shouldShowKeyboardModeSetting() {
+   }
+ }
+ 
++mixin _InputSettings<T extends StatefulWidget> on State<T> {
++  Widget trackpadSpeed(BuildContext context) {
++    final initSpeed =
++        (int.tryParse(bind.mainGetUserDefaultOption(key: kKeyTrackpadSpeed)) ??
++            kDefaultTrackpadSpeed);
++    final curSpeed = SimpleWrapper(initSpeed);
++    void onDebouncer(int v) {
++      bind.mainSetUserDefaultOption(
++          key: kKeyTrackpadSpeed, value: v.toString());
++      // It's better to notify all sessions that the default speed is changed.
++      // But it may also be ok to take effect in the next connection.
++    }
++
++    return _Card(title: 'Default trackpad speed', children: [
++      TrackpadSpeedWidget(
++        value: curSpeed,
++        onDebouncer: onDebouncer,
++      ),
++    ]);
++  }
++
++  Widget keyboardMode() {
++    return _Card(title: 'Keyboard mode', children: [
++      ComboBox(
++        keys: [kKeyMapMode, kKeyTranslateMode, kKeyLegacyMode],
++        values: [
++          translate('Map mode'),
++          translate('Translate mode'),
++          translate('Legacy mode'),
++        ],
++        initialKey: bind.mainGetUserDefaultOption(key: kOptionKeyboardMode),
++        enabled: !isOptionFixed(kOptionKeyboardMode),
++        onChanged: (mode) async {
++          await bind.mainSetUserDefaultOption(
++              key: kOptionKeyboardMode, value: mode);
++          if (mounted) setState(() {});
++        },
++      ).marginOnly(left: _kContentHMargin),
++    ]);
++  }
++
++}
++
+ class _Display extends StatefulWidget {
+   const _Display({Key? key}) : super(key: key);
+ 
+@@ -2190,12 +2312,19 @@ class _Display extends StatefulWidget {
+   State<_Display> createState() => _DisplayState();
+ }
+ 
+-class _DisplayState extends State<_Display> {
++class _DisplayState extends State<_Display> with _InputSettings<_Display> {
    @override
    Widget build(BuildContext context) {
 -    final scrollController = ScrollController();
 -    return ListView(controller: scrollController, children: [
 -      if (isWindows) const _General(advancedOnly: true),
++    if (isWindows) {
++      return ListView(padding: _settingsPadding, children: [
++        viewStyle(context), imageQuality(context),
++        ExpansionTile(title: Text(translate('Advanced settings')), children: [
++          scrollStyle(context), _hardwareCodec(), codec(context),
++          privacyModeImpl(context), other(context),
++        ]),
++      ]);
++    }
 +    return ListView(padding: _settingsPadding, children: [
        viewStyle(context),
        scrollStyle(context),
        imageQuality(context),
-+      if (isWindows) _hardwareCodec(),
-       codec(context),
-       if (isDesktop) trackpadSpeed(context),
+@@ -2204,7 +2333,7 @@ class _DisplayState extends State<_Display> {
        if (shouldShowKeyboardModeSetting()) keyboardMode(),
        if (!isWeb) privacyModeImpl(context),
        other(context),
@@ -376,7 +489,84 @@ index 9fc0fec..a6860ea 100644
    }
  
    Widget viewStyle(BuildContext context) {
-@@ -3319,7 +3391,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
+@@ -2215,6 +2344,12 @@ class _DisplayState extends State<_Display> {
+     }
+ 
+     final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
++    if (isWindows) {
++      return _SettingRow(Icons.aspect_ratio, 'Default View Style',
++        _settingChoice('Default View Style', groupValue, const {
++          kRemoteViewStyleOriginal: 'Scale original', kRemoteViewStyleAdaptive: 'Scale adaptive',
++        }, isOptFixed ? null : onChanged));
++    }
+     return _Card(title: 'Default View Style', children: [
+       _Radio(context,
+           value: kRemoteViewStyleOriginal,
+@@ -2285,6 +2420,16 @@ class _DisplayState extends State<_Display> {
+ 
+     final isOptFixed = isOptionFixed(kOptionImageQuality);
+     final groupValue = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
++    if (isWindows) {
++      return Column(children: [
++        _SettingRow(Icons.image_outlined, 'Default Image Quality',
++          _settingChoice('Default Image Quality', groupValue, const {
++            kRemoteImageQualityBest: 'Good image quality', kRemoteImageQualityBalanced: 'Balanced',
++            kRemoteImageQualityLow: 'Optimize reaction time', kRemoteImageQualityCustom: 'Custom',
++          }, isOptFixed ? null : onChanged)),
++        if (groupValue == kRemoteImageQualityCustom) customImageQualitySetting(),
++      ]);
++    }
+     return _Card(title: 'Default Image Quality', children: [
+       _Radio(context,
+           value: kRemoteImageQualityBest,
+@@ -2313,46 +2458,6 @@ class _DisplayState extends State<_Display> {
+     ]);
+   }
+ 
+-  Widget trackpadSpeed(BuildContext context) {
+-    final initSpeed =
+-        (int.tryParse(bind.mainGetUserDefaultOption(key: kKeyTrackpadSpeed)) ??
+-            kDefaultTrackpadSpeed);
+-    final curSpeed = SimpleWrapper(initSpeed);
+-    void onDebouncer(int v) {
+-      bind.mainSetUserDefaultOption(
+-          key: kKeyTrackpadSpeed, value: v.toString());
+-      // It's better to notify all sessions that the default speed is changed.
+-      // But it may also be ok to take effect in the next connection.
+-    }
+-
+-    return _Card(title: 'Default trackpad speed', children: [
+-      TrackpadSpeedWidget(
+-        value: curSpeed,
+-        onDebouncer: onDebouncer,
+-      ),
+-    ]);
+-  }
+-
+-  Widget keyboardMode() {
+-    return _Card(title: 'Keyboard mode', children: [
+-      ComboBox(
+-        keys: [kKeyMapMode, kKeyTranslateMode, kKeyLegacyMode],
+-        values: [
+-          translate('Map mode'),
+-          translate('Translate mode'),
+-          translate('Legacy mode'),
+-        ],
+-        initialKey: bind.mainGetUserDefaultOption(key: kOptionKeyboardMode),
+-        enabled: !isOptionFixed(kOptionKeyboardMode),
+-        onChanged: (mode) async {
+-          await bind.mainSetUserDefaultOption(
+-              key: kOptionKeyboardMode, value: mode);
+-          if (mounted) setState(() {});
+-        },
+-      ).marginOnly(left: _kContentHMargin),
+-    ]);
+-  }
+-
+   Widget codec(BuildContext context) {
+     onChanged(String value) async {
+       await bind.mainSetUserDefaultOption(
+@@ -3319,7 +3424,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
  
  //#region dialogs
  
@@ -385,7 +575,7 @@ index 9fc0fec..a6860ea 100644
    var socks = await bind.mainGetSocks();
  
    String proxy = '';
-@@ -3342,7 +3414,7 @@ void changeSocks5Proxy() async {
+@@ -3342,7 +3447,7 @@ void changeSocks5Proxy() async {
    final isOptFixed = isOptionFixed(optionProxyUrl);
  
    var isInProgress = false;
