@@ -17,10 +17,14 @@ internal static class ReachPairing {
             Language.Set(args[args.Length - 1].Substring(5));
             Array.Resize(ref args, args.Length - 1);
         }
+        if (args.Length == 2 && args[0] == "open-app") {
+            try { return QuickApps.Open(args[1]); } catch { return 5; }
+        }
+        bool apps = args.Length == 1 && args[0] == "apps";
         bool grant = args.Length == 4 && args[0] == "add"
             && Regex.IsMatch(args[1], @"\A[a-f0-9]{64}\z")
             && Regex.IsMatch(args[2], @"\A[A-Za-z0-9_-]{1,64}\z") && Regex.IsMatch(args[3], @"\A[0-9]{1,10}\z");
-        if (!grant && !(args.Length == 1 && args[0] == "manage")) return 2;
+        if (!grant && !apps && !(args.Length == 1 && args[0] == "manage")) return 2;
         try {
             if (!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator)) {
                 var info = new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, String.Join(" ", args) + " --ui=" + Language.Code);
@@ -29,6 +33,7 @@ internal static class ReachPairing {
                 using (var process = Process.Start(info)) { process.WaitForExit(); return process.ExitCode; }
             }
             Application.EnableVisualStyles();
+            if (apps) return QuickApps.Manage();
             if (grant) {
                 if (MessageBox.Show(Language.Text("允许设备 ", "Allow device ", "デバイス ") + args[2] + Language.Text(" 今后在无人值守时连接这台电脑？\n\n请与发起连接的电脑核对设备密钥指纹：", " to connect unattended?\n\nCompare this fingerprint with the connecting computer: ", " に無人アクセスを許可しますか？\n\n相手の画面の指紋と照合してください：") +
                     args[1].Substring(0, 16) + Language.Text("\n可在「设置 → 安全 → 已授权电脑」撤销。", "\nRevoke access under Settings → Security → Authorized computers.", "\n設定 → セキュリティ → 許可済みのパソコンで取り消せます。"), Title,

@@ -120,6 +120,13 @@ jobs:
             $probe = Start-Process $app.FullName -ArgumentList @('--reach-pairing-check','1234567',('a' * 64),'123456') -PassThru
             if (!$probe.WaitForExit(12000) -or $probe.ExitCode -ne 2) { throw 'Pairing must require a matching pending request' }
           }
+          if ([version]$version -ge [version]'1.6.0') {
+            $helper = Join-Path $app.DirectoryName 'ReachPairing.exe'
+            $invalid = Start-Process $helper -ArgumentList @('open-app','not-an-app-id') -PassThru
+            if (!$invalid.WaitForExit(10000) -or $invalid.ExitCode -ne 2) { throw 'Expected rejection of a non-catalog ID' }
+            $unknown = Start-Process $helper -ArgumentList @('open-app',([guid]::NewGuid().ToString('N'))) -PassThru
+            if (!$unknown.WaitForExit(10000) -or $unknown.ExitCode -notin @(3,4)) { throw 'Expected rejection of an unshared app' }
+          }
           Write-Host "Installed $($app.FullName), version $version"
           Get-FileHash $package -Algorithm SHA256
   publish:

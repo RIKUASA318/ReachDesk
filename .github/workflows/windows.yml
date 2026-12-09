@@ -145,7 +145,7 @@ jobs:
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - name: Compile and test the Windows updater
       run: |
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /out:ReachPairing.exe .\reach-source\pairing\ReachPairing.cs .\reach-source\installer\Language.cs
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /out:ReachPairing.exe .\reach-source\pairing\ReachPairing.cs .\reach-source\devices\QuickApps.cs .\reach-source\installer\Language.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         $reachVersion = (Get-Content reach-source/VERSION -Raw).Trim()
         (Get-Content reach-source/updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER','${{ github.run_number }}').Replace('REACH_VERSION', $reachVersion) | Set-Content ReachUpdate.cs -Encoding utf8BOM

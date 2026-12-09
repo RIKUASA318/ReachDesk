@@ -181,3 +181,13 @@ copyfile(source_dir / "session/reach_session.dart",
          root / "flutter/lib/common/widgets/reach_session.dart")
 copyfile(source_dir / "session/reach_session_test.dart", root / "flutter/test/reach_session_test.dart")
 subprocess.run(["git", "apply", str(source_dir / "reach-session.patch")], cwd=root, check=True)
+
+subprocess.run(["git", "apply", str(source_dir / "reach-devices.patch")], cwd=root, check=True)
+for module, destination in (
+    ("reach_apps.rs", "src"),
+    ("reach_device_ownership.dart", "flutter/lib/models"),
+    ("reach_device_directory.dart", "flutter/lib/models"),
+    ("reach_quick_apps.dart", "flutter/lib/desktop/widgets"),
+    ("reach_device_ownership_test.dart", "flutter/test"),
+):
+    copyfile(source_dir / "devices" / module, root / destination / module)
