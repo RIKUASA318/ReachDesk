@@ -303,7 +303,9 @@ jobs:
         Set-Location ../../reach-source/installer
         Copy-Item $packages[0].FullName ReachRemote-x64.msi
         $version = (Get-Content ../VERSION -Raw).Trim()
-        msbuild ReachWindow.vcxproj -restore -p:Configuration=Release -p:Platform=x64
+        nuget install WixToolset.BalUtil -Version 4.0.5 -OutputDirectory packages -NonInteractive
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        msbuild ReachWindow.vcxproj -p:Configuration=Release -p:Platform=x64
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         Copy-Item x64/Release/ReachWindow.dll .
         foreach ($lang in 'en','zh-cn','ja') {
