@@ -191,3 +191,5 @@ for module, destination in (
     ("reach_device_ownership_test.dart", "flutter/test"),
 ):
     copyfile(source_dir / "devices" / module, root / destination / module)
+
+subprocess.run(["git", "apply", str(source_dir / "reach-desktop-controls.patch")], cwd=root, check=True)

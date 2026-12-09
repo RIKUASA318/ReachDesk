@@ -1,0 +1,346 @@
+diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
+index 79b0f67..182938b 100644
+--- a/flutter/lib/desktop/pages/connection_page.dart
++++ b/flutter/lib/desktop/pages/connection_page.dart
+@@ -8,6 +8,7 @@ import 'dart:math';
+ import '../../models/reach_device_directory.dart';
+ import '../widgets/reach_quick_apps.dart';
+ import '../../common/widgets/peers_view.dart';
++import '../../common/widgets/peer_card.dart' show PeerUiType, peerCardUiType;
+ 
+ import 'package:flutter/material.dart';
+ import 'package:flutter/services.dart';
+@@ -222,6 +223,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+   Future<bool>? publicServer;
+   bool _partnerEdited = false;
+ 
++  Timer? _autoUpdateTimer;
+   final _directory = ReachDeviceDirectory();
+ 
+   final AllPeersLoader _allPeersLoader = AllPeersLoader();
+@@ -238,6 +240,13 @@ class _ConnectionPageState extends State<ConnectionPage>
+     if (widget.localPane != null) {
+       _directory.addListener(_onDirectoryChanged);
+       _directory.start();
++      final layout = int.tryParse(bind.getLocalFlutterOption(k: kOptionPeerCardUiType));
++      if (layout != null && layout >= 0 && layout < PeerUiType.values.length) {
++        peerCardUiType.value = PeerUiType.values[layout];
++      }
++      if (isWindows) {
++        _autoUpdateTimer = Timer.periodic(const Duration(hours: 6), (_) => ReachUpdateSettings.checkOnStartup(automaticOnly: true));
++      }
+     }
+     if (widget.localPane != null) {
+       WidgetsBinding.instance.addPostFrameCallback((_) {
+@@ -275,6 +284,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+ 
+   @override
+   void dispose() {
++    _autoUpdateTimer?.cancel();
+     _directory.removeListener(_onDirectoryChanged);
+     _directory.dispose();
+     _idController.dispose();
+@@ -402,10 +412,13 @@ class _ConnectionPageState extends State<ConnectionPage>
+           child: Text(name, style: theme.textTheme.labelMedium));
+       return Row(children: [
+         Container(
+-          width: compact ? 58 : (limits.maxWidth >= 1000 ? 220 : 176),
++          width: compact ? 64 : (limits.maxWidth >= 1000 ? 244 : 196),
+           color: DesktopTabPage.shellColor(theme),
+           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+             Expanded(child: ListView(children: [
++              group(translate('Remote assistance')),
++              item(translate('Start assistance'), Icons.connected_tv, section == null && panel == 'assist',
++                  () => navigate('assist')),
+               group(translate('My devices')),
+               for (final peer in peers)
+                 item(deviceName(peer), Icons.desktop_windows_outlined,
+@@ -416,9 +429,6 @@ class _ConnectionPageState extends State<ConnectionPage>
+                 }),
+               item(translate('All devices'), Icons.grid_view, section == null && panel == 'all',
+                   () => navigate('all')),
+-              group(translate('Remote assistance')),
+-              item(translate('Start assistance'), Icons.connected_tv, section == null && panel == 'assist',
+-                  () => navigate('assist')),
+             ])),
+             const Divider(height: 1),
+             item(translate('Settings'), Icons.settings_outlined, section != null,
+@@ -447,6 +457,15 @@ class _ConnectionPageState extends State<ConnectionPage>
+                       if (snapshot.data == false)
+                         ChoiceChip(label: Text(translate('Directory')), selected: showDirectory,
+                             onSelected: (_) => setState(() { showDirectory = true; showFavorites = false; })),
++                      if (!showDirectory) Obx(() => IconButton(
++                        tooltip: translate(peerCardUiType.value == PeerUiType.grid ? 'List' : 'Big tiles'),
++                        icon: Icon(peerCardUiType.value == PeerUiType.grid ? Icons.view_list_rounded : Icons.grid_view_rounded),
++                        onPressed: isOptionFixed(kOptionPeerCardUiType) ? null : () {
++                          final next = peerCardUiType.value == PeerUiType.grid ? PeerUiType.list : PeerUiType.grid;
++                          peerCardUiType.value = next;
++                          bind.setLocalFlutterOption(k: kOptionPeerCardUiType, v: next.index.toString());
++                        },
++                      )),
+                     ])),
+                     if (_directory.status == DirectoryStatus.publicService)
+                       Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+@@ -455,8 +474,8 @@ class _ConnectionPageState extends State<ConnectionPage>
+                       Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
+                         child: TextButton(onPressed: _directory.refresh,
+                           child: Text(translate('Account devices unavailable. Retry')))),
+-                    Expanded(child: showDirectory ? PeerTabPage() : showFavorites ? FavoritePeersView(menuPadding: kDesktopMenuPadding)
+-                        : RecentPeersView(menuPadding: kDesktopMenuPadding)),
++                    Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: showDirectory ? PeerTabPage() : showFavorites ? FavoritePeersView(menuPadding: kDesktopMenuPadding)
++                        : RecentPeersView(menuPadding: kDesktopMenuPadding))),
+                   ]);
+                 })
+             : panel == 'device' && selected != null ? devicePanel(selected)
+diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
+index c786c09..ed5d1ba 100644
+--- a/flutter/lib/desktop/pages/desktop_setting_page.dart
++++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
+@@ -440,13 +440,14 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+ class ReachUpdateSettings extends StatefulWidget {
+   const ReachUpdateSettings({super.key});
+   static const keyName = 'reach-check-updates-on-start';
+-  static Future<int> launch({bool startup = false}) async {
++  static const autoKey = 'reach-install-updates-automatically';
++  static Future<int> launch({bool startup = false, bool automatic = false}) async {
+     final app = File(Platform.resolvedExecutable).parent;
+     // Keep the updater itself replaceable while Windows Installer is running.
+     final dir = await Directory.systemTemp.createTemp('ReachCheck-');
+     try {
+       final exe = await File('${app.path}/ReachUpdate.exe').copy('${dir.path}/ReachUpdate.exe');
+-      final p = await Process.start(exe.path, ['--root', app.path, if (startup) '--startup'], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
++      final p = await Process.start(exe.path, ['--root', app.path, if (startup) '--startup', if (automatic) '--automatic'], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
+             ? Platform.localeName : bind.mainGetLocalOption(key: 'lang')});
+       return await p.exitCode;
+     } finally {
+@@ -454,9 +455,11 @@ class ReachUpdateSettings extends StatefulWidget {
+     }
+   }
+ 
+-  static Future<void> checkOnStartup() async {
+-    if (bind.mainGetLocalOption(key: keyName) != 'Y') return;
+-    try { await launch(startup: true); } catch (_) {}
++  static Future<void> checkOnStartup({bool automaticOnly = false}) async {
++    final auto = bind.mainGetLocalOption(key: autoKey) == 'Y';
++    if (!auto && automaticOnly) return;
++    if (!auto && bind.mainGetLocalOption(key: keyName) != 'Y') return;
++    try { await launch(startup: true, automatic: auto); } catch (_) {}
+   }
+ 
+   @override
+@@ -479,6 +482,15 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
+         } finally { if (mounted) setState(() => busy = false); }
+       }, child: Text(busy ? translate('Checking for updates…') : translate('Check for updates')))),
+     if (error.isNotEmpty) Text(error),
++    SwitchListTile(title: Text(translate('Install verified updates automatically')),
++      subtitle: Text(translate('Check on startup and every six hours. Install between sessions. Windows may ask for permission.')),
++      value: bind.mainGetLocalOption(key: ReachUpdateSettings.autoKey) == 'Y',
++      onChanged: (v) async {
++        await bind.mainSetLocalOption(key: ReachUpdateSettings.autoKey, value: v ? 'Y' : 'N');
++        if (mounted) setState(() {});
++        if (v) await ReachUpdateSettings.checkOnStartup(automaticOnly: true);
++      }),
++    if (bind.mainGetLocalOption(key: ReachUpdateSettings.autoKey) != 'Y')
+     SwitchListTile(title: Text(translate('Check for updates at startup')),
+       subtitle: Text(translate('Notify me when an update is available and ask before installing.')),
+       value: bind.mainGetLocalOption(key: ReachUpdateSettings.keyName) == 'Y',
+@@ -1017,35 +1029,31 @@ class _GeneralState extends State<_General> {
+   }
+ 
+   Widget language() {
+-    return futureBuilder(future: () async {
+-      String langs = await bind.mainGetLangs();
+-      return {'langs': langs};
+-    }(), hasData: (res) {
+-      Map<String, String> data = res as Map<String, String>;
+-      List<dynamic> langsList = jsonDecode(data['langs']!);
+-      Map<String, String> langsMap = {for (var v in langsList) v[0]: v[1]};
+-      List<String> keys = langsMap.keys.toList();
+-      List<String> values = langsMap.values.toList();
+-      keys.insert(0, defaultOptionLang);
+-      values.insert(0, translate('Default'));
+-      String currentKey = bind.mainGetLocalOption(key: kCommConfKeyLang);
+-      if (!keys.contains(currentKey)) {
+-        currentKey = defaultOptionLang;
+-      }
+-      final isOptFixed = isOptionFixed(kCommConfKeyLang);
+-      return ComboBox(
+-        keys: keys,
+-        values: values,
+-        initialKey: currentKey,
+-        onChanged: (key) async {
+-          await bind.mainSetLocalOption(key: kCommConfKeyLang, value: key);
+-          if (isWeb) reloadCurrentWindow();
+-          if (!isWeb) reloadAllWindows();
+-          if (!isWeb) bind.mainChangeLanguage(lang: key);
+-        },
+-        enabled: !isOptFixed,
+-      ).marginOnly(left: _kContentHMargin);
+-    });
++    const choices = {'zh-cn': '简体中文', 'ja': '日本語', 'en': 'English'};
++    final stored = bind.mainGetLocalOption(key: kCommConfKeyLang);
++    final lang = (stored.isEmpty || stored == defaultOptionLang ? Platform.localeName : stored).toLowerCase();
++    final current = lang.startsWith('zh') ? 'zh-cn' : lang.startsWith('ja') ? 'ja' : 'en';
++    return ListTile(
++      leading: const Icon(Icons.language),
++      title: Text(choices[current]!),
++      trailing: const Icon(Icons.expand_more),
++      enabled: !isOptionFixed(kCommConfKeyLang),
++      onTap: () async {
++        final selected = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
++          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
++          title: Row(children: [Image.asset('assets/icon.png', width: 24), const SizedBox(width: 12), Text(translate('Language'))]),
++          children: choices.entries.map((choice) => ListTile(
++            title: Text(choice.value), selected: current == choice.key,
++            trailing: current == choice.key ? const Icon(Icons.check_circle_outline) : null,
++            onTap: () => Navigator.pop(ctx, choice.key),
++          )).toList(),
++        ));
++        if (selected == null) return;
++        await bind.mainSetLocalOption(key: kCommConfKeyLang, value: selected);
++        bind.mainChangeLanguage(lang: selected);
++        reloadAllWindows();
++      },
++    );
+   }
+ 
+   // How long an already-connected relay is held back to give the direct WebRTC
+diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
+index 29153f1..3e664c6 100644
+--- a/flutter/lib/desktop/pages/desktop_tab_page.dart
++++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
+@@ -1,4 +1,6 @@
++import 'dart:ffi' as ffi;
+ import 'package:flutter/material.dart';
++import 'package:url_launcher/url_launcher_string.dart';
+ import 'package:flutter_hbb/common.dart';
+ import 'package:flutter_hbb/consts.dart';
+ import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
+@@ -102,6 +104,54 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+     super.dispose();
+   }
+ 
++  Widget reachMenu() {
++    const help = 'https://reach-remote.dicedclef4.chatgpt.site';
++    final entries = <String, IconData>{
++      'Lock this Windows desktop': Icons.lock_outline,
++      'Help and feedback': Icons.help_outline,
++      'How to add a device': Icons.add_circle_outline,
++      'About': Icons.info_outline,
++      'Check for updates': Icons.system_update_alt,
++    };
++    return PopupMenuButton<String>(
++      tooltip: translate('Menu'), icon: const Icon(Icons.menu_rounded, size: 18),
++      position: PopupMenuPosition.under,
++      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
++      itemBuilder: (_) => entries.entries.map((e) => PopupMenuItem<String>(
++        value: e.key, child: Row(children: [Icon(e.value, size: 18),
++          const SizedBox(width: 12), Text(translate(e.key))]))).toList(),
++      onSelected: (action) async {
++        switch (action) {
++          case 'Lock this Windows desktop':
++            final lock = ffi.DynamicLibrary.open('user32.dll')
++                .lookupFunction<ffi.Int32 Function(), int Function()>('LockWorkStation');
++            if (lock() == 0) showToast(translate('Failed'));
++            break;
++          case 'Help and feedback':
++            final link = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
++              title: Text(translate('Help and feedback')), children: [
++                ListTile(leading: const Icon(Icons.help_outline), title: Text(translate('Help')),
++                  onTap: () => Navigator.pop(ctx, '$help/faq.html')),
++                ListTile(leading: const Icon(Icons.feedback_outlined), title: Text(translate('Feedback')),
++                  onTap: () => Navigator.pop(ctx, 'https://github.com/RIKUASA318/ReachDesktop/issues')),
++              ]));
++            if (link != null) await launchUrlString(link);
++            break;
++          case 'How to add a device':
++            await launchUrlString('$help/guide.html#connect');
++            break;
++          case 'About':
++            DesktopTabPage.onAddSetting(initialPage: SettingsTabKey.about);
++            break;
++          case 'Check for updates':
++            try { await ReachUpdateSettings.launch(); }
++            catch (_) { showToast(translate('Could not open the updater. Reinstall Reach.')); }
++            break;
++        }
++      },
++    );
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     final tabWidget = Container(
+@@ -139,7 +189,7 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+                     ));
+                   }),
+                 if (!bind.isIncomingOnly() && !bind.isDisableSettings())
+-                  ActionIcon(message: 'Settings', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
++                  if (isWindows) reachMenu() else ActionIcon(message: 'Settings', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
+                     onTap: DesktopTabPage.onAddSetting),
+               ]),
+             )));
+diff --git a/flutter/lib/desktop/widgets/tabbar_widget.dart b/flutter/lib/desktop/widgets/tabbar_widget.dart
+index cbb8356..4012293 100644
+--- a/flutter/lib/desktop/widgets/tabbar_widget.dart
++++ b/flutter/lib/desktop/widgets/tabbar_widget.dart
+@@ -528,7 +528,7 @@ class _DesktopTabState extends State<DesktopTab>
+         if (stateGlobal.showTabBar.isTrue &&
+             !(kUseCompatibleUiMode && isHideSingleItem())) {
+           final showBottomDivider = _showTabBarBottomDivider(tabType);
+-          final barHeight = _kTabBarHeight + (isWindows && tabType == DesktopTabType.main ? 8.0 : 0.0);
++          final barHeight = _kTabBarHeight + (isWindows && tabType == DesktopTabType.main ? 16.0 : 0.0);
+           return SizedBox(
+             height: barHeight,
+             child: Column(
+diff --git a/src/lang.rs b/src/lang.rs
+index 0f03b26..244ebf9 100644
+--- a/src/lang.rs
++++ b/src/lang.rs
+@@ -208,6 +208,10 @@ pub fn translate_locale(name: String, locale: &str) -> String {
+         locale,
+         cjk_ui_unavailable(),
+     );
++    #[cfg(windows)]
++    let lang = match lang.as_str() {
++        "ja" => "ja", "zh-cn" | "zh-tw" => "zh-cn", _ => "en",
++    }.to_string();
+     let m = match lang.as_str() {
+         "fr" => fr::T.deref(),
+         "zh-cn" => cn::T.deref(),
+diff --git a/src/lang/cn.rs b/src/lang/cn.rs
+index afc9643..4a17b72 100644
+--- a/src/lang/cn.rs
++++ b/src/lang/cn.rs
+@@ -35,6 +35,13 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("Target bitrate", "目标码率"),
+         ("Video codec", "编码格式"),
+         ("Chroma sampling", "色度采样"),
++        ("Lock this Windows desktop", "安全锁定本机 Windows"),
++        ("Help and feedback", "帮助与反馈"),
++        ("How to add a device", "如何添加设备"),
++        ("Install verified updates automatically", "自动安装已验证的更新"),
++        ("Check on startup and every six hours. Install between sessions. Windows may ask for permission.", "启动时和每六小时检查，空闲会话期间安装。Windows 可能要求确认权限。"),
++        ("Feedback", "反馈问题"),
++        ("Menu", "菜单"),
+         ("Reach Remote", "Reach 远程"),
+         ("My devices", "我的设备"),
+         ("All devices", "全部设备"),
+diff --git a/src/lang/ja.rs b/src/lang/ja.rs
+index 595caa2..2db1cc9 100644
+--- a/src/lang/ja.rs
++++ b/src/lang/ja.rs
+@@ -35,6 +35,13 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("Target bitrate", "目標ビットレート"),
+         ("Video codec", "コーデック"),
+         ("Chroma sampling", "色差形式"),
++        ("Lock this Windows desktop", "この Windows をロック"),
++        ("Help and feedback", "ヘルプとフィードバック"),
++        ("How to add a device", "デバイスの追加方法"),
++        ("Install verified updates automatically", "検証済みの更新を自動インストール"),
++        ("Check on startup and every six hours. Install between sessions. Windows may ask for permission.", "起動時と6時間ごとに確認し、接続中でないときにインストールします。Windows の権限確認が表示される場合があります。"),
++        ("Feedback", "問題を報告"),
++        ("Menu", "メニュー"),
+         ("Reach Remote", "Reach リモート"),
+         ("My devices", "マイデバイス"),
+         ("All devices", "すべてのデバイス"),
