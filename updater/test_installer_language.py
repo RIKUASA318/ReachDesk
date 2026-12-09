@@ -26,8 +26,7 @@ wait_until(20, .25, lambda: any(any(word in w.window_text() for word in ("次へ
 app.top_window().child_window(control_id=1).click()
 wait_until(120, .5, lambda: "完了" in app.top_window().child_window(control_id=1).window_text())
 app.top_window().child_window(control_id=1).click()
-diagnostics = open("reach-client.log", "w", encoding="utf-8")
-subprocess.Popen([str(client)], stdout=diagnostics, stderr=diagnostics)
+subprocess.Popen([str(client)])
 home = find_label("サポートを開始", embedded=True).top_level_parent()
 activate("設定")
 # The language row is below the Windows power and theme cards. Bring it into
@@ -69,17 +68,8 @@ for _ in range(3):
 try:
     select_language_option("English")
 except RuntimeError:
-    # Capture the disposable test window to diagnose how native accessibility groups this dialog.
-    print(ascii(Path("reach-client.log").read_text(errors="replace")[-2500:]), flush=True)
-    from io import BytesIO
-    import base64
-    im = window.capture_as_image().convert("RGB")
-    im.thumbnail((720, 540))
-    data = BytesIO()
-    im.save(data, format="JPEG", quality=70)
-    print("LANGUAGE_SCREEN " + base64.b64encode(data.getvalue()).decode("ascii"), flush=True)
-    print(ascii([(e.element_info.control_type, e.window_text(), str(e.rectangle()))
-                 for e in window.descendants() if e.window_text()]), flush=True)
+    # The existing failure-artifact step collects this screenshot.
+    window.capture_as_image().save("reach-about.png")
     raise
 find_label("Start assistance", embedded=True)
 activate("All devices")
