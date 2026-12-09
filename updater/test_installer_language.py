@@ -26,7 +26,8 @@ wait_until(20, .25, lambda: any(any(word in w.window_text() for word in ("次へ
 app.top_window().child_window(control_id=1).click()
 wait_until(120, .5, lambda: "完了" in app.top_window().child_window(control_id=1).window_text())
 app.top_window().child_window(control_id=1).click()
-subprocess.Popen([str(client)])
+diagnostics = open("reach-client.log", "w", encoding="utf-8")
+subprocess.Popen([str(client)], stdout=diagnostics, stderr=diagnostics)
 home = find_label("サポートを開始", embedded=True).top_level_parent()
 activate("設定")
 # The language row is below the Windows power and theme cards. Bring it into
@@ -39,23 +40,37 @@ def select_language_option(label, picker=False):
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
         elements = window.descendants()
-        element = next((e for e in elements if label in e.window_text().splitlines()), None)
+        element = next((e for e in elements if label in e.window_text()), None)
         if element is not None:
             box = element.rectangle()
             x = (box.left + box.right) // 2
             y = box.bottom - 28 if picker else (box.top + box.bottom) // 2
             if 0 <= x < ctypes.windll.user32.GetSystemMetrics(0) and 0 <= y < ctypes.windll.user32.GetSystemMetrics(1):
-                mouse.click(coords=(x, y))
+                print("Selecting", ascii(label), box, (x, y), flush=True)
+                mouse.move(coords=(x,y))
+                time.sleep(.25)
+                mouse.press(coords=(x,y))
+                time.sleep(.12)
+                mouse.release(coords=(x,y))
                 return
         time.sleep(.3)
     raise RuntimeError("Missing visible language option " + label)
 time.sleep(1.5)
-select_language_option("日本語", picker=True)
-time.sleep(.7)
+for _ in range(3):
+    select_language_option("日本語", picker=True)
+    time.sleep(.8)
+    if any("English" in e.window_text() for e in window.descendants()):
+        break
+    from pywinauto.keyboard import send_keys
+    send_keys("{ENTER}")
+    time.sleep(.5)
+    if any("English" in e.window_text() for e in window.descendants()):
+        break
 try:
     select_language_option("English")
 except RuntimeError:
     # Capture the disposable test window to diagnose how native accessibility groups this dialog.
+    print(ascii(Path("reach-client.log").read_text(errors="replace")[-2500:]), flush=True)
     from io import BytesIO
     import base64
     im = window.capture_as_image().convert("RGB")
