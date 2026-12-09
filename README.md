@@ -2,7 +2,7 @@
 
 Reach 远程是一款 Windows x64 远程桌面客户端。你可以在另一台电脑上操作鼠标键盘、听远端声音，也可以传文件。临时协助由对方确认，自己的电脑可以配对后重复连接。
 
-[下载 Windows 安装包](https://github.com/RIKUASA318/ReachDesktop/releases/latest/download/ReachRemote-Setup.exe) · [官网](https://reach-remote.dicedclef4.chatgpt.site/) · [更新日志](https://reach-remote.dicedclef4.chatgpt.site/releases.html)
+[下载 Windows 安装包](https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachRemote-Setup.exe) · [官网](https://reach-remote.dicedclef4.chatgpt.site/) · [更新日志](https://reach-remote.dicedclef4.chatgpt.site/releases.html)
 
 ## 第一次连接
 

@@ -16,7 +16,7 @@ using System.Windows.Forms;
 internal static class ReachUpdate {
     const int Build = BUILD_NUMBER;
     const string ClientVersion = "REACH_VERSION";
-    const string Repo = "RIKUASA318/ReachDesktop";
+    const string Repo = "RIKUASA318/ReachDesk";
     static string Title { get { return Language.Text("Reach 远程 · 在线更新", "Reach Remote · Updates", "Reach リモート · 更新"); } }
     const string Asset = "ReachRemote-Setup.exe";
     static string Root = AppDomain.CurrentDomain.BaseDirectory;

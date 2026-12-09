@@ -405,7 +405,7 @@ index 29153f1..7438faa 100644
 +                ListTile(leading: const Icon(Icons.help_outline), title: Text(translate('Help')),
 +                  onTap: () => Navigator.pop(ctx, '$help/faq.html')),
 +                ListTile(leading: const Icon(Icons.feedback_outlined), title: Text(translate('Feedback')),
-+                  onTap: () => Navigator.pop(ctx, 'https://github.com/RIKUASA318/ReachDesktop/issues')),
++                  onTap: () => Navigator.pop(ctx, 'https://github.com/RIKUASA318/ReachDesk/issues')),
 +              ]));
 +            if (link != null) await launchUrlString(link);
 +            break;
