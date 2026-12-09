@@ -25,6 +25,7 @@ internal static class ReachUpdate {
 
     [STAThread]
     static int Main(string[] args) {
+        if (args.Length == 2 && args[0] == "--tray-startup") return TrayStartup.Run(args[1]);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         if (args.Length == 1 && args[0] == "--uninstall") return Maintenance.Uninstall();

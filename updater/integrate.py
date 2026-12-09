@@ -236,3 +236,7 @@ for key, value in (('SC_Client','ReachDesk'), ('SC_Client_Desc','ReachDesk'), ('
                    ('SC_Uninstall_Desc','Uninstall ReachDesk'), ('SC_Client_Tray_Desc','ReachDesk')):
     old = re.search(r'<String Id="'+key+r'" Value="[^"]+"', (root / loc).read_text()).group()
     edit(loc, old, f'<String Id="{key}" Value="{value}"')
+
+copyfile(source_dir / "settings/reach_settings.dart",
+         root / "flutter/lib/desktop/pages/reach_settings.dart")
+subprocess.run(["git", "apply", str(source_dir / "settings/desktop.patch")], cwd=root, check=True)
