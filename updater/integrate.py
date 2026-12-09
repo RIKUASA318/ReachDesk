@@ -229,7 +229,7 @@ en = en.replace('Name="!(loc.SC_Client)"', 'Name="ReachDesk"')
 cn = en.replace('App.Desktop.Shortcut','App.Desktop.ShortcutCN').replace('CA8FB7AA-17F7-4E36-A58A-5A016A303709','D3457018-8950-4BFC-A8EC-CA261A369486').replace('&lt;&gt;', '=').replace('Name="ReachDesk"', 'Name="Reach 远程"')
 edit(shortcuts, desktop, en+'\n            '+cn)
 edit(shortcuts, '<ComponentRef Id="App.Desktop.Shortcut" />', '<ComponentRef Id="App.Desktop.Shortcut" />\n            <ComponentRef Id="App.Desktop.ShortcutCN" />')
-edit(shortcuts, 'Id="App.StartupFolder.ShortcutTray" Name=', 'Id="App.StartupFolder.ShortcutTray" DisplayResourceDLL="[!App.exe]" DisplayResourceId="4101" Name=')
+edit(shortcuts, 'Id="App.StartupFolder.ShortcutTray" Name=', 'Id="App.StartupFolder.ShortcutTray" DisplayResourceDll="[!App.exe]" DisplayResourceId="4101" Name=')
 edit(shortcuts, 'Id="App.StartMenu.ShortcutUninstall" Name="!(loc.SC_Uninstall)" Description="!(loc.SC_Uninstall_Desc)" Target="[System6432Folder]msiexec.exe" Arguments="/x [ProductCode]"',
      'Id="App.StartMenu.ShortcutUninstall" Name="!(loc.SC_Uninstall)" Description="!(loc.SC_Uninstall_Desc)" Target="[INSTALLFOLDER_INNER]ReachUpdate.exe" Arguments="--uninstall"')
 for key, value in (('SC_Client','ReachDesk'), ('SC_Client_Desc','ReachDesk'), ('SC_Uninstall','Uninstall ReachDesk'),
