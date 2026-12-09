@@ -43,7 +43,7 @@ def select_language_option(label, picker=False):
         if element is not None:
             box = element.rectangle()
             x = (box.left + box.right) // 2
-            y = box.bottom - 28 if picker else (box.top + box.bottom) // 2
+            y = box.bottom - 28 if picker and box.height() > 56 else (box.top + box.bottom) // 2
             if 0 <= x < ctypes.windll.user32.GetSystemMetrics(0) and 0 <= y < ctypes.windll.user32.GetSystemMetrics(1):
                 print("Selecting", ascii(label), box, (x, y), flush=True)
                 mouse.move(coords=(x,y))
@@ -90,11 +90,11 @@ activate("All devices")
 find_label("Connection history", embedded=True)
 find_label("Favorites", embedded=True)
 activate("Settings")
-general = find_label("Windows startup and power", embedded=True).top_level_parent()
+general = find_label("Theme", embedded=True).top_level_parent()
 assert not any("Pause incoming" in c.window_text() for c in general.descendants())
 general.capture_as_image().save("reach-general.png")
 activate("Security")
-security = find_label("Authorized computers", embedded=True).top_level_parent()
+security = find_label("Manage authorized computers", embedded=True).top_level_parent()
 security.capture_as_image().save("reach-security.png")
 activate("About")
 find_label("Client version", embedded=True)
