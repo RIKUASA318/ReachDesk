@@ -1,6 +1,7 @@
 // Compiled into the Windows installer. Only the public Reach release channel is accepted.
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -24,20 +25,21 @@ internal static class ReachUpdate {
 
     [STAThread]
     static int Main(string[] args) {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
         int rootArg = Array.IndexOf(args, "--root");
         if (rootArg >= 0) {
             if (rootArg + 1 >= args.Length) return 1;
             Root = Path.GetFullPath(args[rootArg + 1]);
         }
         bool quiet = Array.IndexOf(args, "--startup") >= 0;
-        bool automatic = quiet && Array.IndexOf(args, "--automatic") >= 0;
         bool probe = Array.IndexOf(args, "--verify-channel") >= 0;
         using (var mutex = new Mutex(false, @"Local\ReachRemote.Update")) {
             try { if (!mutex.WaitOne(0)) { if (!quiet && !probe) Show(Language.Text("另一个更新窗口正在运行。", "An update window is already open.", "更新画面は既に開いています。")); return 0; } }
             catch (AbandonedMutexException) { /* prior updater terminated */ }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             Client.DefaultRequestHeaders.UserAgent.ParseAdd("ReachRemote-Updater/" + ClientVersion);
-            try { return Run(quiet, probe, automatic); }
+            try { return Run(quiet, probe); }
             catch (OperationCanceledException) {
                 if (!quiet && !probe) Show(Language.Text("检查或下载更新超时。请确认网络能够访问 GitHub，然后重新检查更新。", "The update request timed out. Check your connection to GitHub and try again.", "更新がタイムアウトしました。GitHub への接続を確認して再試行してください。"));
                 return 1;
@@ -49,13 +51,61 @@ internal static class ReachUpdate {
         }
     }
 
-    static void Show(string message) { MessageBox.Show(message, Title); }
-    static bool Confirm(string message) {
-        return MessageBox.Show(message, Title, MessageBoxButtons.OKCancel,
-            MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.OK;
+    static void Show(string message) { Prompt(message, false); }
+    static bool Confirm(string message) { return Prompt(message, true); }
+
+    static bool Prompt(string message, bool confirm) {
+        using (var form = new Form())
+        using (var headingFont = new Font(SystemFonts.MessageBoxFont.FontFamily, 13, FontStyle.Bold))
+        using (var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath))
+        using (var image = icon.ToBitmap()) {
+            form.Text = Title;
+            form.Icon = icon;
+            form.Font = SystemFonts.MessageBoxFont;
+            form.AutoScaleDimensions = new SizeF(96, 96);
+            form.AutoScaleMode = AutoScaleMode.Dpi;
+            form.StartPosition = FormStartPosition.CenterScreen;
+            form.FormBorderStyle = FormBorderStyle.FixedDialog;
+            form.MinimizeBox = form.MaximizeBox = false;
+            form.BackColor = SystemColors.Window;
+            form.ForeColor = SystemColors.WindowText;
+            form.AutoSize = true;
+            form.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            var body = new TableLayoutPanel {
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 2, RowCount = 3, Padding = new Padding(20)
+            };
+            body.Controls.Add(new PictureBox { Image = image, SizeMode = PictureBoxSizeMode.Zoom,
+                Size = new Size(26, 26), Margin = new Padding(0, 0, 9, 0) }, 0, 0);
+            body.Controls.Add(new Label { AutoSize = true, Anchor = AnchorStyles.Left, Font = headingFont,
+                Text = Language.Text("Reach 远程更新", "Reach Remote updates", "Reach リモートの更新") }, 1, 0);
+            var detail = new Label { AutoSize = true, MinimumSize = new Size(310, 0),
+                MaximumSize = new Size(410, 0), Margin = new Padding(0, 16, 0, 18), Text = message };
+            body.Controls.Add(detail, 0, 1);
+            body.SetColumnSpan(detail, 2);
+            var actions = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right, WrapContents = false };
+            var ok = new Button { Text = Language.Text("确定", "OK", "OK"), AutoSize = true,
+                DialogResult = DialogResult.OK, UseVisualStyleBackColor = true };
+            if (confirm) {
+                var cancel = new Button { Text = Language.Text("取消", "Cancel", "キャンセル"),
+                    AutoSize = true, DialogResult = DialogResult.Cancel, UseVisualStyleBackColor = true };
+                actions.Controls.Add(cancel);
+                form.CancelButton = cancel;
+                form.AcceptButton = cancel;
+            } else {
+                form.AcceptButton = ok;
+                form.CancelButton = ok;
+            }
+            actions.Controls.Add(ok);
+            body.Controls.Add(actions, 0, 2);
+            body.SetColumnSpan(actions, 2);
+            form.Controls.Add(body);
+            form.ActiveControl = (Control)form.AcceptButton;
+            return form.ShowDialog() == DialogResult.OK;
+        }
     }
 
-    static int Run(bool quiet, bool probe, bool automatic) {
+    static int Run(bool quiet, bool probe) {
         string raw;
         using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
         using (var response = Client.GetAsync("https://api.github.com/repos/" + Repo + "/releases/latest", deadline.Token).GetAwaiter().GetResult()) {
@@ -72,8 +122,7 @@ internal static class ReachUpdate {
         }
         var label = Regex.Match(rel.name ?? "", @"(?:^|\s)v?([0-9]+\.[0-9]+\.[0-9]+)$");
         string update = label.Success ? ClientVersion + " → " + label.Groups[1].Value : Language.Text("有新版本可用", "An update is available", "更新があります");
-        if (automatic && Execute(Path.Combine(Root, "ReachRemote.exe"), "--reach-update-idle", false) != 0) return 0;
-        if (!probe && !automatic && !Confirm(Language.Text("发现 Reach 远程更新：", "Reach Remote update: ", "Reach リモートの更新：") + update + Language.Text("。\n现在下载安装包并验证发布签名？", ".\nDownload the installer and verify its signature?", "。\nインストーラーをダウンロードし、署名を検証しますか？"))) return 0;
+        if (!probe && !Confirm(Language.Text("发现 Reach 远程更新：", "Reach Remote update: ", "Reach リモートの更新：") + update + Language.Text("。\n现在下载安装包并验证发布签名？", ".\nDownload the installer and verify its signature?", "。\nインストーラーをダウンロードし、署名を検証しますか？"))) return 0;
         string dir = Path.Combine(Path.GetTempPath(), "ReachUpdate-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try {
@@ -94,14 +143,14 @@ internal static class ReachUpdate {
                 throw new Exception(Language.Text("签名清单与发布版本不匹配。", "The signed manifest does not match this release.", "署名された情報がリリースと一致しません。"));
             long size = Int64.Parse(match.Groups[2].Value);
             if (size <= 0 || size > 512L * 1024 * 1024) throw new Exception(Language.Text("安装包大小异常。", "Unexpected installer size.", "インストーラーのサイズが正しくありません。"));
-            if (probe || automatic) Download(baseUrl, installer, size);
+            if (probe) Download(baseUrl, installer, size);
             else if (!DownloadWithProgress(baseUrl, installer, size)) return 0;
             using (var stream = File.Open(installer, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var sha = SHA256.Create()) {
                 string digest = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
                 if (stream.Length != size || digest != match.Groups[3].Value) throw new Exception(Language.Text("安装包校验失败。", "Installer verification failed.", "インストーラーの検証に失敗しました。"));
                 if (probe) return 0;
-                if (!automatic && !Confirm(Language.Text("安装包已验证。请保存工作并结束远程会话，然后点击确定升级。", "Installer verified. Save your work and end remote sessions, then select OK to update.", "検証が完了しました。作業を保存し、遠隔セッションを終了してから OK で更新してください。"))) return 0;
+                if (!Confirm(Language.Text("安装包已验证。请保存工作并结束远程会话，然后点击确定升级。", "Installer verified. Save your work and end remote sessions, then select OK to update.", "検証が完了しました。作業を保存し、遠隔セッションを終了してから OK で更新してください。"))) return 0;
                 if (Execute(Path.Combine(Root, "ReachRemote.exe"), "--reach-update-idle", false) != 0)
                     throw new Exception(Language.Text("有正在使用的远程连接，或当前无法确认连接状态。请稍后再试。", "A remote session is active or its status could not be checked. Try again later.", "使用中のセッションがあるか、状態を確認できません。後でもう一度お試しください。"));
                 int result = Execute(installer, "/passive /norestart", true);
@@ -122,6 +171,8 @@ internal static class ReachUpdate {
         Exception failure = null;
         using (var window = new Form())
         using (var cancel = new CancellationTokenSource()) {
+            window.AutoScaleDimensions = new SizeF(96, 96);
+            window.AutoScaleMode = AutoScaleMode.Dpi;
             window.Text = Title;
             window.StartPosition = FormStartPosition.CenterScreen;
             window.ClientSize = new System.Drawing.Size(430, 95);

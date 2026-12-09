@@ -1,5 +1,44 @@
+diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
+index fd39cfb..6ae6529 100644
+--- a/flutter/lib/common.dart
++++ b/flutter/lib/common.dart
+@@ -3242,6 +3242,23 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
+ }
+ 
+ typedef WhetherUseRemoteBlock = Future<bool> Function();
++class ReachReadOnlyNotice extends StatelessWidget {
++  const ReachReadOnlyNotice({super.key});
++
++  @override
++  Widget build(BuildContext context) => Positioned(
++    bottom: 12, left: 12, right: 12,
++    child: Center(child: Material(
++      elevation: 2,
++      borderRadius: BorderRadius.circular(8),
++      color: Theme.of(context).colorScheme.surface,
++      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
++        child: Text(translate('Remote changes are restricted. This area is read-only.'),
++          textAlign: TextAlign.center)),
++    )),
++  );
++}
++
+ Widget buildRemoteBlock(
+     {required Widget child,
+     required RxBool block,
+@@ -3256,7 +3273,9 @@ Widget buildRemoteBlock(
+           // scope block tab
+           preventMouseKeyBuilder(child: child, block: block.value),
+           // mask block click, cm not block click and still use check_click_time to avoid block local click
+-          if (mask)
++          if (mask && isWindows && block.value)
++            const ReachReadOnlyNotice()
++          else if (mask && !isWindows)
+             Offstage(
+                 offstage: !block.value,
+                 child: Container(
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index 79b0f67..182938b 100644
+index 79b0f67..09c49f9 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
 @@ -8,6 +8,7 @@ import 'dart:math';
@@ -10,15 +49,7 @@ index 79b0f67..182938b 100644
  
  import 'package:flutter/material.dart';
  import 'package:flutter/services.dart';
-@@ -222,6 +223,7 @@ class _ConnectionPageState extends State<ConnectionPage>
-   Future<bool>? publicServer;
-   bool _partnerEdited = false;
- 
-+  Timer? _autoUpdateTimer;
-   final _directory = ReachDeviceDirectory();
- 
-   final AllPeersLoader _allPeersLoader = AllPeersLoader();
-@@ -238,6 +240,13 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -238,6 +239,10 @@ class _ConnectionPageState extends State<ConnectionPage>
      if (widget.localPane != null) {
        _directory.addListener(_onDirectoryChanged);
        _directory.start();
@@ -26,21 +57,10 @@ index 79b0f67..182938b 100644
 +      if (layout != null && layout >= 0 && layout < PeerUiType.values.length) {
 +        peerCardUiType.value = PeerUiType.values[layout];
 +      }
-+      if (isWindows) {
-+        _autoUpdateTimer = Timer.periodic(const Duration(hours: 6), (_) => ReachUpdateSettings.checkOnStartup(automaticOnly: true));
-+      }
      }
      if (widget.localPane != null) {
        WidgetsBinding.instance.addPostFrameCallback((_) {
-@@ -275,6 +284,7 @@ class _ConnectionPageState extends State<ConnectionPage>
- 
-   @override
-   void dispose() {
-+    _autoUpdateTimer?.cancel();
-     _directory.removeListener(_onDirectoryChanged);
-     _directory.dispose();
-     _idController.dispose();
-@@ -402,10 +412,13 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -402,10 +407,13 @@ class _ConnectionPageState extends State<ConnectionPage>
            child: Text(name, style: theme.textTheme.labelMedium));
        return Row(children: [
          Container(
@@ -55,7 +75,7 @@ index 79b0f67..182938b 100644
                group(translate('My devices')),
                for (final peer in peers)
                  item(deviceName(peer), Icons.desktop_windows_outlined,
-@@ -416,9 +429,6 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -416,9 +424,6 @@ class _ConnectionPageState extends State<ConnectionPage>
                  }),
                item(translate('All devices'), Icons.grid_view, section == null && panel == 'all',
                    () => navigate('all')),
@@ -65,7 +85,7 @@ index 79b0f67..182938b 100644
              ])),
              const Divider(height: 1),
              item(translate('Settings'), Icons.settings_outlined, section != null,
-@@ -447,6 +457,15 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -447,6 +452,15 @@ class _ConnectionPageState extends State<ConnectionPage>
                        if (snapshot.data == false)
                          ChoiceChip(label: Text(translate('Directory')), selected: showDirectory,
                              onSelected: (_) => setState(() { showDirectory = true; showFavorites = false; })),
@@ -81,7 +101,7 @@ index 79b0f67..182938b 100644
                      ])),
                      if (_directory.status == DirectoryStatus.publicService)
                        Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-@@ -455,8 +474,8 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -455,8 +469,8 @@ class _ConnectionPageState extends State<ConnectionPage>
                        Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
                          child: TextButton(onPressed: _directory.refresh,
                            child: Text(translate('Account devices unavailable. Retry')))),
@@ -93,58 +113,43 @@ index 79b0f67..182938b 100644
                  })
              : panel == 'device' && selected != null ? devicePanel(selected)
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index c786c09..ed5d1ba 100644
+index c786c09..9e80908 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
-@@ -440,13 +440,14 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -276,7 +276,9 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+             block: videoConnBlock,
+           ),
+         ),
+-        if (videoConnBlock)
++        if (isWindows && (videoConnBlock || _block.value))
++          const ReachReadOnlyNotice()
++        else if (videoConnBlock)
+           Container(
+             color: Colors.black.withOpacity(0.5),
+           )
+@@ -440,6 +442,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
  class ReachUpdateSettings extends StatefulWidget {
    const ReachUpdateSettings({super.key});
    static const keyName = 'reach-check-updates-on-start';
--  static Future<int> launch({bool startup = false}) async {
-+  static const autoKey = 'reach-install-updates-automatically';
-+  static Future<int> launch({bool startup = false, bool automatic = false}) async {
++  static bool _checkedAtStartup = false;
+   static Future<int> launch({bool startup = false}) async {
      final app = File(Platform.resolvedExecutable).parent;
      // Keep the updater itself replaceable while Windows Installer is running.
-     final dir = await Directory.systemTemp.createTemp('ReachCheck-');
-     try {
-       final exe = await File('${app.path}/ReachUpdate.exe').copy('${dir.path}/ReachUpdate.exe');
--      final p = await Process.start(exe.path, ['--root', app.path, if (startup) '--startup'], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
-+      final p = await Process.start(exe.path, ['--root', app.path, if (startup) '--startup', if (automatic) '--automatic'], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
-             ? Platform.localeName : bind.mainGetLocalOption(key: 'lang')});
-       return await p.exitCode;
-     } finally {
-@@ -454,9 +455,11 @@ class ReachUpdateSettings extends StatefulWidget {
-     }
+@@ -455,6 +458,13 @@ class ReachUpdateSettings extends StatefulWidget {
    }
  
--  static Future<void> checkOnStartup() async {
--    if (bind.mainGetLocalOption(key: keyName) != 'Y') return;
--    try { await launch(startup: true); } catch (_) {}
-+  static Future<void> checkOnStartup({bool automaticOnly = false}) async {
-+    final auto = bind.mainGetLocalOption(key: autoKey) == 'Y';
-+    if (!auto && automaticOnly) return;
-+    if (!auto && bind.mainGetLocalOption(key: keyName) != 'Y') return;
-+    try { await launch(startup: true, automatic: auto); } catch (_) {}
+   static Future<void> checkOnStartup() async {
++    if (!isWindows || _checkedAtStartup) return;
++    _checkedAtStartup = true;
++    const retiredKey = 'reach-install-updates-automatically';
++    if (bind.mainGetLocalOption(key: retiredKey) == 'Y') {
++      await bind.mainSetLocalOption(key: keyName, value: 'Y');
++      await bind.mainSetLocalOption(key: retiredKey, value: '');
++    }
+     if (bind.mainGetLocalOption(key: keyName) != 'Y') return;
+     try { await launch(startup: true); } catch (_) {}
    }
- 
-   @override
-@@ -479,6 +482,15 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
-         } finally { if (mounted) setState(() => busy = false); }
-       }, child: Text(busy ? translate('Checking for updates…') : translate('Check for updates')))),
-     if (error.isNotEmpty) Text(error),
-+    SwitchListTile(title: Text(translate('Install verified updates automatically')),
-+      subtitle: Text(translate('Check on startup and every six hours. Install between sessions. Windows may ask for permission.')),
-+      value: bind.mainGetLocalOption(key: ReachUpdateSettings.autoKey) == 'Y',
-+      onChanged: (v) async {
-+        await bind.mainSetLocalOption(key: ReachUpdateSettings.autoKey, value: v ? 'Y' : 'N');
-+        if (mounted) setState(() {});
-+        if (v) await ReachUpdateSettings.checkOnStartup(automaticOnly: true);
-+      }),
-+    if (bind.mainGetLocalOption(key: ReachUpdateSettings.autoKey) != 'Y')
-     SwitchListTile(title: Text(translate('Check for updates at startup')),
-       subtitle: Text(translate('Notify me when an update is available and ask before installing.')),
-       value: bind.mainGetLocalOption(key: ReachUpdateSettings.keyName) == 'Y',
-@@ -1017,35 +1029,31 @@ class _GeneralState extends State<_General> {
+@@ -1017,35 +1027,37 @@ class _GeneralState extends State<_General> {
    }
  
    Widget language() {
@@ -181,32 +186,169 @@ index c786c09..ed5d1ba 100644
 +    final stored = bind.mainGetLocalOption(key: kCommConfKeyLang);
 +    final lang = (stored.isEmpty || stored == defaultOptionLang ? Platform.localeName : stored).toLowerCase();
 +    final current = lang.startsWith('zh') ? 'zh-cn' : lang.startsWith('ja') ? 'ja' : 'en';
-+    return ListTile(
-+      leading: const Icon(Icons.language),
-+      title: Text(choices[current]!),
-+      trailing: const Icon(Icons.expand_more),
-+      enabled: !isOptionFixed(kCommConfKeyLang),
-+      onTap: () async {
-+        final selected = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
-+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-+          title: Row(children: [Image.asset('assets/icon.png', width: 24), const SizedBox(width: 12), Text(translate('Language'))]),
-+          children: choices.entries.map((choice) => ListTile(
-+            title: Text(choice.value), selected: current == choice.key,
-+            trailing: current == choice.key ? const Icon(Icons.check_circle_outline) : null,
-+            onTap: () => Navigator.pop(ctx, choice.key),
-+          )).toList(),
-+        ));
-+        if (selected == null) return;
++    final fixed = isOptionFixed(kCommConfKeyLang);
++    return PopupMenuButton<String>(
++      enabled: !fixed,
++      tooltip: translate('Language'),
++      position: PopupMenuPosition.under,
++      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
++      itemBuilder: (_) => choices.entries.map((choice) => PopupMenuItem<String>(
++        height: 36,
++        value: choice.key,
++        child: Row(children: [
++          Expanded(child: Text(choice.value)),
++          if (current == choice.key) const Icon(Icons.check, size: 16),
++        ]),
++      )).toList(),
++      onSelected: (selected) async {
++        if (selected == current) return;
 +        await bind.mainSetLocalOption(key: kCommConfKeyLang, value: selected);
 +        bind.mainChangeLanguage(lang: selected);
 +        reloadAllWindows();
 +      },
++      child: ListTile(
++        enabled: !fixed,
++        leading: const Icon(Icons.language),
++        title: Text(choices[current]!),
++        trailing: const Icon(Icons.expand_more),
++      ),
 +    );
    }
  
    // How long an already-connected relay is held back to give the direct WebRTC
+@@ -1147,25 +1159,32 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+   bool locked = bind.mainIsInstalled();
+   final scrollController = ScrollController();
+ 
++  void editSecurity({VoidCallback? afterUnlock}) {
++    void proceed() {
++      if (!mounted) return;
++      setState(() => locked = false);
++      afterUnlock?.call();
++    }
++    if (locked) {
++      _authorizeSettingsChange(proceed);
++    } else {
++      afterUnlock?.call();
++    }
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     super.build(context);
+     return SingleChildScrollView(
+         controller: scrollController,
+-        child: Column(
+-          children: [
+-            _lock(locked, 'Unlock Security Settings', () {
+-              locked = false;
+-              setState(() => {});
+-            }),
+-            preventMouseKeyBuilder(
+-              block: locked,
+-              child: Column(children: [
++        child: Column(children: [
++          if (!isWindows)
++            _lock(locked, 'Unlock Security Settings', () => setState(() => locked = false)),
+                 if (isWindows && bind.mainIsInstalled())
+                   _Card(title: 'Authorized computers', children: [
+                     Padding(padding: const EdgeInsets.symmetric(horizontal: _kContentHMargin),
+                       child: Text(translate('Remember a computer when approving its request. Revoke access here to require approval again.'))),
+-                    _Button('Shared quick launch apps', () async {
++                    _Button('Shared quick launch apps', () => editSecurity(afterUnlock: () async {
+                       final lang = bind.mainGetLocalOption(key: 'lang');
+                       try {
+                         await Process.run('${File(Platform.resolvedExecutable).parent.path}/ReachPairing.exe',
+@@ -1173,8 +1192,8 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+                       } on ProcessException {
+                         showToast(translate('Could not open authorization settings.'));
+                       }
+-                    }, enabled: !locked),
+-                    _Button('Manage authorized computers', () async {
++                    })),
++                    _Button('Manage authorized computers', () => editSecurity(afterUnlock: () async {
+                       try {
+                         final folder = File(Platform.resolvedExecutable).parent;
+                         await Process.run('${folder.path}/ReachPairing.exe', ['manage'], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
+@@ -1182,22 +1201,20 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+                       } on ProcessException {
+                         showToast(translate('Could not open authorization settings.'));
+                       }
+-                    }, enabled: !locked),
++                    })),
+                   ]),
+                 permissions(context),
+-                if (!isWindows) password(context),
++                if (!isWindows) preventMouseKeyBuilder(block: locked, child: password(context)),
+                 if (isWindows) ExpansionTile(title: Text(translate('Advanced security')), children: [
+-                  _Card(title: '2FA', children: [tfa()]),
+-                  if (!isChangeIdDisabled()) _Card(title: 'ID', children: [changeId()]),
+-                  more(context),
++                  _Card(title: '2FA', children: [preventMouseKeyBuilder(block: locked, child: tfa())]),
++                  if (!isChangeIdDisabled()) _Card(title: 'ID', children: [preventMouseKeyBuilder(block: locked, child: changeId())]),
++                  preventMouseKeyBuilder(block: locked, child: more(context)),
+                 ]) else ...[
+-                _Card(title: '2FA', children: [tfa()]),
++                _Card(title: '2FA', children: [preventMouseKeyBuilder(block: locked, child: tfa())]),
+                 if (!isChangeIdDisabled())
+-                  _Card(title: 'ID', children: [changeId()]),
+-                more(context),
++                  _Card(title: 'ID', children: [preventMouseKeyBuilder(block: locked, child: changeId())]),
++                preventMouseKeyBuilder(block: locked, child: more(context)),
+                 ],
+-              ]),
+-            ),
+           ],
+         )).marginOnly(bottom: _kListViewBottomMargin);
+   }
+@@ -1381,7 +1398,11 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+           break;
+       }
+ 
+-      return _Card(title: 'Permissions', children: [
++      return _Card(title: 'Permissions', title_suffix: [
++        if (isWindows && locked)
++          TextButton.icon(onPressed: () => editSecurity(),
++            icon: const Icon(Icons.edit_outlined, size: 16), label: Text(translate('Edit'))),
++      ], children: [
+         ComboBox(
+             keys: [
+               defaultOptionAccessMode,
+@@ -3110,6 +3131,15 @@ Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
+   ).marginOnly(left: _kContentHSubMargin);
+ }
+ 
++Future<void> _authorizeSettingsChange(Function() onUnlock) async {
++  final pin = bind.mainGetUnlockPin();
++  if (pin.isNotEmpty && !isUnlockPinDisabled()) {
++    checkUnlockPinDialog(pin, onUnlock);
++  } else if (await callMainCheckSuperUserPermission()) {
++    onUnlock();
++  }
++}
++
+ Widget _lock(
+   bool locked,
+   String label,
+@@ -3136,15 +3166,7 @@ Widget _lock(
+                             Text(translate(label)).marginOnly(left: 5),
+                           ]).marginSymmetric(vertical: 2)),
+                   onPressed: () async {
+-                    final unlockPin = bind.mainGetUnlockPin();
+-                    if (unlockPin.isEmpty || isUnlockPinDisabled()) {
+-                      bool checked = await callMainCheckSuperUserPermission();
+-                      if (checked) {
+-                        onUnlock();
+-                      }
+-                    } else {
+-                      checkUnlockPinDialog(unlockPin, onUnlock);
+-                    }
++                    await _authorizeSettingsChange(onUnlock);
+                   },
+                 ).marginSymmetric(horizontal: 2, vertical: 4),
+               ).marginOnly(left: _kCardLeftMargin),
 diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
-index 29153f1..3e664c6 100644
+index 29153f1..7438faa 100644
 --- a/flutter/lib/desktop/pages/desktop_tab_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
 @@ -1,4 +1,6 @@
@@ -216,7 +358,7 @@ index 29153f1..3e664c6 100644
  import 'package:flutter_hbb/common.dart';
  import 'package:flutter_hbb/consts.dart';
  import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
-@@ -102,6 +104,54 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+@@ -102,6 +104,68 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
      super.dispose();
    }
  
@@ -229,14 +371,28 @@ index 29153f1..3e664c6 100644
 +      'About': Icons.info_outline,
 +      'Check for updates': Icons.system_update_alt,
 +    };
-+    return PopupMenuButton<String>(
-+      tooltip: translate('Menu'), icon: const Icon(Icons.menu_rounded, size: 18),
-+      position: PopupMenuPosition.under,
-+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-+      itemBuilder: (_) => entries.entries.map((e) => PopupMenuItem<String>(
-+        value: e.key, child: Row(children: [Icon(e.value, size: 18),
-+          const SizedBox(width: 12), Text(translate(e.key))]))).toList(),
-+      onSelected: (action) async {
++    return Builder(builder: (anchor) => ActionIcon(
++      message: 'Menu', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
++      onTap: () async {
++        final button = anchor.findRenderObject() as RenderBox;
++        final overlay = Navigator.of(anchor).overlay!.context.findRenderObject() as RenderBox;
++        final origin = button.localToGlobal(Offset(0, button.size.height), ancestor: overlay);
++        final action = await showMenu<String>(
++          context: anchor,
++          position: RelativeRect.fromRect(Rect.fromLTWH(origin.dx, origin.dy, button.size.width, 0),
++              Offset.zero & overlay.size),
++          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
++          constraints: const BoxConstraints(minWidth: 144, maxWidth: 218),
++          items: entries.entries.map((entry) => PopupMenuItem<String>(
++            value: entry.key, height: 34,
++            padding: const EdgeInsets.symmetric(horizontal: 12),
++            child: Row(mainAxisSize: MainAxisSize.min, children: [
++              Icon(entry.value, size: 15), const SizedBox(width: 8),
++              Flexible(child: Text(translate(entry.key), style: const TextStyle(fontSize: 13))),
++            ]),
++          )).toList(),
++        );
++        if (!mounted || action == null) return;
 +        switch (action) {
 +          case 'Lock this Windows desktop':
 +            final lock = ffi.DynamicLibrary.open('user32.dll')
@@ -265,13 +421,13 @@ index 29153f1..3e664c6 100644
 +            break;
 +        }
 +      },
-+    );
++    ));
 +  }
 +
    @override
    Widget build(BuildContext context) {
      final tabWidget = Container(
-@@ -139,7 +189,7 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+@@ -139,7 +203,7 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
                      ));
                    }),
                  if (!bind.isIncomingOnly() && !bind.isDisableSettings())
@@ -309,36 +465,34 @@ index 0f03b26..244ebf9 100644
          "fr" => fr::T.deref(),
          "zh-cn" => cn::T.deref(),
 diff --git a/src/lang/cn.rs b/src/lang/cn.rs
-index afc9643..4a17b72 100644
+index afc9643..062e918 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -35,6 +35,13 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -35,6 +35,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Target bitrate", "目标码率"),
          ("Video codec", "编码格式"),
          ("Chroma sampling", "色度采样"),
-+        ("Lock this Windows desktop", "安全锁定本机 Windows"),
++        ("Remote changes are restricted. This area is read-only.", "本机限制远程修改，这个区域仅供查看。"),
++        ("Lock this Windows desktop", "锁定本机"),
 +        ("Help and feedback", "帮助与反馈"),
 +        ("How to add a device", "如何添加设备"),
-+        ("Install verified updates automatically", "自动安装已验证的更新"),
-+        ("Check on startup and every six hours. Install between sessions. Windows may ask for permission.", "启动时和每六小时检查，空闲会话期间安装。Windows 可能要求确认权限。"),
 +        ("Feedback", "反馈问题"),
 +        ("Menu", "菜单"),
          ("Reach Remote", "Reach 远程"),
          ("My devices", "我的设备"),
          ("All devices", "全部设备"),
 diff --git a/src/lang/ja.rs b/src/lang/ja.rs
-index 595caa2..2db1cc9 100644
+index 595caa2..f353cce 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -35,6 +35,13 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -35,6 +35,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Target bitrate", "目標ビットレート"),
          ("Video codec", "コーデック"),
          ("Chroma sampling", "色差形式"),
-+        ("Lock this Windows desktop", "この Windows をロック"),
++        ("Remote changes are restricted. This area is read-only.", "リモートからの変更が制限されています。この画面は閲覧専用です。"),
++        ("Lock this Windows desktop", "この PC をロック"),
 +        ("Help and feedback", "ヘルプとフィードバック"),
 +        ("How to add a device", "デバイスの追加方法"),
-+        ("Install verified updates automatically", "検証済みの更新を自動インストール"),
-+        ("Check on startup and every six hours. Install between sessions. Windows may ask for permission.", "起動時と6時間ごとに確認し、接続中でないときにインストールします。Windows の権限確認が表示される場合があります。"),
 +        ("Feedback", "問題を報告"),
 +        ("Menu", "メニュー"),
          ("Reach Remote", "Reach リモート"),

@@ -26,15 +26,15 @@ def running():
 def accept_prompt(expected):
     deadline = time.monotonic() + 300
     while time.monotonic() < deadline and running():
-        for window in desktop.windows(process=pid, class_name="#32770"):
-            labels = " ".join(w.window_text() for w in window.children(class_name="Static"))
+        for window in desktop.windows(process=pid, title="Reach 远程 · 在线更新"):
+            labels = " ".join(w.window_text() for w in window.descendants())
             if expected in labels:
-                buttons = window.children(class_name="Button")
+                buttons = [b for b in window.descendants() if b.friendly_class_name() == "Button"]
                 # A one-button Windows information box can expose IDCANCEL.
                 if len(buttons) == 1:
                     buttons[0].click()
                 else:
-                    next(b for b in buttons if b.control_id() == 1).click()
+                    next(b for b in buttons if b.control_id() == 1 or b.window_text() == "确定").click()
                 return
             if labels and "更新未完成" in labels:
                 raise RuntimeError(labels)
@@ -66,8 +66,8 @@ while time.monotonic() < deadline and running():
             continue
         if w.process_id() == pid and "请重启 Windows" in details:
             w.children(class_name="Button")[0].click()
-    for window in desktop.windows(process=pid, class_name="#32770"):
-        labels = " ".join(w.window_text() for w in window.children(class_name="Static"))
+    for window in desktop.windows(process=pid, title="Reach 远程 · 在线更新"):
+        labels = " ".join(w.window_text() for w in window.descendants())
         if "更新未完成" in labels:
             raise RuntimeError(labels)
     time.sleep(.5)

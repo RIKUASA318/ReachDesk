@@ -103,36 +103,3 @@ jobs:
           path: reach-about.png
           if-no-files-found: ignore
           retention-days: 2
-  automatic-update:
-    if: inputs.settings-only == false && inputs.pairing-only == false && fromJSON(inputs.from-build) >= 24
-    runs-on: windows-2022
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-        with:
-          persist-credentials: false
-      - name: Verify automatic mode with the previous build number and a signed public update
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          SOURCE_BUILD: ${{ inputs.from-build }}
-        run: |
-          if ($env:SOURCE_BUILD -notmatch '^[1-9][0-9]*$') { throw 'Invalid test build number' }
-          gh release download "preview-$env:SOURCE_BUILD" --pattern ReachRemote-Setup.exe
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $p = Start-Process .\ReachRemote-Setup.exe -ArgumentList '/quiet /norestart' -PassThru -Wait
-          if ($p.ExitCode -notin 0,3010) { throw "Previous version installation failed: $($p.ExitCode)" }
-          $root = "$env:ProgramFiles\ReachRemote"
-          $client = Join-Path $root ReachRemote.exe
-          $previous = (& $client --version | Out-String).Trim()
-          $latest = (Get-Content VERSION -Raw).Trim()
-          if ([version]$previous -ge [version]$latest) { throw 'Expected an older installed version' }
-
-          # Exercise the new updater against a real newer signed release without publishing a dummy version.
-          (Get-Content updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER',$env:SOURCE_BUILD).Replace('REACH_VERSION',$previous) | Set-Content AutoProbe.cs -Encoding utf8BOM
-          & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:AutoProbe.exe AutoProbe.cs .\installer\Language.cs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $p = Start-Process .\AutoProbe.exe -ArgumentList "--startup --automatic --root `"$root`"" -PassThru
-          if (!$p.WaitForExit(300000)) { throw 'Automatic update did not finish without manual clicks' }
-          if ($p.ExitCode -ne 0) { throw "Update failed: $($p.ExitCode)" }
-          if ((& $client --version | Out-String).Trim() -ne $latest) { throw 'New client was not installed' }

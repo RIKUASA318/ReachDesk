@@ -149,7 +149,7 @@ jobs:
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         $reachVersion = (Get-Content reach-source/VERSION -Raw).Trim()
         (Get-Content reach-source/updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER','${{ github.run_number }}').Replace('REACH_VERSION', $reachVersion) | Set-Content ReachUpdate.cs -Encoding utf8BOM
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:ReachUpdate.exe ReachUpdate.cs .\reach-source\installer\Language.cs
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /win32manifest:reach-source\updater\ReachUpdate.manifest /out:ReachUpdate.exe ReachUpdate.cs .\reach-source\installer\Language.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /main:TestDownload /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:TestDownload.exe ReachUpdate.cs .\reach-source\updater\TestDownload.cs .\reach-source\installer\Language.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }

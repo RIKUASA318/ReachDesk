@@ -111,7 +111,7 @@ def open_update(check_assist=False, *, about=False):
     activate("检查更新")
     end = time.monotonic() + 50
     while time.monotonic() < end:
-        for window in win32.windows(class_name="#32770", title="Reach 远程 · 在线更新"):
+        for window in win32.windows(title="Reach 远程 · 在线更新"):
             proc = psutil.Process(window.process_id())
             if proc.name().lower() == "reachupdate.exe":
                 return window
@@ -120,10 +120,10 @@ def open_update(check_assist=False, *, about=False):
 
 
 def dismiss_version_result(window):
-    labels = " ".join(w.window_text() for w in window.children(class_name="Static"))
-    buttons = window.children(class_name="Button")
+    labels = " ".join(c.window_text() for c in window.descendants())
+    buttons = [c for c in window.descendants() if c.friendly_class_name() == "Button"]
     if "发现 Reach 远程更新" in labels:
-        next(b for b in buttons if b.control_id() == 2).click()
+        next(b for b in buttons if b.control_id() == 2 or b.window_text() == "取消").click()
         return "newer"
     if "当前已是最新版本" in labels:
         buttons[0].click()
