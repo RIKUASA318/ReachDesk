@@ -6,7 +6,6 @@ import psutil
 from test_settings_ui import app as client, activate, find_label
 from pathlib import Path
 from pywinauto import Application
-from pywinauto.uia_defines import NoPatternInterfaceError
 
 app = Application(backend="win32").start(str(Path("ReachRemote-Setup.exe").resolve()))
 dialog = app.window(class_name="#32770")
@@ -32,30 +31,41 @@ home = find_label("サポートを開始", embedded=True).top_level_parent()
 activate("設定")
 # The language row is below the Windows power and theme cards. Bring it into
 # the visible scroll area before clicking the custom picker.
-language = find_label("日本語", embedded=True)
-try:
-    language.iface_scroll_item.ScrollIntoView()
-except (AttributeError, NotImplementedError, NoPatternInterfaceError):
-    pass
-window = language.top_level_parent()
-area = window.rectangle()
-from pywinauto import mouse
+window = home
+window.set_focus()
 import time
-mouse.scroll(coords=(area.left + area.width()*3//4, area.top + area.height()*3//4), wheel_dist=-7)
-time.sleep(.5)
-language = find_label("日本語", embedded=True)
-print("Language row:", language.rectangle(), "window:", area, flush=True)
-# Flutter merges the heading and selected language into one UIA node.
-# Click the selector at the bottom of that node, below the heading.
-box = language.rectangle()
-mouse.click(coords=(box.right - 44, box.bottom - 30))
+from pywinauto import mouse
+def select_language_option(label, picker=False):
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        elements = window.descendants()
+        element = next((e for e in elements if label in e.window_text().splitlines()), None)
+        if element is not None:
+            box = element.rectangle()
+            x = (box.left + box.right) // 2
+            y = box.bottom - 28 if picker else (box.top + box.bottom) // 2
+            if 0 <= x < ctypes.windll.user32.GetSystemMetrics(0) and 0 <= y < ctypes.windll.user32.GetSystemMetrics(1):
+                mouse.click(coords=(x, y))
+                return
+        time.sleep(.3)
+    raise RuntimeError("Missing visible language option " + label)
+time.sleep(1.5)
+select_language_option("日本語", picker=True)
+time.sleep(.7)
 try:
-    english = find_label("English", embedded=True)
+    select_language_option("English")
 except RuntimeError:
+    # Capture the disposable test window to diagnose how native accessibility groups this dialog.
+    from io import BytesIO
+    import base64
+    im = window.capture_as_image().convert("RGB")
+    im.thumbnail((720, 540))
+    data = BytesIO()
+    im.save(data, format="JPEG", quality=70)
+    print("LANGUAGE_SCREEN " + base64.b64encode(data.getvalue()).decode("ascii"), flush=True)
     print(ascii([(e.element_info.control_type, e.window_text(), str(e.rectangle()))
                  for e in window.descendants() if e.window_text()]), flush=True)
     raise
-english.click_input()
 find_label("Start assistance", embedded=True)
 activate("All devices")
 find_label("Connection history", embedded=True)
