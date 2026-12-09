@@ -45,7 +45,10 @@ mouse.scroll(coords=(area.left + area.width()*3//4, area.top + area.height()*3//
 time.sleep(.5)
 language = find_label("日本語", embedded=True)
 print("Language row:", language.rectangle(), "window:", area, flush=True)
-language.click_input()
+# Flutter merges the heading and selected language into one UIA node.
+# Click the selector at the bottom of that node, below the heading.
+box = language.rectangle()
+mouse.click(coords=(box.right - 44, box.bottom - 30))
 try:
     english = find_label("English", embedded=True)
 except RuntimeError:
