@@ -349,11 +349,12 @@ class _ProxyRowState extends State<_ProxyRow> {
         (int.tryParse(port.text) ?? 0) > 0 &&
         (int.tryParse(port.text) ?? 65536) <= 65535 &&
         protocols.containsKey(scheme);
-    Widget formRow(String title, Widget input) =>
+    Widget formRow(String? title, Widget input) =>
         LayoutBuilder(builder: (context, box) {
-          final label = Text(translate(title));
+          final label = title == null ? null : Text(translate(title));
           if (box.maxWidth < 260 ||
               MediaQuery.textScalerOf(context).scale(16) > 24) {
+            if (label == null) return input;
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [label, const SizedBox(height: 5), input]);
@@ -451,20 +452,23 @@ class _ProxyRowState extends State<_ProxyRow> {
                               field('Password', password,
                                   secret: true, hint: 'Optional'),
                               const SizedBox(height: 14),
-                              Wrap(spacing: 8, children: [
-                                OutlinedButton(
-                                    onPressed: canSubmit
-                                        ? () => submit(test: true)
-                                        : null,
-                                    child: Text(translate('Test port'))),
-                                ElevatedButton(
-                                    onPressed: canSubmit
-                                        ? () => widget.authorize(() => submit())
-                                        : null,
-                                    child: Text(translate('Apply'))),
-                              ]),
+                              formRow(
+                                  null,
+                                  Wrap(spacing: 8, runSpacing: 4, children: [
+                                    OutlinedButton(
+                                        onPressed: canSubmit
+                                            ? () => submit(test: true)
+                                            : null,
+                                        child: Text(translate('Test port'))),
+                                    ElevatedButton(
+                                        onPressed: canSubmit
+                                            ? () =>
+                                                widget.authorize(() => submit())
+                                            : null,
+                                        child: Text(translate('Apply'))),
+                                  ])),
                               if (feedback.isNotEmpty)
-                                Text(translate(feedback)),
+                                formRow(null, Text(translate(feedback))),
                             ]))))
             : feedback.isEmpty
                 ? null

@@ -95,11 +95,15 @@ extension _ReachKeyboardSettings on KeyboardShortcutsPageBodyState {
                         tooltip: translate('Edit'),
                         onPressed: active ? () => _onEdit(entry) : null,
                         icon: const Icon(Icons.edit_outlined, size: 17)),
-                    if (bound)
-                      IconButton(
-                          tooltip: translate('Clear'),
-                          onPressed: active ? () => _onClear(entry) : null,
-                          icon: const Icon(Icons.close, size: 16)),
+                    Visibility(
+                        visible: bound,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: IconButton(
+                            tooltip: translate('Clear'),
+                            onPressed: active ? () => _onClear(entry) : null,
+                            icon: const Icon(Icons.close, size: 16))),
                   ])));
     }
 
