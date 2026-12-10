@@ -40,4 +40,52 @@ void main() {
     expect(clicks, 1);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('password-only and confirming requests expose only available decisions',
+      (tester) async {
+    var approvals = 0;
+    var rejections = 0;
+    Future<void> show({required bool allow, bool pending = false}) =>
+        tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachApprovalActions(
+          rejectLabel: 'Reject', allowLabel: 'Allow', rememberLabel: 'Remember',
+          remember: false, confirming: pending,
+          onReject: () => rejections++, onAllow: allow ? () => approvals++ : null,
+          onRemember: allow ? (_) {} : null,
+        ))));
+    await show(allow: false);
+    expect(find.text('Allow'), findsNothing);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await show(allow: true, pending: true);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).onChanged, isNull);
+    await tester.tap(find.text('Reject'));
+    await show(allow: true);
+    await tester.tap(find.text('Allow'));
+    expect([approvals, rejections], [1, 1]);
+  });
+
+  testWidgets('compact and wide session bars retain controls and direct disconnect',
+      (tester) async {
+    var opened = 0;
+    var disconnected = 0;
+    for (final width in [580.0, 960.0]) {
+      await tester.pumpWidget(MaterialApp(home: MediaQuery(
+        data: MediaQueryData(size: Size(width, 500)),
+        child: Scaffold(body: SizedBox(height: 40, child: ReachSessionBar(
+          label: 'Session controls', disconnectLabel: 'Disconnect Laptop',
+          onOpen: () => opened++, onDisconnect: () => disconnected++,
+          controls: const [MenuItemButton(child: Text('Display'))],
+        ))),
+      )));
+      final trigger = width < 740 ? find.byTooltip('Session controls') : find.text('Session controls');
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      expect(find.text('Display'), findsOneWidget);
+      await tester.tapAt(const Offset(700, 400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Disconnect Laptop'));
+      expect(tester.takeException(), isNull);
+    }
+    expect([opened, disconnected], [2, 2]);
+  });
 }

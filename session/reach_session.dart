@@ -171,3 +171,96 @@ class ReachPermissionTile extends StatelessWidget {
     );
   }
 }
+
+/// The host decides which actions are available for this particular request.
+class ReachApprovalActions extends StatelessWidget {
+  const ReachApprovalActions({
+    super.key,
+    required this.rejectLabel,
+    required this.allowLabel,
+    required this.rememberLabel,
+    required this.remember,
+    required this.onReject,
+    this.onAllow,
+    this.onRemember,
+    this.confirming = false,
+  });
+
+  final String rejectLabel, allowLabel, rememberLabel;
+  final bool remember, confirming;
+  final VoidCallback onReject;
+  final VoidCallback? onAllow;
+  final ValueChanged<bool>? onRemember;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = _accent(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (onRemember != null)
+          CheckboxListTile(
+            value: remember,
+            onChanged: confirming ? null : (value) => onRemember!(value == true),
+            title: Text(rememberLabel, style: Theme.of(context).textTheme.bodyMedium),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            dense: true,
+            visualDensity: VisualDensity.compact,
+          ),
+        Row(children: [
+          Expanded(child: OutlinedButton(onPressed: onReject, child: Text(rejectLabel))),
+          if (onAllow != null) ...[
+            const SizedBox(width: 8),
+            Expanded(child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: accent,
+                  foregroundColor: ThemeData.estimateBrightnessForColor(accent) ==
+                      Brightness.dark ? Colors.white : Colors.black),
+              onPressed: confirming ? null : onAllow,
+              child: Text(allowLabel, textAlign: TextAlign.center),
+            )),
+          ],
+        ]),
+      ]),
+    );
+  }
+}
+
+/// Fixed title-bar actions for the active controller session.
+class ReachSessionBar extends StatelessWidget {
+  const ReachSessionBar({super.key, required this.label, required this.disconnectLabel,
+    required this.onDisconnect, required this.onOpen, required this.controls});
+
+  final String label, disconnectLabel;
+  final VoidCallback onDisconnect, onOpen;
+  final List<Widget> controls;
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 740;
+    final colors = Theme.of(context).colorScheme;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      MenuAnchor(
+        consumeOutsideTap: true,
+        onOpen: onOpen,
+        style: MenuStyle(shape: MaterialStatePropertyAll(RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12)))),
+        menuChildren: controls,
+        builder: (context, controller, _) {
+          void toggle() => controller.isOpen ? controller.close() : controller.open();
+          const icon = Icon(Icons.tune_rounded, size: 17);
+          return compact
+              ? IconButton(tooltip: label, onPressed: toggle, icon: icon)
+              : TextButton.icon(onPressed: toggle, icon: icon, label: Text(label));
+        },
+      ),
+      VerticalDivider(width: 9, indent: 7, endIndent: 7, color: colors.outlineVariant),
+      IconButton(
+        tooltip: disconnectLabel,
+        onPressed: onDisconnect,
+        color: colors.error,
+        icon: const Icon(Icons.link_off_rounded, size: 18),
+      ),
+    ]);
+  }
+}
