@@ -100,24 +100,39 @@ void main() {
     expect([opened, disconnected], [2, 2]);
   });
 
-  testWidgets('host duration follows the service across connect, disconnect and reconnect', (tester) async {
-    int? seconds;
-    await tester.pumpWidget(MaterialApp(home: ReachHostStatus(label: 'Controlled for',
-        readSeconds: () async => seconds)));
+  testWidgets('approved devices open the status page once and disconnect returns home', (tester) async {
+    var peers = '[]';
+    var openings = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachHostStatus(
+      translateLabel: (s) => s, readDevices: () async => peers,
+      onSessionStart: () async { openings++; }, home: const Text('Home page'),
+    ))));
     await tester.pump();
-    expect(find.text('Controlled for'), findsNothing);
-    seconds = 3700;
+    expect(find.text('Home page').hitTestable(), findsOneWidget);
+    peers = '[{"id":"1","name":"Laptop","seconds":59},{"id":"2","name":"Office","seconds":4}]';
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
-    expect(find.text('01:01:40'), findsOneWidget);
-    seconds = null;
+    expect(find.text('Connected devices: 2'), findsOneWidget);
+    expect(find.text('00:00:59'), findsOneWidget);
+    expect(find.text('Office').hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Return to home'));
+    await tester.pump();
+    expect(find.text('Home page').hitTestable(), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
-    expect(find.text('Controlled for'), findsNothing);
-    seconds = 0;
+    expect(openings, 1);
+    await tester.tap(find.textContaining('This computer is being controlled'));
+    await tester.pump();
+    expect(find.text('Laptop').hitTestable(), findsOneWidget);
+    peers = '[]';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Home page').hitTestable(), findsOneWidget);
+    peers = '[{"id":"42","name":"","seconds":0}]';
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
-    expect(find.text('00:00:00'), findsOneWidget);
+    expect(find.text('42'), findsOneWidget);
+    expect(openings, 2);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

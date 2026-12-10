@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
@@ -305,10 +306,13 @@ class ReachSessionBar extends StatelessWidget {
 }
 
 class ReachHostStatus extends StatefulWidget {
-  const ReachHostStatus({super.key, required this.label, required this.readSeconds});
+  const ReachHostStatus({super.key, required this.translateLabel, required this.readDevices,
+      required this.onSessionStart, required this.home});
 
-  final String label;
-  final Future<int?> Function() readSeconds;
+  final String Function(String) translateLabel;
+  final Future<String> Function() readDevices;
+  final Future<void> Function() onSessionStart;
+  final Widget home;
 
   @override
   State<ReachHostStatus> createState() => _ReachHostStatusState();
@@ -316,7 +320,9 @@ class ReachHostStatus extends StatefulWidget {
 
 class _ReachHostStatusState extends State<ReachHostStatus> {
   Timer? _timer;
-  int? _seconds;
+  List<_HostPeer> _devices = [];
+  bool _expanded = false;
+  int _missedReads = 0;
 
   @override
   void initState() {
@@ -325,15 +331,31 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
   }
 
   Future<void> _refresh() async {
-    int? seconds;
     try {
-      seconds = await widget.readSeconds();
+      final raw = await widget.readDevices();
+      if (!mounted) return;
+      if (raw.isEmpty) throw const FormatException('Missing session snapshot');
+      final devices = (jsonDecode(raw) as List)
+          .map((row) => _HostPeer(row['id'], row['name'], row['seconds'])).toList();
+      _missedReads = 0;
+      if (_devices.isEmpty && devices.isEmpty) return;
+      final started = _devices.isEmpty && devices.isNotEmpty;
+      setState(() {
+        _devices = devices;
+        if (started || devices.isEmpty) _expanded = started;
+      });
+      if (started) await widget.onSessionStart();
     } on Exception {
-      // The host service may be restarting or unavailable.
+      // Allow a transient IPC failure, but remove stale device data on service shutdown.
+      if (mounted && ++_missedReads >= 2 && _devices.isNotEmpty) {
+        setState(() {
+          _devices = [];
+          _expanded = false;
+        });
+      }
+    } finally {
+      if (mounted) _timer = Timer(Duration(seconds: _devices.isEmpty ? 2 : 1), _refresh);
     }
-    if (!mounted) return;
-    if (seconds != _seconds) setState(() => _seconds = seconds);
-    _timer = Timer(Duration(seconds: seconds == null ? 2 : 1), _refresh);
   }
 
   @override
@@ -344,23 +366,55 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
 
   @override
   Widget build(BuildContext context) {
-    final seconds = _seconds;
-    if (seconds == null) return const SizedBox.shrink();
+    final tr = widget.translateLabel;
     final theme = Theme.of(context);
-    final color = _accent(context);
-    String digits(int n) => n.toString().padLeft(2, '0');
-    final elapsed = '${digits(seconds ~/ 3600)}:${digits(seconds ~/ 60 % 60)}:${digits(seconds % 60)}';
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
-      color: color.withOpacity(.09),
-      child: Row(children: [
-        Icon(Icons.connected_tv, color: color, size: 19),
-        const SizedBox(width: 10),
-        Expanded(child: Text(widget.label, style: theme.textTheme.titleSmall)),
-        Text(elapsed, style: theme.textTheme.titleMedium?.copyWith(
-          fontFeatures: const [FontFeature.tabularFigures()],
-        )),
-      ]),
-    );
+    final open = _devices.isNotEmpty && _expanded;
+    final title = tr('This computer is being controlled');
+    final elapsed = _devices.isEmpty ? '' : _elapsed(
+        _devices.map((d) => d.seconds).reduce((a, b) => a > b ? a : b));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_devices.isNotEmpty && !open)
+        TextButton.icon(onPressed: () => setState(() => _expanded = true),
+            icon: const Icon(Icons.connected_tv), label: Text('$title   $elapsed')),
+      Expanded(child: IndexedStack(index: open ? 1 : 0, sizing: StackFit.expand, children: [
+        widget.home,
+        if (open) ColoredBox(color: theme.scaffoldBackgroundColor, child: ListView(children: [
+          Container(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+              color: const Color(0xff135c99), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
+              tooltip: tr('Return to home'), onPressed: () => setState(() => _expanded = false),
+              color: Colors.white, icon: const Icon(Icons.unfold_less))),
+            Wrap(spacing: 22, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(title, style: theme.textTheme.headlineMedium?.copyWith(color: Colors.white,
+                  fontWeight: FontWeight.w700)),
+              Text(elapsed, style: theme.textTheme.headlineMedium?.copyWith(color: Colors.white,
+                  fontFeatures: const [FontFeature.tabularFigures()])),
+            ]),
+            const SizedBox(height: 10),
+            Text(tr('Connected devices: {}').replaceFirst('{}', '${_devices.length}'),
+                style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white)),
+          ])),
+          Padding(padding: const EdgeInsets.fromLTRB(32, 28, 32, 8),
+              child: Text(tr('Controlling devices'), style: theme.textTheme.titleMedium)),
+          for (final d in _devices)
+            Card(margin: const EdgeInsets.symmetric(horizontal: 32, vertical: 4),
+              child: ListTile(leading: Icon(Icons.desktop_windows_outlined, color: _accent(context)),
+                title: Text(d.name.isEmpty ? d.id : d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text("${tr('Connection duration')}  ${_elapsed(d.seconds)}"))),
+        ])),
+      ])),
+    ]);
   }
+}
+
+class _HostPeer {
+  const _HostPeer(this.id, this.name, this.seconds);
+  final String id, name;
+  final int seconds;
+}
+
+String _elapsed(int seconds) {
+  String digits(int n) => n.toString().padLeft(2, '0');
+  return '${digits(seconds ~/ 3600)}:${digits(seconds ~/ 60 % 60)}:${digits(seconds % 60)}';
 }
