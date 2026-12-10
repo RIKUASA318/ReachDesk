@@ -128,7 +128,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
  
    void openManager(String section) {
      final pin = bind.mainGetUnlockPin();
-@@ -1130,13 +1145,22 @@
+@@ -1130,13 +1145,20 @@
        await bind.mainSetOption(key: key, value: value);
        if (mounted) setState(() {});
      });
@@ -147,12 +147,10 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
              isOptionFixed(_incomingKey) ? null : (on) => setOption(_incomingKey, on ? '' : 'N')),
 -        detail: 'Allow new requests to connect to this computer.'),
 +      ),
-+      _SettingRow(ReachSettingIcon.approval, 'Connection approval',
-+        Text(translate('Confirm on this computer')), detail: 'New computers require your approval.'),
        _SettingRow(ReachSettingIcon.permissions, 'Session permissions',
          _settingChoice('Session permissions', custom ? '' : mode, const {
            '': 'Custom', 'full': 'Full Access', 'view': 'Screen Share',
-@@ -1145,12 +1169,28 @@
+@@ -1145,12 +1167,28 @@
          _settingSwitch(files, transfers, !custom || isOptionFixed(kOptionEnableFileTransfer)
              ? null : (on) => setOption(kOptionEnableFileTransfer, on ? '' : 'N')),
          detail: custom ? null : 'Choose Custom to change individual permissions.'),
@@ -187,7 +185,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
        _SettingRow(ReachSettingIcon.permissions, 'Advanced security',
          IconButton(tooltip: translate('Advanced security'),
            icon: Icon(showAdvanced ? Icons.expand_less : Icons.expand_more),
-@@ -1162,6 +1202,12 @@
+@@ -1162,6 +1200,12 @@
              }
            })),
        if (showAdvanced) ...[
@@ -200,7 +198,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
          permissions(context),
          _Card(title: '2FA', children: [tfa()]),
          if (!isChangeIdDisabled()) _Card(title: 'ID', children: [changeId()]),
-@@ -1605,7 +1651,7 @@
+@@ -1605,7 +1649,7 @@
          _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
              'allow-only-conn-window-open',
              reverse: false, enabled: enabled),
@@ -209,7 +207,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
      ]);
    }
  
-@@ -2174,7 +2220,7 @@
+@@ -2174,7 +2218,7 @@
        // But it may also be ok to take effect in the next connection.
      }
 
@@ -218,7 +216,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
        TrackpadSpeedWidget(
          value: curSpeed,
          onDebouncer: onDebouncer,
-@@ -2183,7 +2229,7 @@
+@@ -2183,7 +2227,7 @@
    }
 
    Widget keyboardMode() {
@@ -227,7 +225,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
        ComboBox(
          keys: [kKeyMapMode, kKeyTranslateMode, kKeyLegacyMode],
          values: [
-@@ -2217,7 +2263,7 @@
+@@ -2217,7 +2261,7 @@
      if (isWindows) {
        return ListView(padding: _settingsPadding, children: [
          viewStyle(context), imageQuality(context),
@@ -236,7 +234,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
            scrollStyle(context), _hardwareCodec(context), codec(context),
            privacyModeImpl(context), other(context),
          ]),
-@@ -2739,6 +2785,7 @@
+@@ -2739,6 +2783,7 @@
  Widget _Card(
      {required String title,
      required List<Widget> children,
@@ -244,7 +242,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
      List<Widget>? title_suffix}) {
    return Row(
      children: [
-@@ -2746,6 +2793,7 @@
+@@ -2746,6 +2791,7 @@
          child: SizedBox(
            width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
            child: Builder(builder: (context) => Card(
@@ -252,7 +250,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
              color: Theme.of(context).brightness == Brightness.light ? Colors.white : Theme.of(context).cardColor,
              elevation: 0,
              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8),
-@@ -2754,6 +2802,7 @@
+@@ -2754,6 +2800,7 @@
                children: [
                  Row(
                    children: [
@@ -260,7 +258,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
                      Expanded(
                          child: Text(
                        translate(title),
-@@ -2769,7 +2818,7 @@
+@@ -2769,7 +2816,7 @@
                      .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
                ],
              ).marginOnly(bottom: 10),
@@ -269,7 +267,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
          ),
        ),
      ],
-@@ -2822,22 +2871,20 @@
+@@ -2822,22 +2869,20 @@
      enabled = false;
    }
  
@@ -336,7 +334,7 @@ diff --git a/src/lang/cn.rs b/src/lang/cn.rs
 index cf126bf..fb4b51a 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -1,6 +1,33 @@
+@@ -1,6 +1,30 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
@@ -363,14 +361,11 @@ index cf126bf..fb4b51a 100644
 +        ("Close application window", "关闭主界面"),
 +        ("Allow paired computers", "允许已授权电脑直接连接"),
 +        ("Applies to previously authorized computers.", "仅限在本机配对过的电脑。"),
-+        ("Connection approval", "连接确认方式"),
-+        ("Confirm on this computer", "本机点允许"),
-+        ("New computers require your approval.", "新设备连接时需要你点允许。"),
 +        ("Settings PIN", "设置 PIN 保护"),
          ("Start at sign-in", "开机自启动"),
          ("Control center", "控制中心"),
          ("Picture quality", "画质"),
-@@ -22,18 +49,18 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -22,18 +46,18 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Connection duration", "连接时长"),
          ("Return to home", "返回首页"),
          ("Remote control duration", "被控时长"),
@@ -396,7 +391,7 @@ diff --git a/src/lang/ja.rs b/src/lang/ja.rs
 index 7c9025c..cf416a0 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -1,6 +1,34 @@
+@@ -1,6 +1,31 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
@@ -424,9 +419,6 @@ index 7c9025c..cf416a0 100644
 +        ("Close application window", "メイン画面を閉じる"),
 +        ("Allow paired computers", "認証済みパソコンの接続を許可"),
 +        ("Applies to previously authorized computers.", "このパソコンでペアリングした端末が対象です。"),
-+        ("Connection approval", "接続の承認方法"),
-+        ("Confirm on this computer", "この端末で許可"),
-+        ("New computers require your approval.", "新しい端末の接続時は承認が必要です。"),
 +        ("Settings PIN", "設定の PIN 保護"),
          ("Start at sign-in", "ログイン時に起動"),
          ("Control center", "コントロールセンター"),

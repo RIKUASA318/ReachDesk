@@ -159,9 +159,9 @@ diff --git a/src/lang/cn.rs b/src/lang/cn.rs
 index fb4b51a..4b4dca2 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -26,6 +26,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
-         ("Confirm on this computer", "本机点允许"),
-         ("New computers require your approval.", "新设备连接时需要你点允许。"),
+@@ -25,6 +25,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("Allow paired computers", "允许已授权电脑直接连接"),
+         ("Applies to previously authorized computers.", "仅限在本机配对过的电脑。"),
          ("Settings PIN", "设置 PIN 保护"),
 +        ("Favorite device", "收藏"),
 +        ("Unfavorite device", "取消收藏"),
@@ -175,8 +175,8 @@ index cf416a0..ebe05f0 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
 @@ -26,6 +26,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
-         ("Confirm on this computer", "この端末で許可"),
-         ("New computers require your approval.", "新しい端末の接続時は承認が必要です。"),
+         ("Allow paired computers", "認証済みパソコンの接続を許可"),
+         ("Applies to previously authorized computers.", "このパソコンでペアリングした端末が対象です。"),
          ("Settings PIN", "設定の PIN 保護"),
 +        ("Favorite device", "お気に入りに追加"),
 +        ("Unfavorite device", "お気に入りから削除"),

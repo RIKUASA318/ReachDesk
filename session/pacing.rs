@@ -46,9 +46,40 @@ pub(crate) fn severe_congestion(older: u32, newer: u32, baseline: u32) -> bool {
     older.min(newer).saturating_sub(baseline) >= 600
 }
 
+/// Use the fast startup ramp only when feedback can arrive promptly. The
+/// ordinary controller still recovers on stable long-distance connections.
+pub(crate) fn can_probe_capacity(delay: u32, excess: u32) -> bool {
+    delay < 350 && excess < 50
+}
+
+/// The probe timer runs once a second. If the previous reply already showed
+/// queuing, react on the next outstanding probe instead of waiting a full
+/// extra tick on paths with a baseline above 100 ms.
+pub(crate) fn probe_overdue(elapsed: u128, baseline: u32, last: Option<u32>) -> bool {
+    let growing_queue = last.is_some_and(|ms| ms.saturating_sub(baseline) >= 150);
+    let budget = if growing_queue { 500 } else { 900 };
+    elapsed.saturating_sub(u128::from(baseline)) >= budget
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_rtt_or_queue_growth_ends_the_fast_startup_ramp() {
+        assert!(can_probe_capacity(90, 10));
+        assert!(!can_probe_capacity(1385, 0));
+        assert!(!can_probe_capacity(160, 60));
+    }
+
+    #[test]
+    fn one_second_tick_reacts_to_preceding_queue_growth() {
+        assert!(probe_overdue(1000, 200, Some(420)));
+        assert!(!probe_overdue(1000, 200, Some(215)));
+        assert!(!probe_overdue(1000, 800, Some(1000)));
+        assert!(!probe_overdue(1000, 1385, Some(1385)));
+        assert!(probe_overdue(1200, 200, None));
+    }
 
     #[test]
     fn severe_congestion_needs_two_excess_delay_observations() {

@@ -1,0 +1,72 @@
+--- a/src/server/video_qos.rs
++++ b/src/server/video_qos.rs
+@@ -188,7 +188,7 @@
+         let excess = delay.saturating_sub(self.rtt_calculator.get_rtt().unwrap_or_default());
+         // A low-load sample does not establish capacity: require two clean replies
+         // per step and abandon startup probing on the first sign of queue growth.
+-        if braked || excess >= 50 || current_fps >= cap {
++        if braked || !crate::reach_stream::can_probe_capacity(delay, excess) || current_fps >= cap {
+             self.startup_good_samples = u8::MAX;
+             return fps;
+         }
+@@ -613,7 +613,7 @@
+         let overdue = self.users.get(&id).is_some_and(|user| {
+             user.delay.replies_after_bitrate_reduction.is_none()
+                 && user.delay.rtt_calculator.get_rtt().is_some_and(|base|
+-                    elapsed.saturating_sub(base as u128) >= 900)
++                    crate::reach_stream::probe_overdue(elapsed, base, user.delay.delay_history.back().copied()))
+         });
+         if overdue
+             && matches!(self.latest_quality(), Quality::Balanced | Quality::Low)
+--- a/flutter/lib/models/model.dart
++++ b/flutter/lib/models/model.dart
+@@ -1131,6 +1131,10 @@
+     if (text.contains("10054") || text.contains("104")) {
+       hint = "";
+     }
++    final suggestRelay = isWindows && text.contains('10054');
++    if (suggestRelay) {
++      hint = "\n\n${translate('The direct connection was reset. Try reconnecting via relay.')}";
++    }
+     final text2 = "${translate(text)}$hint";
+ 
+     if (parent.target != null &&
+@@ -1158,14 +1162,15 @@
+         content: msgboxContent(type, title, text2),
+         actions: [
+           dialogButton('Close', onPressed: onClose, isOutline: true),
+-          if (type == 'relay-hint')
++          if (type == 'relay-hint' && !suggestRelay)
+             dialogButton('Connect via relay',
+                 onPressed: () => reconnect(dialogManager, sessionId, true),
+                 buttonStyle: style,
+                 isOutline: true),
+           dialogButton('Retry',
+-              onPressed: () => reconnect(dialogManager, sessionId, false)),
+-          if (type == 'relay-hint2')
++              onPressed: () => reconnect(dialogManager, sessionId, false),
++              isOutline: suggestRelay),
++          if (type == 'relay-hint2' || suggestRelay)
+             dialogButton('Connect via relay',
+                 onPressed: () => reconnect(dialogManager, sessionId, true),
+                 buttonStyle: style),
+--- a/src/lang/cn.rs
++++ b/src/lang/cn.rs
+@@ -587,6 +587,7 @@
+         ("Voice call", "语音通话"),
+         ("Text chat", "文字聊天"),
+         ("Stop voice call", "停止语音通话"),
++        ("The direct connection was reset. Try reconnecting via relay.", "直连已中断。可以点击「中继连接」换一条线路重试。"),
+         ("relay_hint_tip", "可能无法直连，可以尝试中继连接。\n另外，如果想直接使用中继连接，可以在 ID 后面添加/r，如果最近访问里存在该卡片，也可以在卡片选项里选择强制走中继连接。"),
+         ("Reconnect", "重连"),
+         ("Codec", "编解码"),
+--- a/src/lang/ja.rs
++++ b/src/lang/ja.rs
+@@ -588,6 +588,7 @@
+         ("Voice call", "音声通話"),
+         ("Text chat", "テキストチャット"),
+         ("Stop voice call", "音声通話を終了"),
++        ("The direct connection was reset. Try reconnecting via relay.", "直接接続が切れました。リレー経由で再接続できます。"),
+         ("relay_hint_tip", "直接接続が行えない場合は、リレー経由での接続をお試しください。初回接続で中継接続を行いたい場合は末尾に「/r」を付けるか、最近のセッション履歴に「常に中継サーバー経由で接続」という設定がある場合はそちらを選択してください。"),
+         ("Reconnect", "再接続"),
+         ("Codec", "コーデック"),
