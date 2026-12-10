@@ -171,7 +171,11 @@ edit("src/core_main.rs", '        if args[0] == "--version" {', '''        #[cfg
 # Keep the upstream protocol version intact; brand the public CLI and PE metadata.
 edit("src/core_main.rs", 'println!("{}", crate::VERSION);\n            return None;',
      f'println!("{version}");\n            return None;')
-edit("flutter/pubspec.yaml", "version: 1.5.4+72", f"version: {version}+{build}")
+pubspec = "flutter/pubspec.yaml"
+upstream_versions = re.findall(r"(?m)^version: \d+\.\d+\.\d+\+\d+$", (root / pubspec).read_text(encoding="utf-8"))
+if len(upstream_versions) != 1:
+    raise ValueError("Expected one Flutter package version in the pinned upstream source")
+edit(pubspec, upstream_versions[0], f"version: {version}+{build}")
 
 subprocess.run(["git", "apply", str(source_dir / "reach-ui.patch")], cwd=root, check=True)
 edit(settings, "SelectableText('REACH_VERSION')", f"SelectableText('{version}')")

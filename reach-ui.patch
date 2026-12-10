@@ -141,7 +141,7 @@ index 97afabc..322ff4a 100644
              onPressed: () => setState(() => panel = 'all')),
        ]),
      ]);
-@@ -514,39 +530,6 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -514,41 +530,6 @@ class _ConnectionPageState extends State<ConnectionPage>
          isTcpTunneling: isTcpTunneling);
    }
  
@@ -171,9 +171,11 @@ index 97afabc..322ff4a 100644
 -      entries: [
 -        action('Connect'),
 -        action('Transfer file', isFileTransfer: true),
--        action('View camera', isViewCamera: true),
--        action('${translate('Terminal')} (beta)', isTerminal: true),
--        if (isDesktop) action('TCP tunneling', isTcpTunneling: true),
+-        if (!isViewCameraMenuHidden()) action('View camera', isViewCamera: true),
+-        if (!isTerminalMenuHidden())
+-          action('${translate('Terminal')} (beta)', isTerminal: true),
+-        if (isDesktop && !isTcpTunnelingMenuHidden())
+-          action('TCP tunneling', isTcpTunneling: true),
 -      ],
 -    );
 -  }
@@ -181,7 +183,7 @@ index 97afabc..322ff4a 100644
    /// UI for the remote ID TextField.
    /// Search for a peer.
    Widget _buildRemoteIDTextField(BuildContext context) {
-@@ -802,10 +785,6 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -808,10 +789,6 @@ class _ConnectionPageState extends State<ConnectionPage>
                                                      kDesktopMenuPadding.left),
                                              dismissOnClicked: true,
                                            ))

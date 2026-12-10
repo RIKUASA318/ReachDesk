@@ -223,10 +223,10 @@ index 322ff4a..79b0f67 100644
 +              onPressed: () => open(files: true)),
 +          TextButton.icon(icon: const Icon(Icons.visibility_outlined), label: Text(translate('View only')),
 +              onPressed: () => open(watch: true)),
-+          if (bind.mainGetBuildinOption(key: kOptionHideToolbarTerminal) != 'Y')
++          if (!isTerminalMenuHidden() && bind.mainGetBuildinOption(key: kOptionHideToolbarTerminal) != 'Y')
 +            TextButton.icon(icon: const Icon(Icons.terminal), label: Text(translate('Terminal')),
 +                onPressed: () => open(terminal: true)),
-+          if (bind.mainGetBuildinOption(key: kOptionHideToolbarTcpTunneling) != 'Y')
++          if (!isTcpTunnelingMenuHidden() && bind.mainGetBuildinOption(key: kOptionHideToolbarTcpTunneling) != 'Y')
 +            TextButton.icon(icon: const Icon(Icons.lan_outlined), label: Text(translate('TCP tunneling')),
 +                onPressed: () => open(tunnel: true)),
 +          PopupMenuButton<String>(tooltip: translate('More'), icon: const Icon(Icons.more_horiz),
