@@ -2,13 +2,14 @@
 import os
 import re
 import socket
+import subprocess
 import time
 
 import win32clipboard
 from pywinauto.keyboard import send_keys
 from pywinauto.timings import wait_until
 
-from test_settings_ui import activate, find_label, uia, win32
+from test_settings_ui import activate, app, find_label, uia, win32
 
 
 def paste(text):
@@ -92,3 +93,14 @@ with socket.socket() as listener:
         remote.close()
         remote.wait_not("visible", timeout=15)
 print("Verified empty input, spaced paste, local connection attempt and a second attempt after disconnect.")
+
+if int(os.environ["SOURCE_BUILD"]) >= 45:
+    # The loopback session above persisted a last remote ID, as in an existing installation.
+    previous = win32.window(handle=partner_field().top_level_parent().handle)
+    previous.close()
+    previous.wait_not("exists", timeout=20)
+    subprocess.Popen([str(app)])
+    field = partner_field()
+    assert field.iface_value.CurrentValue == "", "Last partner ID restored after restart"
+    assert button_appearance() == empty_color
+    print("Verified a fresh launch with a saved last partner leaves the field empty.")
