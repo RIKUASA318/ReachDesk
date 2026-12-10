@@ -20,7 +20,7 @@ class _SettingsCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 6),
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(5),
-          side: BorderSide(color: theme.dividerColor.withOpacity(.32))),
+          side: BorderSide(color: theme.dividerColor)),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
@@ -104,7 +104,7 @@ Widget _settingChoice(String title, String current, Map<String, String> choices,
             position: PopupMenuPosition.under,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
-                side: BorderSide(color: theme.dividerColor.withOpacity(.3))),
+                side: BorderSide(color: theme.dividerColor)),
             elevation: 3,
             onSelected: change,
             itemBuilder: (_) => [
@@ -133,14 +133,15 @@ Widget _settingChoice(String title, String current, Map<String, String> choices,
                             ])))),
             ],
             child: Container(
+                width: 144,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(.4)),
+                    border: Border.all(
+                        color: theme.colorScheme.onSurface.withOpacity(.18)),
                     borderRadius: BorderRadius.circular(4)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Flexible(
+                child: Row(children: [
+                  Expanded(
                       child: Text(translate(choices[current] ?? current),
                           style: change == null
                               ? TextStyle(color: theme.disabledColor)

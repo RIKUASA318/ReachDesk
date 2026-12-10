@@ -44,7 +44,7 @@ extension _ReachKeyboardSettings on KeyboardShortcutsPageBodyState {
             : theme.cardColor,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(5),
-            side: BorderSide(color: theme.dividerColor.withOpacity(.32))),
+            side: BorderSide(color: theme.dividerColor)),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (var i = 0; i < rows.length; i++) ...[
