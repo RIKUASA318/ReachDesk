@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart b/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart
-index 4d8083d..48edb80 100644
+index 4d8083d..17ffe43 100644
 --- a/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart
 +++ b/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart
 @@ -35,6 +35,8 @@ import 'recording_dialog.dart';
@@ -39,7 +39,7 @@ index 4d8083d..48edb80 100644
 +    final reserved = shortcutBindingMapsFrom(json['bindings'])
 +        .where((b) => b['action'].toString().startsWith(_reservedPrefix)).toList();
 +    bool sameChord(Map a, Map b) =>
-+        a['key'] == b['key'] && setEquals(Set.of(a['mods'] as List? ?? []), Set.of(b['mods'] as List? ?? []));
++        a['key'] == b['key'] && setEquals(shortcutModSetFrom(a['mods']), shortcutModSetFrom(b['mods']));
 +    json['bindings'] = [...reserved, ...defaults.where((b) => !reserved.any((r) => sameChord(b, r)))];
      await _writeJson(json);
    }
@@ -62,7 +62,7 @@ index 4d8083d..48edb80 100644
      final theme = Theme.of(context);
  
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 3f1d9ca..5fa4d56 100644
+index 3f1d9ca..dd38e3b 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -264,7 +264,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
@@ -102,10 +102,19 @@ index 3f1d9ca..5fa4d56 100644
          if (isWindows) language() else _Card(title: 'Language', children: [language()]),
          if (!isWindows) ...[
          if (!isWeb) _hardwareCodec(context),
-@@ -1129,13 +1143,21 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1098,6 +1112,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+   }
+ 
+   bool showAdvanced = false;
++  bool showPinDetails = false;
+ 
+   void openManager(String section) {
+     final pin = bind.mainGetUnlockPin();
+@@ -1129,13 +1144,22 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
        await bind.mainSetOption(key: key, value: value);
        if (mounted) setState(() {});
      });
++    final pin = bind.mainGetUnlockPin();
 +    const paired = 'Allow paired computers';
      const incoming = 'Accept remote assistance';
      const files = 'Enable file transfer';
@@ -125,26 +134,55 @@ index 3f1d9ca..5fa4d56 100644
        _SettingRow(Icons.verified_user_outlined, 'Session permissions',
          _settingChoice('Session permissions', custom ? '' : mode, const {
            '': 'Custom', 'full': 'Full Access', 'view': 'Screen Share',
-@@ -1150,6 +1172,18 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
-             IconButton(tooltip: translate(entry.value), icon: const Icon(Icons.chevron_right),
-               onPressed: () => openManager(entry.key))),
-       ],
+@@ -1144,12 +1168,28 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+         _settingSwitch(files, transfers, !custom || isOptionFixed(kOptionEnableFileTransfer)
+             ? null : (on) => setOption(kOptionEnableFileTransfer, on ? '' : 'N')),
+         detail: custom ? null : 'Choose Custom to change individual permissions.'),
+-      if (bind.mainIsInstalled()) ...[
+-        for (final entry in const {'manage': 'Manage authorized computers', 'apps': 'Shared quick launch apps'}.entries)
+-          _SettingRow(entry.key == 'manage' ? Icons.devices : Icons.apps, entry.value,
+-            IconButton(tooltip: translate(entry.value), icon: const Icon(Icons.chevron_right),
+-              onPressed: () => openManager(entry.key))),
+-      ],
 +      if (bind.mainIsInstalled() && !isUnlockPinDisabled())
 +        _SettingRow(Icons.lock_outline, 'Settings PIN',
-+          _settingSwitch('Settings PIN', bind.mainGetUnlockPin().isNotEmpty,
-+            isOptionFixed(kOptionWhitelist) ? null : (on) => editSecurity(afterUnlock: () {
-+              if (on) {
-+                changeUnlockPinDialog('', () { if (mounted) setState(() => locked = true); });
-+              } else {
-+                final error = bind.mainSetUnlockPin(pin: '');
-+                if (error.isNotEmpty) showToast(translate(error));
-+                if (mounted) setState(() {});
-+              }
-+            }))),
++          Row(mainAxisSize: MainAxisSize.min, children: [
++            _settingSwitch('Settings PIN', pin.isNotEmpty,
++              isOptionFixed(kOptionWhitelist) ? null : (on) => editSecurity(afterUnlock: () {
++                if (on) {
++                  changeUnlockPinDialog('', () { if (mounted) setState(() => locked = true); });
++                } else {
++                  final error = bind.mainSetUnlockPin(pin: '');
++                  if (error.isNotEmpty) showToast(translate(error));
++                  if (mounted) setState(() => showPinDetails = false);
++                }
++              })),
++            if (pin.isNotEmpty)
++              IconButton(tooltip: translate('Set PIN'), icon: Icon(showPinDetails ? Icons.expand_less : Icons.expand_more),
++                onPressed: () => setState(() => showPinDetails = !showPinDetails)),
++          ]),
++          body: pin.isNotEmpty && showPinDetails ? Align(alignment: Alignment.centerRight,
++            child: TextButton(onPressed: isOptionFixed(kOptionWhitelist) ? null :
++              () => editSecurity(afterUnlock: () => changeUnlockPinDialog(pin, () {
++                if (mounted) setState(() => locked = true);
++              })), child: Text(translate('Set PIN')))) : null),
        _SettingRow(Icons.tune, 'Advanced security',
          IconButton(tooltip: translate('Advanced security'),
            icon: Icon(showAdvanced ? Icons.expand_less : Icons.expand_more),
-@@ -1604,7 +1638,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1161,6 +1201,12 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+             }
+           })),
+       if (showAdvanced) ...[
++      if (bind.mainIsInstalled()) ...[
++        for (final entry in const {'manage': 'Manage authorized computers', 'apps': 'Shared quick launch apps'}.entries)
++          _SettingRow(entry.key == 'manage' ? Icons.devices : Icons.apps, entry.value,
++            IconButton(tooltip: translate(entry.value), icon: const Icon(Icons.chevron_right),
++              onPressed: () => openManager(entry.key))),
++      ],
+         permissions(context),
+         _Card(title: '2FA', children: [tfa()]),
+         if (!isChangeIdDisabled()) _Card(title: 'ID', children: [changeId()]),
+@@ -1604,7 +1650,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
          _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
              'allow-only-conn-window-open',
              reverse: false, enabled: enabled),
@@ -153,7 +191,7 @@ index 3f1d9ca..5fa4d56 100644
      ]);
    }
  
-@@ -2745,6 +2779,7 @@ Widget _Card(
+@@ -2745,6 +2791,7 @@ Widget _Card(
          child: SizedBox(
            width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
            child: Builder(builder: (context) => Card(
@@ -161,7 +199,7 @@ index 3f1d9ca..5fa4d56 100644
              color: Theme.of(context).brightness == Brightness.light ? Colors.white : Theme.of(context).cardColor,
              elevation: 0,
              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8),
-@@ -2768,7 +2803,7 @@ Widget _Card(
+@@ -2768,7 +2815,7 @@ Widget _Card(
                      .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
                ],
              ).marginOnly(bottom: 10),
@@ -170,7 +208,7 @@ index 3f1d9ca..5fa4d56 100644
          ),
        ),
      ],
-@@ -2821,7 +2856,7 @@ Widget _OptionCheckBox(
+@@ -2821,7 +2868,7 @@ Widget _OptionCheckBox(
      enabled = false;
    }
  
@@ -179,7 +217,7 @@ index 3f1d9ca..5fa4d56 100644
      const permissionIcons = {
        kOptionEnableKeyboard: Icons.keyboard_outlined,
        kOptionEnableFileTransfer: Icons.folder_open,
-@@ -2829,14 +2864,12 @@ Widget _OptionCheckBox(
+@@ -2829,14 +2876,12 @@ Widget _OptionCheckBox(
        kOptionEnableAudio: Icons.volume_up_outlined,
      };
      final icon = permissionIcons[key];
