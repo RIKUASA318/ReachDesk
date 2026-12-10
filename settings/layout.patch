@@ -1,0 +1,339 @@
+diff --git a/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart b/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart
+index 4d8083d..48edb80 100644
+--- a/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart
++++ b/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart
+@@ -35,6 +35,8 @@ import 'recording_dialog.dart';
+ import 'shortcut_actions.dart';
+ import 'shortcut_utils.dart';
+ 
++part 'reach_keyboard_settings.dart';
++
+ /// The shared body widget. Render this inside a platform-styled Scaffold.
+ ///
+ /// [compact] toggles the desktop dense-row layout (`true`) versus the mobile
+@@ -47,6 +49,7 @@ import 'shortcut_utils.dart';
+ /// uses this to show the "Recording requires a physical keyboard" hint.
+ class KeyboardShortcutsPageBody extends StatefulWidget {
+   final bool compact;
++  final List<Widget>? settingsFooter;
+   final String? editButtonHint;
+   final Widget? headerBanner;
+ 
+@@ -61,6 +64,7 @@ class KeyboardShortcutsPageBody extends StatefulWidget {
+   const KeyboardShortcutsPageBody({
+     Key? key,
+     this.compact = true,
++    this.settingsFooter,
+     this.editButtonHint,
+     this.headerBanner,
+     this.showMasterToggles = true,
+@@ -137,10 +141,15 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
+     // — the same helper feeds the first-enable seed pass, this Reset action,
+     // and the action-list filter below, so the three can never disagree on
+     // which actions belong on this platform.
+-    json['bindings'] = filterDefaultBindingsForPlatform(
++    final defaults = filterDefaultBindingsForPlatform(
+       jsonDecode(bind.mainGetDefaultKeyboardShortcuts()) as List,
+       ShortcutModel.currentPlatformCapabilities(),
+     );
++    final reserved = shortcutBindingMapsFrom(json['bindings'])
++        .where((b) => b['action'].toString().startsWith(_reservedPrefix)).toList();
++    bool sameChord(Map a, Map b) =>
++        a['key'] == b['key'] && setEquals(Set.of(a['mods'] as List? ?? []), Set.of(b['mods'] as List? ?? []));
++    json['bindings'] = [...reserved, ...defaults.where((b) => !reserved.any((r) => sameChord(b, r)))];
+     await _writeJson(json);
+   }
+ 
+@@ -153,7 +162,7 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
+     for (final entry in allActionEntries(kKeyboardShortcutActionGroups)) {
+       if (entry.id == actionId) return translate(entry.labelKey);
+     }
+-    return actionId;
++    return actionId.startsWith(_reservedPrefix) ? translate('Local-only shortcuts') : actionId;
+   }
+ 
+   /// Action groups visible on the current platform. Reads the same
+@@ -213,6 +222,7 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
+ 
+   @override
+   Widget build(BuildContext context) {
++    if (widget.settingsFooter != null) return _reachKeyboard(context);
+     final enabled = ShortcutModel.isEnabled();
+     final theme = Theme.of(context);
+ 
+diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
+index 3f1d9ca..5fa4d56 100644
+--- a/flutter/lib/desktop/pages/desktop_setting_page.dart
++++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
+@@ -264,7 +264,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+           break;
+         case SettingsTabKey.about:
+           children.add(isWindows
+-              ? ListView(children: const [ReachUpdateSettings()])
++              ? ListView(padding: _settingsPadding, children: const [ReachUpdateSettings()])
+               : const _About());
+           break;
+       }
+@@ -527,6 +527,12 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+ 
+   @override
+   Widget build(BuildContext context) {
++    if (isWindows && widget.keyboardOnly) {
++      return KeyboardShortcutsPageBody(settingsFooter: [
++        if (shouldShowKeyboardModeSetting()) keyboardMode(),
++        trackpadSpeed(context),
++      ]);
++    }
+     if (widget.advancedOnly) {
+       return Column(children: [audio(context), other()]);
+     }
+@@ -551,6 +557,14 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+         ],
+         if (!isWeb && !isWindows) service(),
+         theme(),
++        if (isWindows && bind.mainIsInstalled())
++          _SettingRow(Icons.close, 'When closing the window',
++            _settingChoice('When closing the window',
++              bind.mainGetLocalOption(key: 'reach-close-to-tray') == 'Y' ? 'tray' : 'exit',
++              const {'tray': 'Hide to tray', 'exit': 'Close application window'}, (mode) async {
++                await bind.mainSetLocalOption(key: 'reach-close-to-tray', value: mode == 'tray' ? 'Y' : 'N');
++                if (mounted) setState(() {});
++              })),
+         if (isWindows) language() else _Card(title: 'Language', children: [language()]),
+         if (!isWindows) ...[
+         if (!isWeb) _hardwareCodec(context),
+@@ -1129,13 +1143,21 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+       await bind.mainSetOption(key: key, value: value);
+       if (mounted) setState(() {});
+     });
++    const paired = 'Allow paired computers';
+     const incoming = 'Accept remote assistance';
+     const files = 'Enable file transfer';
+     return ListView(controller: scrollController, padding: _settingsPadding, children: [
++      if (bind.mainIsInstalled())
++        _SettingRow(Icons.devices_outlined, paired,
++          _settingSwitch(paired, mainGetBoolOptionSync(_pairedKey),
++            isOptionFixed(_pairedKey) ? null : (on) => setOption(_pairedKey, on ? '' : 'N')),
++          detail: 'Applies to previously authorized computers.'),
+       _SettingRow(Icons.connected_tv, incoming,
+         _settingSwitch(incoming, mainGetBoolOptionSync(_incomingKey),
+             isOptionFixed(_incomingKey) ? null : (on) => setOption(_incomingKey, on ? '' : 'N')),
+-        detail: 'Allow new requests to connect to this computer.'),
++      ),
++      _SettingRow(Icons.verified_user_outlined, 'Connection approval',
++        Text(translate('Confirm on this computer')), detail: 'New computers require your approval.'),
+       _SettingRow(Icons.verified_user_outlined, 'Session permissions',
+         _settingChoice('Session permissions', custom ? '' : mode, const {
+           '': 'Custom', 'full': 'Full Access', 'view': 'Screen Share',
+@@ -1150,6 +1172,18 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+             IconButton(tooltip: translate(entry.value), icon: const Icon(Icons.chevron_right),
+               onPressed: () => openManager(entry.key))),
+       ],
++      if (bind.mainIsInstalled() && !isUnlockPinDisabled())
++        _SettingRow(Icons.lock_outline, 'Settings PIN',
++          _settingSwitch('Settings PIN', bind.mainGetUnlockPin().isNotEmpty,
++            isOptionFixed(kOptionWhitelist) ? null : (on) => editSecurity(afterUnlock: () {
++              if (on) {
++                changeUnlockPinDialog('', () { if (mounted) setState(() => locked = true); });
++              } else {
++                final error = bind.mainSetUnlockPin(pin: '');
++                if (error.isNotEmpty) showToast(translate(error));
++                if (mounted) setState(() {});
++              }
++            }))),
+       _SettingRow(Icons.tune, 'Advanced security',
+         IconButton(tooltip: translate('Advanced security'),
+           icon: Icon(showAdvanced ? Icons.expand_less : Icons.expand_more),
+@@ -1604,7 +1638,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+         _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
+             'allow-only-conn-window-open',
+             reverse: false, enabled: enabled),
+-      if (bind.mainIsInstalled() && !isUnlockPinDisabled()) unlockPin()
++      if (!isWindows && bind.mainIsInstalled() && !isUnlockPinDisabled()) unlockPin()
+     ]);
+   }
+ 
+@@ -2745,6 +2779,7 @@ Widget _Card(
+         child: SizedBox(
+           width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
+           child: Builder(builder: (context) => Card(
++            margin: isWindows ? const EdgeInsets.only(bottom: 6) : null,
+             color: Theme.of(context).brightness == Brightness.light ? Colors.white : Theme.of(context).cardColor,
+             elevation: 0,
+             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8),
+@@ -2768,7 +2803,7 @@ Widget _Card(
+                     .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
+               ],
+             ).marginOnly(bottom: 10),
+-          )).marginOnly(left: _kCardLeftMargin, top: 10),
++          )).marginOnly(left: isWindows ? 0 : _kCardLeftMargin, top: isWindows ? 0 : 10),
+         ),
+       ),
+     ],
+@@ -2821,7 +2856,7 @@ Widget _OptionCheckBox(
+     enabled = false;
+   }
+ 
+-  if (isWindows && trailing == null && checkedIcon == null) {
++  if (isWindows && checkedIcon == null) {
+     const permissionIcons = {
+       kOptionEnableKeyboard: Icons.keyboard_outlined,
+       kOptionEnableFileTransfer: Icons.folder_open,
+@@ -2829,14 +2864,12 @@ Widget _OptionCheckBox(
+       kOptionEnableAudio: Icons.volume_up_outlined,
+     };
+     final icon = permissionIcons[key];
+-    if (icon != null) {
+-      return Obx(() => SwitchListTile(
+-        secondary: Icon(icon),
+-        title: Text(translate(label)),
+-        value: ref.value,
+-        onChanged: enabled && !isOptFixed ? onChanged : null,
+-      ));
+-    }
++    return Obx(() => ListTile(
++      leading: icon == null ? null : Icon(icon),
++      title: Text(translate(label)),
++      subtitle: trailing,
++      trailing: _settingSwitch(label, ref.value, enabled && !isOptFixed ? onChanged : null),
++    ));
+   }
+   return GestureDetector(
+     child: Obx(
+diff --git a/flutter/lib/desktop/widgets/tabbar_widget.dart b/flutter/lib/desktop/widgets/tabbar_widget.dart
+index 7d04518..2079adc 100644
+--- a/flutter/lib/desktop/widgets/tabbar_widget.dart
++++ b/flutter/lib/desktop/widgets/tabbar_widget.dart
+@@ -479,6 +479,12 @@ class _DesktopTabState extends State<DesktopTab>
+ 
+     await _saveFrame(flush: true);
+ 
++    // Keep the main UI alive for the tray to restore.
++    if (isMainWindow && isWindows && bind.mainIsInstalled() &&
++        bind.mainGetLocalOption(key: 'reach-close-to-tray') == 'Y') {
++      await windowManager.hide();
++      return;
++    }
+     // hide window on close
+     if (isMainWindow) {
+       if (rustDeskWinManager.getActiveWindows().contains(kMainWindowId)) {
+diff --git a/flutter/lib/models/shortcut_model.dart b/flutter/lib/models/shortcut_model.dart
+index 0d795a9..3e7cbcb 100644
+--- a/flutter/lib/models/shortcut_model.dart
++++ b/flutter/lib/models/shortcut_model.dart
+@@ -94,6 +94,7 @@ class ShortcutModel {
+   /// belongs to RustDesk and is never forwarded to the remote.
+   void onTriggered(String actionId) {
+     if (parent.target?.closed != false) return;
++    if (actionId.startsWith('reach_local_only_')) return;
+     final option = _toolbarOptionForShortcut[actionId];
+     if (option != null && bind.mainGetBuildinOption(key: option) == 'Y') {
+       return;
+diff --git a/src/lang/cn.rs b/src/lang/cn.rs
+index cf126bf..fb4b51a 100644
+--- a/src/lang/cn.rs
++++ b/src/lang/cn.rs
+@@ -1,6 +1,31 @@
+ lazy_static::lazy_static! {
+ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+     [
++        ("Proxy settings", "代理设置"),
++        ("Protocol", "协议类型"),
++        ("Proxy address", "代理地址"),
++        ("Optional", "选填"),
++        ("Show password", "显示密码"),
++        ("Hide password", "隐藏密码"),
++        ("Test port", "检测端口"),
++        ("Proxy port reachable", "代理端口可连接"),
++        ("Proxy port unreachable", "无法连接代理端口"),
++        ("Check the address and port", "请检查代理地址和端口"),
++        ("Could not read proxy settings", "无法读取代理设置"),
++        ("Applied", "已应用"),
++        ("Local-only shortcuts", "仅保留在控制端的快捷键"),
++        ("No shortcuts configured", "当前暂无配置"),
++        ("Function shortcuts", "功能快捷键"),
++        ("More actions", "更多功能"),
++        ("When closing the window", "关闭窗口时"),
++        ("Hide to tray", "隐藏到托盘"),
++        ("Close application window", "关闭主界面"),
++        ("Allow paired computers", "允许已授权电脑直接连接"),
++        ("Applies to previously authorized computers.", "仅限在本机配对过的电脑。"),
++        ("Connection approval", "连接确认方式"),
++        ("Confirm on this computer", "本机点允许"),
++        ("New computers require your approval.", "新设备连接时需要你点允许。"),
++        ("Settings PIN", "设置 PIN 保护"),
+         ("Start at sign-in", "开机自启动"),
+         ("Control center", "控制中心"),
+         ("Picture quality", "画质"),
+@@ -22,18 +47,18 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("Connection duration", "连接时长"),
+         ("Return to home", "返回首页"),
+         ("Remote control duration", "被控时长"),
+-        ("Start the tray when Windows users sign in.", "登录 Windows 后在托盘中启动 ReachDesk。"),
++        ("Start the tray when Windows users sign in.", "登录 Windows 时启动 ReachDesk。"),
+         ("The Windows startup entry is unavailable.", "未找到可用的 Windows 托盘启动项。"),
+         ("Startup setting was not changed.", "自启动设置未更改。"),
+         ("Prevent idle sleep", "防止电脑自动休眠"),
+-        ("Keep the computer awake while remote access is available.", "等待远程连接时保持电脑唤醒，屏幕仍可自动关闭。"),
++        ("Keep the computer awake while remote access is available.", "等待连接时保持唤醒。"),
+         ("Accept remote assistance", "允许远程协助"),
+         ("Allow new requests to connect to this computer.", "关闭后，这台电脑将拒绝新的连接请求。"),
+         ("Choose Custom to change individual permissions.", "选择「自定义」后可单独调整文件权限。"),
+         ("Screen settings", "画面"),
+         ("Session recording", "会话录屏"),
+         ("No proxy", "不使用代理"),
+-        ("Manual proxy", "手动设置代理"),
++        ("Manual proxy", "手动设置"),
+         ("Session controls", "控制中心"),
+         ("View only", "观看模式"),
+         ("This server does not share an account device list.", "当前账号服务没有开放设备清单。通过设备码连接过的电脑可以在历史中找到。"),
+diff --git a/src/lang/ja.rs b/src/lang/ja.rs
+index 7c9025c..cf416a0 100644
+--- a/src/lang/ja.rs
++++ b/src/lang/ja.rs
+@@ -1,6 +1,31 @@
+ lazy_static::lazy_static! {
+ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+     [
++        ("Proxy settings", "プロキシ設定"),
++        ("Protocol", "プロトコル"),
++        ("Proxy address", "プロキシアドレス"),
++        ("Optional", "任意"),
++        ("Show password", "パスワードを表示"),
++        ("Hide password", "パスワードを隠す"),
++        ("Test port", "ポートをテスト"),
++        ("Proxy port reachable", "プロキシポートに接続できました"),
++        ("Proxy port unreachable", "プロキシポートに接続できません"),
++        ("Check the address and port", "アドレスとポートを確認してください"),
++        ("Could not read proxy settings", "プロキシ設定を読み込めません"),
++        ("Applied", "適用しました"),
++        ("Local-only shortcuts", "操作端にのみ保持するショートカット"),
++        ("No shortcuts configured", "まだ設定されていません"),
++        ("Function shortcuts", "機能ショートカット"),
++        ("More actions", "その他の機能"),
++        ("When closing the window", "ウィンドウを閉じるとき"),
++        ("Hide to tray", "トレイに隠す"),
++        ("Close application window", "メイン画面を閉じる"),
++        ("Allow paired computers", "認証済みパソコンの接続を許可"),
++        ("Applies to previously authorized computers.", "このパソコンでペアリングした端末が対象です。"),
++        ("Connection approval", "接続の承認方法"),
++        ("Confirm on this computer", "この端末で許可"),
++        ("New computers require your approval.", "新しい端末の接続時は承認が必要です。"),
++        ("Settings PIN", "設定の PIN 保護"),
+         ("Start at sign-in", "ログイン時に起動"),
+         ("Control center", "コントロールセンター"),
+         ("Picture quality", "画質"),
+diff --git a/src/server/connection.rs b/src/server/connection.rs
+index ef21dd3..2a350c0 100644
+--- a/src/server/connection.rs
++++ b/src/server/connection.rs
+@@ -2526,7 +2526,8 @@ impl Connection<'_> {
+ 
+     #[cfg(windows)]
+     fn reach_verified_controller(&self) -> Option<String> {
+-        if self.authorized || self.from_switch || !self.is_remote() || self.lr.union.is_some()
++        if Config::get_option("enable-reach-paired-access") == "N"
++            || self.authorized || self.from_switch || !self.is_remote() || self.lr.union.is_some()
+             || password::approve_mode() != ApproveMode::Click
+             || !self.stream.is_secured() || self.require_2fa.is_some()
+             || !Config::get_option("2fa").is_empty()

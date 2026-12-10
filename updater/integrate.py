@@ -248,3 +248,7 @@ subprocess.run(["git", "apply", str(source_dir / "settings/caption.patch")], cwd
 subprocess.run(["git", "apply", str(source_dir / "reach-client-features.patch")], cwd=root, check=True)
 subprocess.run(["git", "apply", str(source_dir / "session/controls.patch")], cwd=root, check=True)
 subprocess.run(["git", "apply", str(source_dir / "session/control-center.patch")], cwd=root, check=True)
+
+copyfile(source_dir / "settings/reach_keyboard_settings.dart",
+         root / "flutter/lib/common/widgets/keyboard_shortcuts/reach_keyboard_settings.dart")
+subprocess.run(["git", "apply", str(source_dir / "settings/layout.patch")], cwd=root, check=True)
