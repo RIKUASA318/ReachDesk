@@ -1,47 +1,47 @@
-// The MSI registers one machine-wide shortcut in the Windows Startup folder.
+// Explorer owns approval for the MSI's common shortcut. Each signed-in user
+// can independently opt out of starting the tray from that shortcut.
 using System;
-using System.IO;
 using System.Diagnostics;
-using System.Security.Principal;
+using System.IO;
 using Microsoft.Win32;
 
 internal static class TrayStartup {
     const string Link = "ReachRemote Tray.lnk";
     const string Approval = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
-    // Exit codes returned to the settings page: on, off, absent, write/read failure.
+    const string Settings = @"Software\ReachRemote";
+    const string Preference = "StartTrayAtSignIn";
+
+    static bool DisabledByWindows(RegistryKey hive) {
+        using (var key = hive.OpenSubKey(Approval)) {
+            var state = key == null ? null : key.GetValue(Link) as byte[];
+            return state != null && state.Length > 0 && (state[0] & 1) != 0;
+        }
+    }
+
+    // 0 enabled, 1 disabled for this user, 2 not installed, 3 failure, 4 disabled by Windows.
     internal static int Run(string action) {
         try {
+            if (action != "read" && action != "on" && action != "off" && action != "login") return 3;
             var folder = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup);
             if (!File.Exists(Path.Combine(folder, Link))) return 2;
-            using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) {
-                if (action == "read") {
-                    using (var key = machine.OpenSubKey(Approval)) {
-                        var entry = key == null ? null : key.GetValue(Link) as byte[];
-                        return entry == null || entry.Length == 0 || (entry[0] & 1) == 0 ? 0 : 1;
+            using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (var user = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) {
+                if (DisabledByWindows(machine) || DisabledByWindows(user)) return 4;
+                if (action == "on" || action == "off") {
+                    using (var key = user.CreateSubKey(Settings)) {
+                        key.SetValue(Preference, action == "on" ? 1 : 0, RegistryValueKind.DWord);
                     }
                 }
-                if (action != "on" && action != "off") return 3;
-                using (var identity = WindowsIdentity.GetCurrent()) {
-                    if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) {
-                        var info = new ProcessStartInfo(System.Windows.Forms.Application.ExecutablePath,
-                            "--tray-startup " + action) { UseShellExecute = true, Verb = "runas" };
-                        using (var child = Process.Start(info)) {
-                            child.WaitForExit();
-                            return child.ExitCode;
-                        }
-                    }
+                using (var key = user.OpenSubKey(Settings)) {
+                    if (key != null && Object.Equals(key.GetValue(Preference), 0)) return 1;
                 }
-                using (var key = machine.CreateSubKey(Approval)) {
-                    if (action == "on") {
-                        key.DeleteValue(Link, false);
-                    } else {
-                        var state = new byte[12];
-                        state[0] = 3;
-                        BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc()).CopyTo(state, 4);
-                        key.SetValue(Link, state, RegistryValueKind.Binary);
-                    }
+                if (action == "login") {
+                    string root = AppDomain.CurrentDomain.BaseDirectory;
+                    using (Process.Start(new ProcessStartInfo(Path.Combine(root, "ReachRemote.exe"), "--tray") {
+                        WorkingDirectory = root, UseShellExecute = false
+                    })) {}
                 }
-                return Run("read");
+                return 0;
             }
         } catch (Exception e) {
             Trace.TraceError("Cannot access the ReachDesk startup entry: " + e.Message);

@@ -235,6 +235,8 @@ cn = en.replace('App.Desktop.Shortcut','App.Desktop.ShortcutCN').replace('CA8FB7
 edit(shortcuts, desktop, en+'\n            '+cn)
 edit(shortcuts, '<ComponentRef Id="App.Desktop.Shortcut" />', '<ComponentRef Id="App.Desktop.Shortcut" />\n            <ComponentRef Id="App.Desktop.ShortcutCN" />')
 edit(shortcuts, 'Id="App.StartupFolder.ShortcutTray" Name=', 'Id="App.StartupFolder.ShortcutTray" DisplayResourceDll="[!App.exe]" DisplayResourceId="4101" Name=')
+edit(shortcuts, 'Description="!(loc.SC_Client_Tray_Desc)" Target="[!App.exe]" Arguments="--tray"',
+     'Description="!(loc.SC_Client_Tray_Desc)" Target="[INSTALLFOLDER_INNER]ReachUpdate.exe" Arguments="--tray-startup login"')
 edit(shortcuts, 'Id="App.StartMenu.ShortcutUninstall" Name="!(loc.SC_Uninstall)" Description="!(loc.SC_Uninstall_Desc)" Target="[System6432Folder]msiexec.exe" Arguments="/x [ProductCode]"',
      'Id="App.StartMenu.ShortcutUninstall" Name="!(loc.SC_Uninstall)" Description="!(loc.SC_Uninstall_Desc)" Target="[INSTALLFOLDER_INNER]ReachUpdate.exe" Arguments="--uninstall"')
 for key, value in (('SC_Client','ReachDesk'), ('SC_Client_Desc','ReachDesk'), ('SC_Uninstall','Uninstall ReachDesk'),

@@ -214,11 +214,17 @@ class _StartupRowState extends State<_StartupRow> with WidgetsBindingObserver {
     return _SettingRow(
         ReachSettingIcon.startup,
         title,
-        _settingSwitch(title, status == 0,
-            ready && !busy ? (on) => update(on ? 'on' : 'off') : null),
-        detail: status == null || ready
-            ? 'Start the tray when Windows users sign in.'
-            : 'The Windows startup entry is unavailable.');
+        status == 4
+            ? TextButton(
+                onPressed: () => launchUrlString('ms-settings:startupapps'),
+                child: Text(translate('Open startup settings')))
+            : _settingSwitch(title, status == 0,
+                ready && !busy ? (on) => update(on ? 'on' : 'off') : null),
+        detail: status == 4
+            ? 'This startup entry is disabled in Windows.'
+            : status == null || ready
+                ? 'Start ReachDesk in the tray when you sign in.'
+                : 'The Windows startup entry is unavailable.');
   }
 }
 

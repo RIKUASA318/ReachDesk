@@ -336,10 +336,12 @@ diff --git a/src/lang/cn.rs b/src/lang/cn.rs
 index cf126bf..fb4b51a 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -1,6 +1,31 @@
+@@ -1,6 +1,33 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
++        ("Open startup settings", "打开启动设置"),
++        ("This startup entry is disabled in Windows.", "Windows 已禁用 ReachDesk 的启动项。"),
 +        ("Proxy settings", "代理设置"),
 +        ("Protocol", "协议类型"),
 +        ("Proxy address", "代理地址"),
@@ -368,12 +370,12 @@ index cf126bf..fb4b51a 100644
          ("Start at sign-in", "开机自启动"),
          ("Control center", "控制中心"),
          ("Picture quality", "画质"),
-@@ -22,18 +47,18 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -22,18 +47,19 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Connection duration", "连接时长"),
          ("Return to home", "返回首页"),
          ("Remote control duration", "被控时长"),
 -        ("Start the tray when Windows users sign in.", "登录 Windows 后在托盘中启动 ReachDesk。"),
-+        ("Start the tray when Windows users sign in.", "登录 Windows 时启动 ReachDesk。"),
++        ("Start ReachDesk in the tray when you sign in.", "当前 Windows 账号登录时启动 ReachDesk 托盘。"),
          ("The Windows startup entry is unavailable.", "未找到可用的 Windows 托盘启动项。"),
          ("Startup setting was not changed.", "自启动设置未更改。"),
          ("Prevent idle sleep", "防止电脑自动休眠"),
@@ -394,10 +396,13 @@ diff --git a/src/lang/ja.rs b/src/lang/ja.rs
 index 7c9025c..cf416a0 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -1,6 +1,31 @@
+@@ -1,6 +1,33 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
++        ("Open startup settings", "スタートアップ設定を開く"),
++        ("Start ReachDesk in the tray when you sign in.", "現在の Windows アカウントでサインインしたときにトレイで起動します。"),
++        ("This startup entry is disabled in Windows.", "Windows で ReachDesk のスタートアップが無効になっています。"),
 +        ("Proxy settings", "プロキシ設定"),
 +        ("Protocol", "プロトコル"),
 +        ("Proxy address", "プロキシアドレス"),
