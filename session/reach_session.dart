@@ -229,6 +229,17 @@ class ReachApprovalActions extends StatelessWidget {
   }
 }
 
+/// Gives every menu label the same starting edge, including rows with custom icons.
+class ReachMenuIcon extends StatelessWidget {
+  const ReachMenuIcon(this.icon, {super.key});
+
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox.square(dimension: 20, child: Center(child: icon));
+}
+
 /// Fixed title-bar actions for the active controller session.
 class ReachSessionBar extends StatelessWidget {
   const ReachSessionBar({super.key, required this.label, required this.disconnectLabel,
@@ -244,6 +255,7 @@ class ReachSessionBar extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final itemStyle = ButtonStyle(
+      alignment: AlignmentDirectional.centerStart,
       minimumSize: const MaterialStatePropertyAll(Size(196, 30)),
       visualDensity: VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -270,7 +282,7 @@ class ReachSessionBar extends StatelessWidget {
           ...controls,
           MenuItemButton(
             style: itemStyle.copyWith(foregroundColor: MaterialStatePropertyAll(colors.error)),
-            leadingIcon: const Icon(Icons.logout_rounded),
+            leadingIcon: const ReachMenuIcon(Icon(Icons.logout_rounded)),
             onPressed: onDisconnect,
             child: Text(disconnectLabel),
           ),

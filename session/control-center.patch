@@ -119,7 +119,7 @@ index 75b7dda..aad42ee 100644
      });
    }
 diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
-index f07c210..6729934 100644
+index f07c210..f834e95 100644
 --- a/flutter/lib/desktop/widgets/remote_toolbar.dart
 +++ b/flutter/lib/desktop/widgets/remote_toolbar.dart
 @@ -1715,13 +1715,16 @@ class ScreenAdjustor {
@@ -333,11 +333,11 @@ index f07c210..6729934 100644
 +          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
 +            children: [
 +              if (canSwitch)
-+                SubmenuButton(leadingIcon: const Icon(Icons.monitor_outlined), child: Text(label),
++                SubmenuButton(leadingIcon: const ReachMenuIcon(Icon(Icons.monitor_outlined)), child: Text(label),
 +                    menuChildren: [monitor.buildMonitorSubmenuWidget(context)])
-+              else MenuItemButton(leadingIcon: const Icon(Icons.monitor_outlined), child: Text(label)),
++              else MenuItemButton(leadingIcon: const ReachMenuIcon(Icon(Icons.monitor_outlined)), child: Text(label)),
 +              MenuItemButton(onPressed: canSwitch ? _MonitorCycle(id, ffi).next : null,
-+                leadingIcon: const Icon(Icons.switch_video_outlined),
++                leadingIcon: const ReachMenuIcon(Icon(Icons.switch_video_outlined)),
 +                trailingIcon: Text(ShortcutDisplay.formatFor(kShortcutActionSwitchDisplayNext) ?? ''),
 +                child: Text(translate('Next display'))),
 +            ]);
@@ -361,10 +361,11 @@ index f07c210..6729934 100644
 -        entry(_ChatMenu(id: id, ffi: ffi)),
 -        entry(_VoiceCallMenu(id: id, ffi: ffi)),
 +        entry(_ControlMenu(id: id, ffi: ffi, state: state)),
-+        SubmenuButton(leadingIcon: const Icon(Icons.more_horiz), child: Text(translate('More')),
++        SubmenuButton(leadingIcon: const ReachMenuIcon(Icon(Icons.more_horiz)), child: Text(translate('More')),
 +          menuChildren: [entry(_ChatMenu(id: id, ffi: ffi)), entry(_VoiceCallMenu(id: id, ffi: ffi))]),
          const Divider(height: 1),
-         MenuItemButton(leadingIcon: const Icon(Icons.fullscreen),
+-        MenuItemButton(leadingIcon: const Icon(Icons.fullscreen),
++        MenuItemButton(leadingIcon: const ReachMenuIcon(Icon(Icons.fullscreen)),
 +            trailingIcon: Text(ShortcutDisplay.formatFor(kShortcutActionToggleFullscreen) ?? ''),
              onPressed: () => stateGlobal.setFullscreen(!stateGlobal.fullscreen.value),
              child: Text(translate('Fullscreen'))),
@@ -372,6 +373,15 @@ index f07c210..6729934 100644
        ],
      );
    }
+@@ -3101,7 +3168,7 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
+         );
+     if (_ReachMenuEntry.of(context)) {
+       return MenuItemButton(onPressed: widget.onPressed,
+-          leadingIcon: CircleAvatar(radius: 11, backgroundColor: widget.color, child: icon),
++          leadingIcon: ReachMenuIcon(CircleAvatar(radius: 9, backgroundColor: widget.color, child: icon)),
+           child: Text(translate(widget.tooltip)));
+     }
+     var button = SizedBox(
 @@ -3190,11 +3257,20 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
            height: _ToolbarTheme.buttonSize,
          );
@@ -387,7 +397,7 @@ index f07c210..6729934 100644
 +      };
        return SubmenuButton(
 -        leadingIcon: CircleAvatar(radius: 11, backgroundColor: widget.color, child: icon),
-+        leadingIcon: Icon(symbol),
++        leadingIcon: ReachMenuIcon(Icon(symbol)),
          menuChildren: widget.menuChildrenGetter(this)
              .map((e) => _buildPointerTrackWidget(e, widget.ffi)).toList(),
 -        child: Text(translate(widget.tooltip)),
