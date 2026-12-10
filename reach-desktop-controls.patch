@@ -86,7 +86,7 @@ diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/deskto
              ])),
              const Divider(height: 1),
              item(translate('Settings'), Icons.settings_outlined, section != null,
-@@ -441,13 +447,24 @@
+@@ -441,14 +447,22 @@
                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
 -                    Padding(padding: const EdgeInsets.all(20), child: Wrap(spacing: 12, children: [
 -                      ChoiceChip(label: Text(translate('Connection history')), selected: !showFavorites && !showDirectory,
@@ -117,10 +117,11 @@ diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/deskto
 +                        translateLabel: (key) => translate(key),
 +                      );
 +                    }),
-                     if (_directory.status == DirectoryStatus.publicService)
-                       Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                         child: Text(translate('This server does not share an account device list.'))),
-@@ -455,8 +472,8 @@
+-                    if (_directory.status == DirectoryStatus.publicService)
+-                      Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+-                        child: Text(translate('This server does not share an account device list.'))),
+                     if (_directory.status == DirectoryStatus.unavailable)
+@@ -455,8 +469,8 @@
                        Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
                          child: TextButton(onPressed: _directory.refresh,
                            child: Text(translate('Account devices unavailable. Retry')))),
