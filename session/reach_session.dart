@@ -370,6 +370,10 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
   Widget build(BuildContext context) {
     final tr = widget.translateLabel;
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final secondary = dark ? Colors.white70 : const Color(0xff646b76);
+    final signal = dark ? _mint : const Color(0xff00a98e);
+    final danger = dark ? theme.colorScheme.error : const Color(0xffcf2626);
     final open = _devices.isNotEmpty && _expanded;
     final title = tr('This computer is being controlled');
     final elapsed = _devices.isEmpty ? '' : _elapsed(
@@ -381,50 +385,72 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
       Expanded(child: IndexedStack(index: open ? 1 : 0, sizing: StackFit.expand, children: [
         widget.home,
         if (open) ColoredBox(
-          color: theme.scaffoldBackgroundColor,
+          color: dark ? theme.scaffoldBackgroundColor : const Color(0xfffaf9fa),
           child: SafeArea(child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(child: Align(
-                alignment: const Alignment(0, -.22),
+                alignment: const Alignment(0, -.36),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
+                  constraints: const BoxConstraints(maxWidth: 634),
                   child: SingleChildScrollView(child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Icon(Icons.circle, size: 12, color: _accent(context)),
-                      const SizedBox(width: 10),
+                      Icon(Icons.circle, size: 18, color: signal),
+                      const SizedBox(width: 14),
                       Flexible(child: Text(tr('Remote assistance in progress'),
-                          style: theme.textTheme.titleMedium)),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontSize: 23, height: 1.25, fontWeight: FontWeight.w600))),
                     ]),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 26),
                     Text(_devices.length == 1
                         ? tr('{} is controlling this computer').replaceFirst('{}', _devices.first.label)
                         : tr('Connected devices: {}').replaceFirst('{}', '${_devices.length}'),
-                        style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                            fontSize: 39, height: 1.2, fontWeight: FontWeight.w700)),
                     for (final device in _devices) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 24),
                       if (_devices.length > 1)
                         Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(device.label)),
-                      Container(width: double.infinity,
-                        decoration: BoxDecoration(border: Border.all(color: theme.dividerColor),
-                          borderRadius: BorderRadius.circular(8)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        child: Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center,
+                      Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          border: Border.all(color: dark ? theme.dividerColor : const Color(0xffbec2ca)),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+                        child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 14, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             ExcludeSemantics(child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.desktop_windows_outlined, size: 18),
+                              const Icon(Icons.desktop_windows_outlined, size: 36),
                               Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
-                                child: Icon(Icons.more_horiz, size: 16, color: _accent(context))),
-                              const Icon(Icons.desktop_windows_outlined, size: 18),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  for (var i = 0; i < 7; i++)
+                                    Padding(padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                                      child: DecoratedBox(decoration: BoxDecoration(
+                                          shape: BoxShape.circle, color: signal),
+                                        child: const SizedBox.square(dimension: 4))),
+                                ])),
+                              const Icon(Icons.desktop_windows_outlined, size: 36),
+                              const SizedBox(width: 22),
+                              SizedBox(height: 37, child: VerticalDivider(width: 1, color: secondary.withOpacity(.45))),
                             ])),
-                            Text(tr('Connection duration')),
-                            Text(_elapsed(device.seconds), style: theme.textTheme.titleMedium?.copyWith(
-                              fontFeatures: const [FontFeature.tabularFigures()])),
+                            Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                              Text(tr('Connection duration'), style: theme.textTheme.bodyLarge?.copyWith(
+                                fontSize: 19, color: secondary, fontWeight: FontWeight.w600)),
+                              Text(_elapsed(device.seconds), style: theme.textTheme.titleLarge?.copyWith(
+                                fontSize: 32, height: 1.2, fontWeight: FontWeight.w600,
+                                fontFeatures: const [FontFeature.tabularFigures()])),
+                            ]),
                             OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error,
-                                  side: BorderSide(color: theme.colorScheme.error)),
-                              icon: const Icon(Icons.link_off, size: 17),
+                              style: OutlinedButton.styleFrom(foregroundColor: danger,
+                                side: BorderSide(color: danger), minimumSize: const Size(0, 40),
+                                padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 6),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                visualDensity: VisualDensity.standard,
+                                textStyle: theme.textTheme.labelLarge?.copyWith(fontSize: 19, fontWeight: FontWeight.w600)),
+                              icon: const Icon(Icons.link_off, size: 21),
                               label: Text(tr('Disconnect')),
                               onPressed: device.connections.isEmpty ? null :
                                   () => widget.onDisconnect(device.connections),
@@ -435,6 +461,8 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
                 ),
               )),
               Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: secondary,
+                    textStyle: theme.textTheme.labelLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
                 onPressed: () => setState(() => _expanded = false),
                 icon: const Icon(Icons.expand_more), label: Text(tr('Collapse session view')))),
             ]),
