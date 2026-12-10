@@ -1,5 +1,6 @@
 """Check installer language handoff and live client translation on a disposable Windows desktop."""
 import ctypes
+import os
 import subprocess
 
 import psutil
@@ -94,8 +95,22 @@ general = find_label("Theme", embedded=True).top_level_parent()
 assert not any("Pause incoming" in c.window_text() for c in general.descendants())
 general.capture_as_image().save("reach-general.png")
 activate("Security")
-security = find_label("Manage authorized computers", embedded=True).top_level_parent()
-security.capture_as_image().save("reach-security.png")
+if int(os.environ["SOURCE_BUILD"]) >= 44:
+    security = find_label("Connection approval", embedded=True).top_level_parent()
+    security.capture_as_image().save("reach-security.png")
+    # Management now lives in the Advanced security disclosure.
+    mouse.scroll(coords=scroll_at, wheel_dist=-9)
+    wait_until(10, .25, lambda: any("Advanced security" in el.window_text()
+                                     for el in security.descendants()))
+    advanced = next(el for el in security.descendants()
+                    if "Advanced security" in el.window_text()
+                    and el.element_info.control_type == "Button")
+    advanced.click_input()
+    mouse.scroll(coords=scroll_at, wheel_dist=-2)
+    find_label("Manage authorized computers", embedded=True)
+else:
+    security = find_label("Manage authorized computers", embedded=True).top_level_parent()
+    security.capture_as_image().save("reach-security.png")
 activate("About")
 find_label("Client version", embedded=True)
 # Leave the CI desktop ready for a new user-interface process in the Chinese smoke suite.
