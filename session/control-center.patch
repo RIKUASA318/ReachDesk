@@ -117,7 +117,7 @@ index 75b7dda..3cc3bae 100644
 +      );
      });
    }
-
+ 
 diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
 index f07c210..f834e95 100644
 --- a/flutter/lib/desktop/widgets/remote_toolbar.dart
@@ -422,7 +422,7 @@ index 10b34c2..6cffdaa 100644
          {
 @@ -2870,6 +2874,15 @@ fn verified_update_artifact_for_release_page_url(
  }
-
+ 
  pub fn main_set_common(_key: String, _value: String) {
 +    #[cfg(windows)]
 +    if _key == "reach-end-desktop" {
