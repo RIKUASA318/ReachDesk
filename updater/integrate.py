@@ -191,6 +191,7 @@ for module, destination in (
     ("reach_apps.rs", "src"),
     ("reach_device_ownership.dart", "flutter/lib/models"),
     ("reach_device_directory.dart", "flutter/lib/models"),
+    ("reach_device_toolbar.dart", "flutter/lib/desktop/widgets"),
     ("reach_quick_apps.dart", "flutter/lib/desktop/widgets"),
     ("reach_device_ownership_test.dart", "flutter/test"),
 ):

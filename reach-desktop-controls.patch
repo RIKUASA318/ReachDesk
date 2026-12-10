@@ -38,18 +38,19 @@ index fd39cfb..6ae6529 100644
                  offstage: !block.value,
                  child: Container(
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index 79b0f67..09c49f9 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
-@@ -8,6 +8,7 @@ import 'dart:math';
+@@ -7,7 +7,9 @@
+ import 'dart:math';
  import '../../models/reach_device_directory.dart';
  import '../widgets/reach_quick_apps.dart';
++import '../widgets/reach_device_toolbar.dart';
  import '../../common/widgets/peers_view.dart';
 +import '../../common/widgets/peer_card.dart' show PeerUiType, peerCardUiType;
  
  import 'package:flutter/material.dart';
  import 'package:flutter/services.dart';
-@@ -238,6 +239,10 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -238,6 +240,10 @@
      if (widget.localPane != null) {
        _directory.addListener(_onDirectoryChanged);
        _directory.start();
@@ -60,7 +61,7 @@ index 79b0f67..09c49f9 100644
      }
      if (widget.localPane != null) {
        WidgetsBinding.instance.addPostFrameCallback((_) {
-@@ -402,10 +407,13 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -402,10 +408,13 @@
            child: Text(name, style: theme.textTheme.labelMedium));
        return Row(children: [
          Container(
@@ -75,7 +76,7 @@ index 79b0f67..09c49f9 100644
                group(translate('My devices')),
                for (final peer in peers)
                  item(deviceName(peer), Icons.desktop_windows_outlined,
-@@ -416,9 +424,6 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -416,9 +425,6 @@
                  }),
                item(translate('All devices'), Icons.grid_view, section == null && panel == 'all',
                    () => navigate('all')),
@@ -85,23 +86,41 @@ index 79b0f67..09c49f9 100644
              ])),
              const Divider(height: 1),
              item(translate('Settings'), Icons.settings_outlined, section != null,
-@@ -447,6 +452,15 @@ class _ConnectionPageState extends State<ConnectionPage>
-                       if (snapshot.data == false)
-                         ChoiceChip(label: Text(translate('Directory')), selected: showDirectory,
-                             onSelected: (_) => setState(() { showDirectory = true; showFavorites = false; })),
-+                      if (!showDirectory) Obx(() => IconButton(
-+                        tooltip: translate(peerCardUiType.value == PeerUiType.grid ? 'List' : 'Big tiles'),
-+                        icon: Icon(peerCardUiType.value == PeerUiType.grid ? Icons.view_list_rounded : Icons.grid_view_rounded),
-+                        onPressed: isOptionFixed(kOptionPeerCardUiType) ? null : () {
-+                          final next = peerCardUiType.value == PeerUiType.grid ? PeerUiType.list : PeerUiType.grid;
+@@ -441,13 +447,24 @@
+                   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+-                    Padding(padding: const EdgeInsets.all(20), child: Wrap(spacing: 12, children: [
+-                      ChoiceChip(label: Text(translate('Connection history')), selected: !showFavorites && !showDirectory,
+-                        onSelected: (_) => setState(() { showDirectory = false; showFavorites = false; })),
+-                      ChoiceChip(label: Text(translate('Favorites')), selected: showFavorites,
+-                        onSelected: (_) => setState(() { showDirectory = false; showFavorites = true; })),
+-                      if (snapshot.data == false)
+-                        ChoiceChip(label: Text(translate('Directory')), selected: showDirectory,
+-                            onSelected: (_) => setState(() { showDirectory = true; showFavorites = false; })),
+-                    ])),
++                    Obx(() {
++                      final layout = peerCardUiType.value;
++                      return ReachDeviceToolbar(
++                        section: showDirectory ? ReachDeviceSection.directory :
++                            showFavorites ? ReachDeviceSection.favorites : ReachDeviceSection.history,
++                        hasDirectory: snapshot.data == false,
++                        onSectionChanged: (section) => setState(() {
++                          showFavorites = section == ReachDeviceSection.favorites;
++                          showDirectory = section == ReachDeviceSection.directory;
++                        }),
++                        isGrid: layout == PeerUiType.tile ? null : layout == PeerUiType.grid,
++                        onLayoutChanged: isOptionFixed(kOptionPeerCardUiType) ? null : (grid) {
++                          final next = grid ? PeerUiType.grid : PeerUiType.list;
++                          if (next == layout) return;
 +                          peerCardUiType.value = next;
 +                          bind.setLocalFlutterOption(k: kOptionPeerCardUiType, v: next.index.toString());
 +                        },
-+                      )),
-                     ])),
++                        translateLabel: (key) => translate(key),
++                      );
++                    }),
                      if (_directory.status == DirectoryStatus.publicService)
                        Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-@@ -455,8 +469,8 @@ class _ConnectionPageState extends State<ConnectionPage>
+                         child: Text(translate('This server does not share an account device list.'))),
+@@ -455,8 +472,8 @@
                        Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
                          child: TextButton(onPressed: _directory.refresh,
                            child: Text(translate('Account devices unavailable. Retry')))),
