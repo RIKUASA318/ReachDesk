@@ -100,6 +100,29 @@ void main() {
     expect([opened, disconnected], [2, 2]);
   });
 
+  testWidgets('latency tooltip follows measured RTT and expires independently of the session', (tester) async {
+    int? rtt;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachHostStatus(
+      translateLabel: (s) => s,
+      readDevices: () async => '[{"id":"1","name":"Laptop","seconds":1,"rtt_ms":$rtt}]',
+      onSessionStart: () async {}, onDisconnect: (_) async {}, home: const SizedBox(),
+    ))));
+    await tester.pump();
+    expect(find.byTooltip('Measuring round-trip latency'), findsOneWidget);
+    for (final (value, level) in [(0, 'Low'), (79, 'Low'), (80, 'Medium'), (179, 'Medium'), (180, 'High')]) {
+      rtt = value;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.byTooltip('Round-trip latency $value ms · $level'), findsOneWidget);
+    }
+    rtt = null;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.byTooltip('Measuring round-trip latency'), findsOneWidget);
+    expect(find.text('Laptop is controlling this computer'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('approved devices open the status page once and disconnect returns home', (tester) async {
     var peers = '[]';
     var openings = 0;

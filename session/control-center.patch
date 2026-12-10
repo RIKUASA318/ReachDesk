@@ -466,10 +466,10 @@ index 555707a..6a1833d 100644
                  } else if name == "temporary-password" {
                      value = Some(password::temporary_password());
 diff --git a/src/lang/cn.rs b/src/lang/cn.rs
-index 0d5cc9a..5ed5631 100644
+index 0d5cc9a..cf126bf 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -2,6 +2,22 @@ lazy_static::lazy_static! {
+@@ -2,6 +2,26 @@ lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
          ("Start at sign-in", "开机自启动"),
@@ -481,6 +481,10 @@ index 0d5cc9a..5ed5631 100644
 +        ("Next display", "切换下一个屏幕"),
 +        ("End remote control", "退出远控"),
 +        ("{} is controlling this computer", "{} 正在控制这台电脑"),
++        ("Measuring round-trip latency", "正在测量往返延迟"),
++        ("Round-trip latency {} ms · Low", "往返延迟 {} ms · 低"),
++        ("Round-trip latency {} ms · Medium", "往返延迟 {} ms · 中"),
++        ("Round-trip latency {} ms · High", "往返延迟 {} ms · 高"),
 +        ("Remote assistance in progress", "远程协助中"),
 +        ("Collapse session view", "收起"),
 +        ("This computer is being controlled", "本机被控中"),
@@ -493,10 +497,10 @@ index 0d5cc9a..5ed5631 100644
          ("The Windows startup entry is unavailable.", "未找到可用的 Windows 托盘启动项。"),
          ("Startup setting was not changed.", "自启动设置未更改。"),
 diff --git a/src/lang/ja.rs b/src/lang/ja.rs
-index 0279932..9062ae7 100644
+index 0279932..7c9025c 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -2,6 +2,22 @@ lazy_static::lazy_static! {
+@@ -2,6 +2,26 @@ lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
          ("Start at sign-in", "ログイン時に起動"),
@@ -508,6 +512,10 @@ index 0279932..9062ae7 100644
 +        ("Next display", "次の画面に切り替える"),
 +        ("End remote control", "遠隔操作を終了"),
 +        ("{} is controlling this computer", "{} がこのパソコンを遠隔操作しています"),
++        ("Measuring round-trip latency", "往復遅延を計測中"),
++        ("Round-trip latency {} ms · Low", "往復遅延 {} ms・低"),
++        ("Round-trip latency {} ms · Medium", "往復遅延 {} ms・中"),
++        ("Round-trip latency {} ms · High", "往復遅延 {} ms・高"),
 +        ("Remote assistance in progress", "リモートサポート中"),
 +        ("Collapse session view", "折りたたむ"),
 +        ("This computer is being controlled", "このパソコンは遠隔操作中です"),
@@ -520,7 +528,7 @@ index 0279932..9062ae7 100644
          ("The Windows startup entry is unavailable.", "Windows のトレイ起動項目を利用できません。"),
          ("Startup setting was not changed.", "起動設定は変更されませんでした。"),
 diff --git a/src/server/connection.rs b/src/server/connection.rs
-index 6510982..7523f10 100644
+index 6510982..ef21dd3 100644
 --- a/src/server/connection.rs
 +++ b/src/server/connection.rs
 @@ -1233,6 +1233,10 @@ impl Connection<'_> {
@@ -534,24 +542,44 @@ index 6510982..7523f10 100644
                          ipc::Data::Close => {
                              conn.send_before_close(crate::common::make_privacy_mode_msg(
                                  back_notification::PrivacyModeState::PrvOnByOther,
-@@ -7234,7 +7238,35 @@ pub fn get_control_permission_state(
+@@ -3382,6 +3386,15 @@ impl Connection<'_> {
+                         .unwrap()
+                         .user_network_delay(self.inner.id(), new_delay);
+                     self.network_delay = new_delay;
++                    #[cfg(windows)]
++                    if self.is_authed_remote_conn() {
++                        if let Some(conn) = AUTHED_CONNS.lock().unwrap().iter_mut()
++                            .find(|c| c.conn_id == self.inner.id()) {
++                            let now = Instant::now();
++                            conn.rtt_samples.retain(|(at, _)| now.duration_since(*at) < HOST_RTT_WINDOW);
++                            conn.rtt_samples.push_back((now, new_delay));
++                        }
++                    }
+                 }
+             }
+         } else if let Some(message::Union::SwitchSidesResponse(_s)) = msg.union {
+@@ -7234,7 +7247,40 @@ pub fn get_control_permission_state(
      }
  }
  
++const HOST_RTT_WINDOW: Duration = Duration::from_secs(5);
++
 +pub fn active_desktop_devices() -> String {
 +    let connections = AUTHED_CONNS.lock().unwrap();
++    let now = Instant::now();
 +    let mut devices = std::collections::BTreeMap::new();
 +    for conn in connections.iter().filter(|c| c.conn_type == AuthConnType::Remote) {
-+        let key = &conn.session_key;
-+        let entry = devices.entry(&key.peer_id).or_insert((&key.name, conn.started, Vec::new()));
-+        entry.2.push(conn.conn_id);
-+        if conn.started < entry.1 {
-+            entry.0 = &key.name;
-+            entry.1 = conn.started;
-+        }
++        devices.entry(&conn.session_key.peer_id).or_insert_with(Vec::new).push(conn);
 +    }
-+    let rows: Vec<_> = devices.into_iter().map(|(id, (name, start, connections))| {
-+        json!({"id": id, "name": name, "connections": connections, "seconds": start.elapsed().as_secs()})
++    let rows: Vec<_> = devices.into_iter().map(|(id, sessions)| {
++        let oldest = sessions.iter().min_by_key(|c| c.started).unwrap();
++        let ids: Vec<_> = sessions.iter().map(|c| c.conn_id).collect();
++        let (sum, count) = sessions.iter().flat_map(|c| c.rtt_samples.iter())
++            .filter(|(at, _)| now.duration_since(*at) < HOST_RTT_WINDOW)
++            .fold((0u64, 0u64), |(sum, count), (_, ms)| (sum + u64::from(*ms), count + 1));
++        let rtt = (sum + count / 2).checked_div(count);
++        json!({"id": id, "name": oldest.session_key.name, "connections": ids,
++               "seconds": oldest.started.elapsed().as_secs(), "rtt_ms": rtt})
 +    }).collect();
 +    serde_json::Value::Array(rows).to_string()
 +}
@@ -566,22 +594,25 @@ index 6510982..7523f10 100644
 +}
 +
  pub struct AuthedConn {
++    rtt_samples: std::collections::VecDeque<(Instant, u32)>,
 +    started: Instant,
      pub conn_id: i32,
      pub conn_type: AuthConnType,
      pub session_key: SessionKey,
-@@ -7295,6 +7327,7 @@ mod raii {
+@@ -7295,6 +7341,8 @@ mod raii {
                  && crate::is_support_remote_print(&lr.version)
                  && lr.my_platform == hbb_common::whoami::Platform::Windows.to_string();
              AUTHED_CONNS.lock().unwrap().push(AuthedConn {
++                rtt_samples: Default::default(),
 +                started: Instant::now(),
                  conn_id,
                  conn_type,
                  session_key,
-@@ -8346,6 +8379,7 @@ mod test {
+@@ -8346,6 +8394,8 @@ mod test {
              session_id,
          };
          let conn = |conn_id, conn_type, session_key| AuthedConn {
++            rtt_samples: Default::default(),
 +            started: Instant::now(),
              conn_id,
              conn_type,

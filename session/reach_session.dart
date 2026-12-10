@@ -338,7 +338,7 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
       if (raw.isEmpty) throw const FormatException('Missing session snapshot');
       final devices = (jsonDecode(raw) as List)
           .map((row) => _HostPeer(row['id'], row['name'], row['seconds'],
-              List<int>.from(row['connections'] ?? const []))).toList();
+              List<int>.from(row['connections'] ?? const []), row['rtt_ms'] as int?)).toList();
       _missedReads = 0;
       if (_devices.isEmpty && devices.isEmpty) return;
       final started = _devices.isEmpty && devices.isNotEmpty;
@@ -421,20 +421,8 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
                         child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 14, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            ExcludeSemantics(child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.desktop_windows_outlined, size: 36),
-                              Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  for (var i = 0; i < 7; i++)
-                                    Padding(padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                                      child: DecoratedBox(decoration: BoxDecoration(
-                                          shape: BoxShape.circle, color: signal),
-                                        child: const SizedBox.square(dimension: 4))),
-                                ])),
-                              const Icon(Icons.desktop_windows_outlined, size: 36),
-                              const SizedBox(width: 22),
-                              SizedBox(height: 37, child: VerticalDivider(width: 1, color: secondary.withOpacity(.45))),
-                            ])),
+                            _LatencyLink(rtt: device.rtt, translateLabel: tr,
+                                normal: signal, divider: secondary.withOpacity(.45)),
                             Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
                               Text(tr('Connection duration'), style: theme.textTheme.bodyLarge?.copyWith(
                                 fontSize: 19, color: secondary, fontWeight: FontWeight.w600)),
@@ -473,11 +461,47 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
   }
 }
 
+class _LatencyLink extends StatelessWidget {
+  const _LatencyLink({required this.rtt, required this.translateLabel,
+      required this.normal, required this.divider});
+
+  final int? rtt;
+  final String Function(String) translateLabel;
+  final Color normal, divider;
+
+  @override
+  Widget build(BuildContext context) {
+    final (key, color) = switch (rtt) {
+      null => ('Measuring round-trip latency', Theme.of(context).disabledColor),
+      < 80 => ('Round-trip latency {} ms · Low', normal),
+      < 180 => ('Round-trip latency {} ms · Medium', const Color(0xffc68b00)),
+      _ => ('Round-trip latency {} ms · High', Theme.of(context).colorScheme.error),
+    };
+    return Tooltip(
+      message: translateLabel(key).replaceFirst('{}', '$rtt'),
+      child: ExcludeSemantics(child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.desktop_windows_outlined, size: 36),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < 7; i++)
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+                  child: const SizedBox.square(dimension: 4))),
+          ])),
+        const Icon(Icons.desktop_windows_outlined, size: 36),
+        const SizedBox(width: 22),
+        SizedBox(height: 37, child: VerticalDivider(width: 1, color: divider)),
+      ])),
+    );
+  }
+}
+
 class _HostPeer {
-  const _HostPeer(this.id, this.name, this.seconds, this.connections);
+  const _HostPeer(this.id, this.name, this.seconds, this.connections, this.rtt);
   final String id, name;
   final int seconds;
   final List<int> connections;
+  final int? rtt;
   String get label => name.isEmpty ? id : name;
 }
 
