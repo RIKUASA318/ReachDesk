@@ -1,0 +1,500 @@
+diff --git a/flutter/lib/common/widgets/dialog.dart b/flutter/lib/common/widgets/dialog.dart
+index b51e370..391607e 100644
+--- a/flutter/lib/common/widgets/dialog.dart
++++ b/flutter/lib/common/widgets/dialog.dart
+@@ -1842,21 +1842,24 @@ void showConfirmSwitchSidesDialog(
+   });
+ }
+ 
++Future<bool> restrictQualityOnRelay(String id) async {
++  if (!await bind.mainIsUsingPublicServer()) return false;
++  try {
++    return ConnectionTypeState.find(id).direct.value != ConnectionType.strDirect;
++  } catch (_) {
++    return true;
++  }
++}
++
+ customImageQualityDialog(SessionID sessionId, String id, FFI ffi) async {
+   double initQuality = kDefaultQuality;
+   double initFps = kDefaultFps;
+   bool qualitySet = false;
+   bool fpsSet = false;
+ 
+-  bool? direct;
+-  try {
+-    direct =
+-        ConnectionTypeState.find(id).direct.value == ConnectionType.strDirect;
+-  } catch (_) {}
+-  bool hideFps = (await bind.mainIsUsingPublicServer() && direct != true) ||
+-      versionCmp(ffi.ffiModel.pi.version, '1.2.0') < 0;
+-  bool hideMoreQuality =
+-      (await bind.mainIsUsingPublicServer() && direct != true) ||
++  final limited = await restrictQualityOnRelay(id);
++  final hideFps = limited || versionCmp(ffi.ffiModel.pi.version, '1.2.0') < 0;
++  bool hideMoreQuality = limited ||
+           versionCmp(ffi.ffiModel.pi.version, '1.2.2') < 0;
+ 
+   setCustomValues({double? quality, double? fps}) async {
+diff --git a/flutter/lib/common/widgets/toolbar.dart b/flutter/lib/common/widgets/toolbar.dart
+index 179d9ee..6769847 100644
+--- a/flutter/lib/common/widgets/toolbar.dart
++++ b/flutter/lib/common/widgets/toolbar.dart
+@@ -195,13 +195,16 @@ class TRadioMenu<T> {
+       this.actionId});
+ }
+ 
++enum ReachToggleGroup { window, audio, security, quality }
++
+ class TToggleMenu {
++  final ReachToggleGroup group;
+   final Widget child;
+   final bool value;
+   final ValueChanged<bool?>? onChanged;
+   final String? actionId;
+   TToggleMenu(
+-      {required this.child,
++      {this.group = ReachToggleGroup.window, required this.child,
+       required this.value,
+       required this.onChanged,
+       this.actionId});
+@@ -1095,6 +1098,7 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
+         bind.sessionGetToggleOptionSync(sessionId: sessionId, arg: option);
+     v.add(TToggleMenu(
+         value: value,
++        group: ReachToggleGroup.audio,
+         actionId: kShortcutActionToggleMute,
+         onChanged: (value) {
+           if (value == null) return;
+@@ -1155,6 +1159,7 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
+     final value =
+         bind.sessionGetToggleOptionSync(sessionId: sessionId, arg: option);
+     v.add(TToggleMenu(
++        group: ReachToggleGroup.security,
+         value: value,
+         actionId: kShortcutActionToggleLockAfterSessionEnd,
+         onChanged: enabled
+@@ -1209,6 +1214,7 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
+         bind.sessionGetToggleOptionSync(sessionId: sessionId, arg: option);
+     v.add(TToggleMenu(
+         value: value,
++        group: ReachToggleGroup.quality,
+         actionId: kShortcutActionToggleTrueColor,
+         onChanged: (value) async {
+           if (value == null) return;
+diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
+index 75b7dda..aad42ee 100644
+--- a/flutter/lib/desktop/pages/connection_page.dart
++++ b/flutter/lib/desktop/pages/connection_page.dart
+@@ -1,6 +1,7 @@
+ // main window right pane
+ 
+ import 'dart:async';
++import '../../common/widgets/reach_session.dart';
+ import 'desktop_setting_page.dart';
+ import 'desktop_tab_page.dart';
+ import 'dart:convert';
+@@ -437,7 +438,12 @@ class _ConnectionPageState extends State<ConnectionPage>
+             side: BorderSide(color: theme.dividerColor.withOpacity(.15)),
+           ),
+           clipBehavior: Clip.antiAlias,
+-          child: section != null
++          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
++            if (isWindows && !bind.isOutgoingOnly())
++              ReachHostStatus(label: translate('Remote control duration'),
++                readSeconds: () async => int.tryParse(await bind.mainGetCommon(
++                    key: 'reach-active-desktop-seconds'))),
++            Expanded(child: section != null
+             ? DesktopSettingPage(initialTabkey: section, embedded: true)
+             : panel == 'all' ? FutureBuilder<bool>(
+                 future: publicServer,
+@@ -474,7 +480,8 @@ class _ConnectionPageState extends State<ConnectionPage>
+                   ]);
+                 })
+             : panel == 'device' && selected != null ? devicePanel(selected)
+-            : buildReachAssistance(context, compact))),
++            : buildReachAssistance(context, compact)),
++          ]))),
+       ]);
+     });
+   }
+diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
+index f07c210..236864f 100644
+--- a/flutter/lib/desktop/widgets/remote_toolbar.dart
++++ b/flutter/lib/desktop/widgets/remote_toolbar.dart
+@@ -1715,13 +1715,16 @@ class ScreenAdjustor {
+   }
+ }
+ 
++enum _DisplaySection { all, quality, window, audio, security }
++
+ class _DisplayMenu extends StatefulWidget {
++  final _DisplaySection section;
+   final String id;
+   final FFI ffi;
+   final ToolbarState state;
+   final Function(bool) setFullscreen;
+   const _DisplayMenu(
+-      {required this.id,
++      {this.section = _DisplaySection.all, required this.id,
+       required this.ffi,
+       required this.state,
+       required this.setFullscreen});
+@@ -1748,6 +1751,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+   @override
+   void initState() {
+     super.initState();
++    if (widget.section != _DisplaySection.all && widget.section != _DisplaySection.window) return;
+     // Initialize custom percent from stored option once
+     WidgetsBinding.instance.addPostFrameCallback((_) async {
+       try {
+@@ -1763,28 +1767,39 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+   Widget build(BuildContext context) {
+     final colorScheme = Theme.of(context).colorScheme;
+     menuChildrenGetter(_IconSubmenuButtonState state) {
++      final section = widget.section;
++      if (section == _DisplaySection.quality) return <Widget>[
++        imageQuality(flat: true), frameRatePresets(), toggles(group: ReachToggleGroup.quality), codec(),
++      ];
++      if (section == _DisplaySection.audio) return <Widget>[toggles(group: ReachToggleGroup.audio)];
+       final menuChildren = <Widget>[
+-        _screenAdjustor.adjustWindow(context),
+-        viewStyle(customPercent: _customPercent),
+-        scrollStyle(state, colorScheme),
+-        imageQuality(),
+-        codec(),
+-        if (ffi.connType == ConnType.defaultConn)
+-          _ResolutionsMenu(
+-            id: widget.id,
+-            ffi: widget.ffi,
+-            screenAdjustor: _screenAdjustor,
+-          ),
+-        if (showVirtualDisplayMenu(ffi) && ffi.connType == ConnType.defaultConn)
+-          _SubmenuButton(
+-            ffi: widget.ffi,
+-            menuChildren: getVirtualDisplayMenuChildren(ffi, id, null),
+-            child: Text(translate("Virtual display")),
+-          ),
+-        if (ffi.connType == ConnType.defaultConn) cursorToggles(),
+-        Divider(),
+-        toggles(),
++        if (section != _DisplaySection.security) ...[
++          _screenAdjustor.adjustWindow(context),
++          viewStyle(customPercent: _customPercent),
++          scrollStyle(state, colorScheme),
++          if (section == _DisplaySection.all) ...[imageQuality(), codec()],
++          if (ffi.connType == ConnType.defaultConn)
++            _ResolutionsMenu(
++              id: widget.id,
++              ffi: widget.ffi,
++              screenAdjustor: _screenAdjustor,
++            ),
++          if (showVirtualDisplayMenu(ffi) && ffi.connType == ConnType.defaultConn)
++            _SubmenuButton(
++              ffi: widget.ffi,
++              menuChildren: getVirtualDisplayMenuChildren(ffi, id, null),
++              child: Text(translate("Virtual display")),
++            ),
++          if (ffi.connType == ConnType.defaultConn) cursorToggles(),
++          Divider(),
++        ],
++        toggles(group: switch (section) {
++          _DisplaySection.window => ReachToggleGroup.window,
++          _DisplaySection.security => ReachToggleGroup.security,
++          _ => null,
++        }),
+       ];
++      if (section == _DisplaySection.window) return menuChildren;
+       // privacy mode
+       final privacyModeState = PrivacyModeState.find(id);
+       if (ffi.connType == ConnType.defaultConn &&
+@@ -1818,7 +1833,13 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+     }
+ 
+     return _IconSubmenuButton(
+-      tooltip: 'Display Settings',
++      tooltip: switch (widget.section) {
++        _DisplaySection.quality => 'Picture quality',
++        _DisplaySection.window => 'Window',
++        _DisplaySection.audio => 'Audio',
++        _DisplaySection.security => 'Security',
++        _ => 'Display Settings',
++      },
+       svg: "assets/display.svg",
+       ffi: widget.ffi,
+       color: _ToolbarTheme.blueColor,
+@@ -1970,23 +1991,46 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+     });
+   }
+ 
+-  imageQuality() {
++  Widget frameRatePresets() {
++    return futureBuilder(future: () async {
++      if (versionCmp(pi.version, '1.2.0') < 0 || await restrictQualityOnRelay(id)) {
++        return null;
++      }
++      final quality = await bind.sessionGetImageQuality(sessionId: ffi.sessionId);
++      if (quality != kRemoteImageQualityCustom) return kDefaultFps.toInt();
++      final saved = await bind.sessionGetOption(sessionId: ffi.sessionId, arg: 'custom-fps');
++      return int.tryParse(saved ?? '') ?? kDefaultFps.toInt();
++    }, hasData: (data) {
++      final selected = data as int?;
++      if (selected == null) return const SizedBox.shrink();
++      return Column(mainAxisSize: MainAxisSize.min, children: [
++        const Divider(height: 1),
++        for (final fps in [120, 90, 60, 30])
++          RdoMenuButton<int>(value: fps, groupValue: selected, ffi: ffi,
++              onChanged: (value) async {
++                if (value == null) return;
++                final sessionId = ffi.sessionId;
++                final quality = await bind.sessionGetCustomImageQuality(sessionId: sessionId);
++                await bind.sessionSetCustomImageQuality(sessionId: sessionId,
++                    value: quality == null || quality.isEmpty ? kDefaultQuality.toInt() : quality.first);
++                await bind.sessionSetCustomFps(sessionId: sessionId, fps: value);
++              }, child: Text('$fps ${translate('FPS')}')),
++        const Divider(height: 1),
++      ]);
++    });
++  }
++
++  imageQuality({bool flat = false}) {
+     return futureBuilder(
+         future: toolbarImageQuality(context, widget.id, widget.ffi),
+         hasData: (data) {
+           final v = data as List<TRadioMenu<String>>;
+-          return _SubmenuButton(
+-            ffi: widget.ffi,
+-            child: Text(translate('Image Quality')),
+-            menuChildren: v
+-                .map((e) => RdoMenuButton<String>(
+-                    value: e.value,
+-                    groupValue: e.groupValue,
+-                    onChanged: e.onChanged,
+-                    child: e.child,
+-                    ffi: ffi))
+-                .toList(),
+-          );
++          final choices = v.map((e) => RdoMenuButton<String>(
++              value: e.value, groupValue: e.groupValue, onChanged: e.onChanged,
++              child: e.child, ffi: ffi)).toList();
++          if (flat) return Column(mainAxisSize: MainAxisSize.min, children: choices);
++          return _SubmenuButton(ffi: ffi, child: Text(translate('Image Quality')),
++              menuChildren: choices);
+         });
+   }
+ 
+@@ -2030,11 +2074,11 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+         });
+   }
+ 
+-  toggles() {
++  toggles({ReachToggleGroup? group}) {
+     return futureBuilder(
+         future: toolbarDisplayToggle(context, id, ffi),
+         hasData: (data) {
+-          final v = data as List<TToggleMenu>;
++          final v = (data as List<TToggleMenu>).where((e) => group == null || e.group == group);
+           if (v.isEmpty) return Offstage();
+           return Column(
+               children: v
+@@ -3015,35 +3059,57 @@ class ReachControlCenter extends StatelessWidget {
+     Widget entry(Widget child) => MultiProvider(providers: [
+       ChangeNotifierProvider.value(value: ffi.ffiModel),
+     ], child: _ReachMenuEntry(child: child));
++    final pi = ffi.ffiModel.pi;
++    final allowDisplaySettings = bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) != 'Y';
++    Widget display(_DisplaySection section) => entry(_DisplayMenu(id: id, ffi: ffi, state: state,
++        section: section, setFullscreen: (v) => stateGlobal.setFullscreen(v)));
+     return ReachSessionBar(
+-      label: translate('Session controls'),
+-      disconnectLabel: '${translate('Disconnect')} · $id',
++      label: translate('Control center'),
++      disconnectLabel: translate('End remote control'),
+       onOpen: () => ffi.inputModel.enterOrLeave(false),
+       onDisconnect: () => _closeRemoteSession(id, ffi),
+       controls: [
+         entry(Obx(() {
+-          final pi = ffi.ffiModel.pi;
++          final display = CurrentDisplayState.find(id).value;
++          final count = pi.displaysCount.value;
+           final privacy = PrivacyModeState.find(id).value;
+-          if (pi.displaysCount.value < 2 ||
+-              (privacy.isNotEmpty && !allowDisplaySwitchInPrivacyMode(pi, privacy))) {
+-            return const SizedBox.shrink();
+-          }
+-          return _MonitorMenu(id: id, ffi: ffi, edge: _ToolbarEdge.top,
+-              setRemoteState: (_) {});
++          final canSwitch = count > 1 && (privacy.isEmpty || allowDisplaySwitchInPrivacyMode(pi, privacy));
++          final current = display >= 0 && display < pi.displays.length ? pi.displays[display] : null;
++          final label = current == null ? translate('All displays') :
++              "${translate('Display')} ${display + 1}  (${current.width} × ${current.height})";
++          final monitor = _MonitorMenu(id: id, ffi: ffi, edge: _ToolbarEdge.top, setRemoteState: (_) {});
++          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
++            children: [
++              if (canSwitch)
++                SubmenuButton(leadingIcon: const Icon(Icons.monitor_outlined), child: Text(label),
++                    menuChildren: [monitor.buildMonitorSubmenuWidget(context)])
++              else MenuItemButton(leadingIcon: const Icon(Icons.monitor_outlined), child: Text(label)),
++              MenuItemButton(onPressed: canSwitch ? _MonitorCycle(id, ffi).next : null,
++                leadingIcon: const Icon(Icons.switch_video_outlined),
++                trailingIcon: Text(ShortcutDisplay.formatFor(kShortcutActionSwitchDisplayNext) ?? ''),
++                child: Text(translate('Next display'))),
++            ]);
+         })),
+-        if (bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) != 'Y')
+-          entry(_DisplayMenu(id: id, ffi: ffi, state: state,
+-              setFullscreen: (v) => stateGlobal.setFullscreen(v))),
+-        entry(_ControlMenu(id: id, ffi: ffi, state: state)),
++        const Divider(height: 1),
++        if (allowDisplaySettings) ...[
++          display(_DisplaySection.quality),
++          display(_DisplaySection.window),
++          if (ffi.connType == ConnType.defaultConn && ffi.ffiModel.permissions['audio'] != false)
++            display(_DisplaySection.audio),
++          if (ffi.connType == ConnType.defaultConn &&
++              ((ffi.ffiModel.keyboard && !ffi.ffiModel.isPeerAndroid) || PrivacyModeState.find(id).isNotEmpty))
++            display(_DisplaySection.security),
++        ],
+         if (bind.mainGetBuildinOption(key: kOptionHideToolbarKeyboardSettings) != 'Y')
+           entry(_KeyboardMenu(id: id, ffi: ffi)),
+-        entry(_ChatMenu(id: id, ffi: ffi)),
+-        entry(_VoiceCallMenu(id: id, ffi: ffi)),
++        entry(_ControlMenu(id: id, ffi: ffi, state: state)),
++        SubmenuButton(leadingIcon: const Icon(Icons.more_horiz), child: Text(translate('More')),
++          menuChildren: [entry(_ChatMenu(id: id, ffi: ffi)), entry(_VoiceCallMenu(id: id, ffi: ffi))]),
+         const Divider(height: 1),
+         MenuItemButton(leadingIcon: const Icon(Icons.fullscreen),
++            trailingIcon: Text(ShortcutDisplay.formatFor(kShortcutActionToggleFullscreen) ?? ''),
+             onPressed: () => stateGlobal.setFullscreen(!stateGlobal.fullscreen.value),
+             child: Text(translate('Fullscreen'))),
+-
+       ],
+     );
+   }
+@@ -3190,11 +3256,20 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
+           height: _ToolbarTheme.buttonSize,
+         );
+     if (_ReachMenuEntry.of(context)) {
++      final (label, symbol) = switch (widget.tooltip) {
++        'Picture quality' => ('Picture quality', Icons.image_outlined),
++        'Window' => ('Window', Icons.crop_square),
++        'Audio' => ('Audio', Icons.volume_up_outlined),
++        'Security' => ('Security', Icons.shield_outlined),
++        'Control Actions' => ('Tools', Icons.handyman_outlined),
++        'Keyboard Settings' => ('Peripherals', Icons.mouse_outlined),
++        _ => (widget.tooltip, Icons.tune),
++      };
+       return SubmenuButton(
+-        leadingIcon: CircleAvatar(radius: 11, backgroundColor: widget.color, child: icon),
++        leadingIcon: Icon(symbol),
+         menuChildren: widget.menuChildrenGetter(this)
+             .map((e) => _buildPointerTrackWidget(e, widget.ffi)).toList(),
+-        child: Text(translate(widget.tooltip)),
++        child: Text(translate(label)),
+       );
+     }
+     final button = SizedBox(
+diff --git a/src/flutter_ffi.rs b/src/flutter_ffi.rs
+index 10b34c2..ef0c0fc 100644
+--- a/src/flutter_ffi.rs
++++ b/src/flutter_ffi.rs
+@@ -2755,6 +2755,10 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
+ }
+ 
+ pub fn main_get_common(key: String) -> String {
++    #[cfg(windows)]
++    if key == "reach-active-desktop-seconds" {
++        return crate::ipc::get_config(&key).ok().flatten().unwrap_or_default();
++    }
+     if key == "is-printer-installed" {
+         #[cfg(target_os = "windows")]
+         {
+diff --git a/src/ipc.rs b/src/ipc.rs
+index 555707a..a819231 100644
+--- a/src/ipc.rs
++++ b/src/ipc.rs
+@@ -994,7 +994,9 @@ async fn handle(data: Data, stream: &mut Connection) {
+         Data::Config((name, value)) => match value {
+             None => {
+                 let value;
+-                if name == "id" {
++                if name == "reach-active-desktop-seconds" {
++                    value = crate::server::active_desktop_seconds().map(|s| s.to_string());
++                } else if name == "id" {
+                     value = Some(Config::get_id());
+                 } else if name == "temporary-password" {
+                     value = Some(password::temporary_password());
+diff --git a/src/lang/cn.rs b/src/lang/cn.rs
+index 0d5cc9a..2809294 100644
+--- a/src/lang/cn.rs
++++ b/src/lang/cn.rs
+@@ -2,6 +2,14 @@ lazy_static::lazy_static! {
+ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+     [
+         ("Start at sign-in", "开机自启动"),
++        ("Control center", "控制中心"),
++        ("Picture quality", "画质"),
++        ("Window", "窗口"),
++        ("Peripherals", "外设"),
++        ("Tools", "工具"),
++        ("Next display", "切换下一个屏幕"),
++        ("End remote control", "退出远控"),
++        ("Remote control duration", "被控时长"),
+         ("Start the tray when Windows users sign in.", "登录 Windows 后在托盘中启动 ReachDesk。"),
+         ("The Windows startup entry is unavailable.", "未找到可用的 Windows 托盘启动项。"),
+         ("Startup setting was not changed.", "自启动设置未更改。"),
+diff --git a/src/lang/ja.rs b/src/lang/ja.rs
+index 0279932..f707d66 100644
+--- a/src/lang/ja.rs
++++ b/src/lang/ja.rs
+@@ -2,6 +2,14 @@ lazy_static::lazy_static! {
+ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+     [
+         ("Start at sign-in", "ログイン時に起動"),
++        ("Control center", "コントロールセンター"),
++        ("Picture quality", "画質"),
++        ("Window", "ウィンドウ"),
++        ("Peripherals", "周辺機器"),
++        ("Tools", "ツール"),
++        ("Next display", "次の画面に切り替える"),
++        ("End remote control", "遠隔操作を終了"),
++        ("Remote control duration", "遠隔操作の経過時間"),
+         ("Start the tray when Windows users sign in.", "Windows にログインしたときにトレイで起動します。"),
+         ("The Windows startup entry is unavailable.", "Windows のトレイ起動項目を利用できません。"),
+         ("Startup setting was not changed.", "起動設定は変更されませんでした。"),
+diff --git a/src/server/connection.rs b/src/server/connection.rs
+index 6510982..97e03fe 100644
+--- a/src/server/connection.rs
++++ b/src/server/connection.rs
+@@ -7234,7 +7234,15 @@ pub fn get_control_permission_state(
+     }
+ }
+ 
++pub fn active_desktop_seconds() -> Option<u64> {
++    AUTHED_CONNS.lock().unwrap().iter()
++        .filter(|c| c.conn_type == AuthConnType::Remote)
++        .map(|c| c.started.elapsed().as_secs())
++        .max()
++}
++
+ pub struct AuthedConn {
++    started: Instant,
+     pub conn_id: i32,
+     pub conn_type: AuthConnType,
+     pub session_key: SessionKey,
+@@ -7295,6 +7303,7 @@ mod raii {
+                 && crate::is_support_remote_print(&lr.version)
+                 && lr.my_platform == hbb_common::whoami::Platform::Windows.to_string();
+             AUTHED_CONNS.lock().unwrap().push(AuthedConn {
++                started: Instant::now(),
+                 conn_id,
+                 conn_type,
+                 session_key,
+@@ -8346,6 +8355,7 @@ mod test {
+             session_id,
+         };
+         let conn = |conn_id, conn_type, session_key| AuthedConn {
++                started: Instant::now(),
+             conn_id,
+             conn_type,
+             session_key,

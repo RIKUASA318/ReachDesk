@@ -64,7 +64,7 @@ void main() {
     expect([approvals, rejections], [1, 1]);
   });
 
-  testWidgets('compact and wide session bars retain controls and direct disconnect',
+  testWidgets('compact and wide control centers expose disconnect as a menu action',
       (tester) async {
     var opened = 0;
     var disconnected = 0;
@@ -81,11 +81,31 @@ void main() {
       await tester.tap(trigger);
       await tester.pumpAndSettle();
       expect(find.text('Display'), findsOneWidget);
-      await tester.tapAt(const Offset(700, 400));
+      await tester.tap(find.text('Disconnect Laptop'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Disconnect Laptop'));
       expect(tester.takeException(), isNull);
     }
     expect([opened, disconnected], [2, 2]);
+  });
+
+  testWidgets('host duration follows the service across connect, disconnect and reconnect', (tester) async {
+    int? seconds;
+    await tester.pumpWidget(MaterialApp(home: ReachHostStatus(label: 'Controlled for',
+        readSeconds: () async => seconds)));
+    await tester.pump();
+    expect(find.text('Controlled for'), findsNothing);
+    seconds = 3700;
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('01:01:40'), findsOneWidget);
+    seconds = null;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Controlled for'), findsNothing);
+    seconds = 0;
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('00:00:00'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

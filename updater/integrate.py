@@ -247,3 +247,4 @@ subprocess.run(["git", "apply", str(source_dir / "settings/desktop.patch")], cwd
 subprocess.run(["git", "apply", str(source_dir / "settings/caption.patch")], cwd=root, check=True)
 subprocess.run(["git", "apply", str(source_dir / "reach-client-features.patch")], cwd=root, check=True)
 subprocess.run(["git", "apply", str(source_dir / "session/controls.patch")], cwd=root, check=True)
+subprocess.run(["git", "apply", str(source_dir / "session/control-center.patch")], cwd=root, check=True)

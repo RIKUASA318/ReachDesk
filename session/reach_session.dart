@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 
 const _teal = Color(0xff087d74);
@@ -238,29 +241,112 @@ class ReachSessionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 740;
-    final colors = Theme.of(context).colorScheme;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      MenuAnchor(
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final itemStyle = ButtonStyle(
+      minimumSize: const MaterialStatePropertyAll(Size(196, 32)),
+      padding: const MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+      iconSize: const MaterialStatePropertyAll(17),
+      textStyle: MaterialStatePropertyAll(theme.textTheme.bodyMedium),
+      shape: MaterialStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
+    );
+    final menuStyle = MenuStyle(
+      padding: const MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 4, vertical: 5)),
+      backgroundColor: MaterialStatePropertyAll(colors.surface),
+      surfaceTintColor: const MaterialStatePropertyAll(Colors.transparent),
+      elevation: const MaterialStatePropertyAll(4),
+      shape: MaterialStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+    );
+    return Theme(
+      data: theme.copyWith(menuButtonTheme: MenuButtonThemeData(style: itemStyle),
+          menuTheme: MenuThemeData(style: menuStyle)),
+      child: MenuAnchor(
         consumeOutsideTap: true,
         onOpen: onOpen,
-        style: MenuStyle(shape: MaterialStatePropertyAll(RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12)))),
-        menuChildren: controls,
+        style: menuStyle,
+        menuChildren: [
+          ...controls,
+          MenuItemButton(
+            style: itemStyle.copyWith(foregroundColor: MaterialStatePropertyAll(colors.error)),
+            leadingIcon: const Icon(Icons.logout_rounded),
+            onPressed: onDisconnect,
+            child: Text(disconnectLabel),
+          ),
+        ],
         builder: (context, controller, _) {
           void toggle() => controller.isOpen ? controller.close() : controller.open();
-          const icon = Icon(Icons.tune_rounded, size: 17);
+          const icon = Icon(Icons.tune_rounded, size: 16);
+          final style = TextButton.styleFrom(
+            foregroundColor: colors.onSurface,
+            backgroundColor: controller.isOpen ? colors.onSurface.withOpacity(.09) : null,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+          );
           return compact
               ? IconButton(tooltip: label, onPressed: toggle, icon: icon)
-              : TextButton.icon(onPressed: toggle, icon: icon, label: Text(label));
+              : TextButton.icon(style: style, onPressed: toggle, icon: icon, label: Text(label));
         },
       ),
-      VerticalDivider(width: 9, indent: 7, endIndent: 7, color: colors.outlineVariant),
-      IconButton(
-        tooltip: disconnectLabel,
-        onPressed: onDisconnect,
-        color: colors.error,
-        icon: const Icon(Icons.link_off_rounded, size: 18),
-      ),
-    ]);
+    );
+  }
+}
+
+class ReachHostStatus extends StatefulWidget {
+  const ReachHostStatus({super.key, required this.label, required this.readSeconds});
+
+  final String label;
+  final Future<int?> Function() readSeconds;
+
+  @override
+  State<ReachHostStatus> createState() => _ReachHostStatusState();
+}
+
+class _ReachHostStatusState extends State<ReachHostStatus> {
+  Timer? _timer;
+  int? _seconds;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    int? seconds;
+    try {
+      seconds = await widget.readSeconds();
+    } on Exception {
+      // The host service may be restarting or unavailable.
+    }
+    if (!mounted) return;
+    if (seconds != _seconds) setState(() => _seconds = seconds);
+    _timer = Timer(Duration(seconds: seconds == null ? 2 : 1), _refresh);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seconds = _seconds;
+    if (seconds == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final color = _accent(context);
+    String digits(int n) => n.toString().padLeft(2, '0');
+    final elapsed = '${digits(seconds ~/ 3600)}:${digits(seconds ~/ 60 % 60)}:${digits(seconds % 60)}';
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
+      color: color.withOpacity(.09),
+      child: Row(children: [
+        Icon(Icons.connected_tv, color: color, size: 19),
+        const SizedBox(width: 10),
+        Expanded(child: Text(widget.label, style: theme.textTheme.titleSmall)),
+        Text(elapsed, style: theme.textTheme.titleMedium?.copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+        )),
+      ]),
+    );
   }
 }
