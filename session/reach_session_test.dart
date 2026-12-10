@@ -66,6 +66,10 @@ void main() {
 
   testWidgets('compact and wide control centers expose disconnect as a menu action',
       (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(960, 440);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     var opened = 0;
     var disconnected = 0;
     for (final width in [580.0, 960.0]) {
@@ -74,14 +78,22 @@ void main() {
         child: Scaffold(body: SizedBox(height: 40, child: ReachSessionBar(
           label: 'Session controls', disconnectLabel: 'Disconnect Laptop',
           onOpen: () => opened++, onDisconnect: () => disconnected++,
-          controls: const [MenuItemButton(child: Text('Display'))],
+          controls: [
+            for (final name in ['Display', 'Next display', 'Quality', 'Window',
+              'Audio', 'Security', 'Peripherals', 'Tools', 'More', 'Fullscreen'])
+              SubmenuButton(menuChildren: const [MenuItemButton(child: Text('Option'))],
+                  child: Text(name)),
+          ],
         ))),
       )));
       final trigger = width < 740 ? find.byTooltip('Session controls') : find.text('Session controls');
       await tester.tap(trigger);
       await tester.pumpAndSettle();
       expect(find.text('Display'), findsOneWidget);
-      await tester.tap(find.text('Disconnect Laptop'));
+      final exit = find.text('Disconnect Laptop');
+      expect(exit.hitTestable(), findsOneWidget);
+      expect(tester.getBottomRight(exit).dy, lessThan(tester.view.physicalSize.height));
+      await tester.tap(exit);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }

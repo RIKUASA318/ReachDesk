@@ -244,14 +244,16 @@ class ReachSessionBar extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final itemStyle = ButtonStyle(
-      minimumSize: const MaterialStatePropertyAll(Size(196, 32)),
+      minimumSize: const MaterialStatePropertyAll(Size(196, 30)),
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       padding: const MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
       iconSize: const MaterialStatePropertyAll(17),
       textStyle: MaterialStatePropertyAll(theme.textTheme.bodyMedium),
       shape: MaterialStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
     );
     final menuStyle = MenuStyle(
-      padding: const MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 4, vertical: 5)),
+      padding: const MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 4, vertical: 3)),
       backgroundColor: MaterialStatePropertyAll(colors.surface),
       surfaceTintColor: const MaterialStatePropertyAll(Colors.transparent),
       elevation: const MaterialStatePropertyAll(4),
