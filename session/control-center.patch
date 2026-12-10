@@ -83,7 +83,7 @@ index 179d9ee..6769847 100644
          onChanged: (value) async {
            if (value == null) return;
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index 75b7dda..da56508 100644
+index 75b7dda..3cc3bae 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
 @@ -1,6 +1,7 @@
@@ -103,7 +103,7 @@ index 75b7dda..da56508 100644
          Container(
            width: compact ? 64 : (limits.maxWidth >= 1000 ? 244 : 196),
            color: DesktopTabPage.shellColor(theme),
-@@ -476,5 +477,12 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -476,6 +477,14 @@ class _ConnectionPageState extends State<ConnectionPage>
              : panel == 'device' && selected != null ? devicePanel(selected)
              : buildReachAssistance(context, compact))),
        ]);
@@ -112,10 +112,12 @@ index 75b7dda..da56508 100644
 +        translateLabel: (key) => translate(key),
 +        readDevices: () => bind.mainGetCommon(key: 'reach-active-desktop-devices'),
 +        onSessionStart: () => windowOnTop(null),
++        onDisconnect: (ids) => bind.mainSetCommon(key: 'reach-end-desktop', value: jsonEncode(ids)),
 +        home: home,
 +      );
      });
    }
+
 diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
 index f07c210..f834e95 100644
 --- a/flutter/lib/desktop/widgets/remote_toolbar.dart
@@ -404,7 +406,7 @@ index f07c210..f834e95 100644
      }
      final button = SizedBox(
 diff --git a/src/flutter_ffi.rs b/src/flutter_ffi.rs
-index 10b34c2..0f2c46e 100644
+index 10b34c2..6cffdaa 100644
 --- a/src/flutter_ffi.rs
 +++ b/src/flutter_ffi.rs
 @@ -2755,6 +2755,10 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
@@ -418,11 +420,41 @@ index 10b34c2..0f2c46e 100644
      if key == "is-printer-installed" {
          #[cfg(target_os = "windows")]
          {
+@@ -2870,6 +2874,15 @@ fn verified_update_artifact_for_release_page_url(
+ }
+
+ pub fn main_set_common(_key: String, _value: String) {
++    #[cfg(windows)]
++    if _key == "reach-end-desktop" {
++        if let Ok(ids) = serde_json::from_str::<Vec<i32>>(&_value) {
++            if let Err(e) = crate::ipc::set_data(&crate::ipc::Data::ReachEndDesktop(ids)) {
++                log::warn!("Could not end the desktop session: {}", e);
++            }
++        }
++        return;
++    }
+     #[cfg(target_os = "windows")]
+     if _key == "install-printer" && crate::platform::is_win_10_or_greater() {
+         std::thread::spawn(move || {
 diff --git a/src/ipc.rs b/src/ipc.rs
-index 555707a..ee3ce99 100644
+index 555707a..6a1833d 100644
 --- a/src/ipc.rs
 +++ b/src/ipc.rs
-@@ -994,7 +994,9 @@ async fn handle(data: Data, stream: &mut Connection) {
+@@ -349,6 +349,8 @@ pub enum SwitchSidesUuidAction {
+ #[derive(Debug, Serialize, Deserialize, Clone)]
+ #[serde(tag = "t", content = "c")]
+ pub enum Data {
++    #[cfg(windows)]
++    ReachEndDesktop(Vec<i32>),
+     Login {
+         id: i32,
+         is_file_transfer: bool,
+@@ -991,10 +993,14 @@ async fn handle(data: Data, stream: &mut Connection) {
+             let ok = crate::server::Connection::reach_can_pair(id, &key, &peer);
+             allow_err!(stream.send(&Data::ReachPairingCheck(id, key, peer, Some(ok))).await);
+         }
++        #[cfg(windows)]
++        Data::ReachEndDesktop(ids) => crate::server::end_desktop_sessions(&ids),
          Data::Config((name, value)) => match value {
              None => {
                  let value;
@@ -434,10 +466,10 @@ index 555707a..ee3ce99 100644
                  } else if name == "temporary-password" {
                      value = Some(password::temporary_password());
 diff --git a/src/lang/cn.rs b/src/lang/cn.rs
-index 0d5cc9a..13c3803 100644
+index 0d5cc9a..5ed5631 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -2,6 +2,19 @@ lazy_static::lazy_static! {
+@@ -2,6 +2,22 @@ lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
          ("Start at sign-in", "开机自启动"),
@@ -448,6 +480,9 @@ index 0d5cc9a..13c3803 100644
 +        ("Tools", "工具"),
 +        ("Next display", "切换下一个屏幕"),
 +        ("End remote control", "退出远控"),
++        ("{} is controlling this computer", "{} 正在控制这台电脑"),
++        ("Remote assistance in progress", "远程协助中"),
++        ("Collapse session view", "收起"),
 +        ("This computer is being controlled", "本机被控中"),
 +        ("Controlling devices", "正在控制本机的设备"),
 +        ("Connected devices: {}", "当前有 {} 台设备正在控制此电脑"),
@@ -458,10 +493,10 @@ index 0d5cc9a..13c3803 100644
          ("The Windows startup entry is unavailable.", "未找到可用的 Windows 托盘启动项。"),
          ("Startup setting was not changed.", "自启动设置未更改。"),
 diff --git a/src/lang/ja.rs b/src/lang/ja.rs
-index 0279932..882e045 100644
+index 0279932..9062ae7 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -2,6 +2,19 @@ lazy_static::lazy_static! {
+@@ -2,6 +2,22 @@ lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
          ("Start at sign-in", "ログイン時に起動"),
@@ -472,6 +507,9 @@ index 0279932..882e045 100644
 +        ("Tools", "ツール"),
 +        ("Next display", "次の画面に切り替える"),
 +        ("End remote control", "遠隔操作を終了"),
++        ("{} is controlling this computer", "{} がこのパソコンを遠隔操作しています"),
++        ("Remote assistance in progress", "リモートサポート中"),
++        ("Collapse session view", "折りたたむ"),
 +        ("This computer is being controlled", "このパソコンは遠隔操作中です"),
 +        ("Controlling devices", "このパソコンを操作中の端末"),
 +        ("Connected devices: {}", "接続中の端末数：{}"),
@@ -482,10 +520,21 @@ index 0279932..882e045 100644
          ("The Windows startup entry is unavailable.", "Windows のトレイ起動項目を利用できません。"),
          ("Startup setting was not changed.", "起動設定は変更されませんでした。"),
 diff --git a/src/server/connection.rs b/src/server/connection.rs
-index 6510982..0009a0d 100644
+index 6510982..7523f10 100644
 --- a/src/server/connection.rs
 +++ b/src/server/connection.rs
-@@ -7234,7 +7234,24 @@ pub fn get_control_permission_state(
+@@ -1233,6 +1233,10 @@ impl Connection<'_> {
+                 },
+                 Some(data) = rx_from_authed.recv() => {
+                     match data {
++                        #[cfg(windows)]
++                        ipc::Data::ReachEndDesktop(_) => {
++                            let _ = tx_from_cm_holder.send(ipc::Data::Close);
++                        }
+                         ipc::Data::Close => {
+                             conn.send_before_close(crate::common::make_privacy_mode_msg(
+                                 back_notification::PrivacyModeState::PrvOnByOther,
+@@ -7234,7 +7238,35 @@ pub fn get_control_permission_state(
      }
  }
  
@@ -494,15 +543,26 @@ index 6510982..0009a0d 100644
 +    let mut devices = std::collections::BTreeMap::new();
 +    for conn in connections.iter().filter(|c| c.conn_type == AuthConnType::Remote) {
 +        let key = &conn.session_key;
-+        let entry = devices.entry(&key.peer_id).or_insert((&key.name, conn.started));
++        let entry = devices.entry(&key.peer_id).or_insert((&key.name, conn.started, Vec::new()));
++        entry.2.push(conn.conn_id);
 +        if conn.started < entry.1 {
-+            *entry = (&key.name, conn.started);
++            entry.0 = &key.name;
++            entry.1 = conn.started;
 +        }
 +    }
-+    let rows: Vec<_> = devices.into_iter().map(|(id, (name, start))| {
-+        json!({"id": id, "name": name, "seconds": start.elapsed().as_secs()})
++    let rows: Vec<_> = devices.into_iter().map(|(id, (name, start, connections))| {
++        json!({"id": id, "name": name, "connections": connections, "seconds": start.elapsed().as_secs()})
 +    }).collect();
 +    serde_json::Value::Array(rows).to_string()
++}
++
++#[cfg(windows)]
++pub fn end_desktop_sessions(ids: &[i32]) {
++    for conn in AUTHED_CONNS.lock().unwrap().iter() {
++        if conn.conn_type == AuthConnType::Remote && ids.contains(&conn.conn_id) {
++            let _ = conn.sender.send(ipc::Data::ReachEndDesktop(vec![conn.conn_id]));
++        }
++    }
 +}
 +
  pub struct AuthedConn {
@@ -510,7 +570,7 @@ index 6510982..0009a0d 100644
      pub conn_id: i32,
      pub conn_type: AuthConnType,
      pub session_key: SessionKey,
-@@ -7295,6 +7312,7 @@ mod raii {
+@@ -7295,6 +7327,7 @@ mod raii {
                  && crate::is_support_remote_print(&lr.version)
                  && lr.my_platform == hbb_common::whoami::Platform::Windows.to_string();
              AUTHED_CONNS.lock().unwrap().push(AuthedConn {
@@ -518,7 +578,7 @@ index 6510982..0009a0d 100644
                  conn_id,
                  conn_type,
                  session_key,
-@@ -8346,6 +8364,7 @@ mod test {
+@@ -8346,6 +8379,7 @@ mod test {
              session_id,
          };
          let conn = |conn_id, conn_type, session_key| AuthedConn {

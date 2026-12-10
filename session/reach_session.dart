@@ -307,11 +307,12 @@ class ReachSessionBar extends StatelessWidget {
 
 class ReachHostStatus extends StatefulWidget {
   const ReachHostStatus({super.key, required this.translateLabel, required this.readDevices,
-      required this.onSessionStart, required this.home});
+      required this.onSessionStart, required this.onDisconnect, required this.home});
 
   final String Function(String) translateLabel;
   final Future<String> Function() readDevices;
   final Future<void> Function() onSessionStart;
+  final Future<void> Function(List<int>) onDisconnect;
   final Widget home;
 
   @override
@@ -336,7 +337,8 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
       if (!mounted) return;
       if (raw.isEmpty) throw const FormatException('Missing session snapshot');
       final devices = (jsonDecode(raw) as List)
-          .map((row) => _HostPeer(row['id'], row['name'], row['seconds'])).toList();
+          .map((row) => _HostPeer(row['id'], row['name'], row['seconds'],
+              List<int>.from(row['connections'] ?? const []))).toList();
       _missedReads = 0;
       if (_devices.isEmpty && devices.isEmpty) return;
       final started = _devices.isEmpty && devices.isNotEmpty;
@@ -378,40 +380,77 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
             icon: const Icon(Icons.connected_tv), label: Text('$title   $elapsed')),
       Expanded(child: IndexedStack(index: open ? 1 : 0, sizing: StackFit.expand, children: [
         widget.home,
-        if (open) ColoredBox(color: theme.scaffoldBackgroundColor, child: ListView(children: [
-          Container(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
-              color: const Color(0xff135c99), child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
-              tooltip: tr('Return to home'), onPressed: () => setState(() => _expanded = false),
-              color: Colors.white, icon: const Icon(Icons.unfold_less))),
-            Wrap(spacing: 22, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text(title, style: theme.textTheme.headlineMedium?.copyWith(color: Colors.white,
-                  fontWeight: FontWeight.w700)),
-              Text(elapsed, style: theme.textTheme.headlineMedium?.copyWith(color: Colors.white,
-                  fontFeatures: const [FontFeature.tabularFigures()])),
+        if (open) ColoredBox(
+          color: theme.scaffoldBackgroundColor,
+          child: SafeArea(child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: Align(
+                alignment: const Alignment(0, -.22),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: SingleChildScrollView(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Icon(Icons.circle, size: 12, color: _accent(context)),
+                      const SizedBox(width: 10),
+                      Flexible(child: Text(tr('Remote assistance in progress'),
+                          style: theme.textTheme.titleMedium)),
+                    ]),
+                    const SizedBox(height: 16),
+                    Text(_devices.length == 1
+                        ? tr('{} is controlling this computer').replaceFirst('{}', _devices.first.label)
+                        : tr('Connected devices: {}').replaceFirst('{}', '${_devices.length}'),
+                        style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                    for (final device in _devices) ...[
+                      const SizedBox(height: 14),
+                      if (_devices.length > 1)
+                        Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(device.label)),
+                      Container(width: double.infinity,
+                        decoration: BoxDecoration(border: Border.all(color: theme.dividerColor),
+                          borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        child: Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            ExcludeSemantics(child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.desktop_windows_outlined, size: 18),
+                              Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Icon(Icons.more_horiz, size: 16, color: _accent(context))),
+                              const Icon(Icons.desktop_windows_outlined, size: 18),
+                            ])),
+                            Text(tr('Connection duration')),
+                            Text(_elapsed(device.seconds), style: theme.textTheme.titleMedium?.copyWith(
+                              fontFeatures: const [FontFeature.tabularFigures()])),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error,
+                                  side: BorderSide(color: theme.colorScheme.error)),
+                              icon: const Icon(Icons.link_off, size: 17),
+                              label: Text(tr('Disconnect')),
+                              onPressed: device.connections.isEmpty ? null :
+                                  () => widget.onDisconnect(device.connections),
+                            ),
+                          ])),
+                    ],
+                  ])),
+                ),
+              )),
+              Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
+                onPressed: () => setState(() => _expanded = false),
+                icon: const Icon(Icons.expand_more), label: Text(tr('Collapse session view')))),
             ]),
-            const SizedBox(height: 10),
-            Text(tr('Connected devices: {}').replaceFirst('{}', '${_devices.length}'),
-                style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white)),
-          ])),
-          Padding(padding: const EdgeInsets.fromLTRB(32, 28, 32, 8),
-              child: Text(tr('Controlling devices'), style: theme.textTheme.titleMedium)),
-          for (final d in _devices)
-            Card(margin: const EdgeInsets.symmetric(horizontal: 32, vertical: 4),
-              child: ListTile(leading: Icon(Icons.desktop_windows_outlined, color: _accent(context)),
-                title: Text(d.name.isEmpty ? d.id : d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text("${tr('Connection duration')}  ${_elapsed(d.seconds)}"))),
-        ])),
+          )),
+        ),
       ])),
     ]);
   }
 }
 
 class _HostPeer {
-  const _HostPeer(this.id, this.name, this.seconds);
+  const _HostPeer(this.id, this.name, this.seconds, this.connections);
   final String id, name;
   final int seconds;
+  final List<int> connections;
+  String get label => name.isEmpty ? id : name;
 }
 
 String _elapsed(int seconds) {

@@ -103,19 +103,22 @@ void main() {
   testWidgets('approved devices open the status page once and disconnect returns home', (tester) async {
     var peers = '[]';
     var openings = 0;
+    List<int>? disconnected;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachHostStatus(
       translateLabel: (s) => s, readDevices: () async => peers,
-      onSessionStart: () async { openings++; }, home: const Text('Home page'),
+      onSessionStart: () async { openings++; }, onDisconnect: (ids) async { disconnected = ids; }, home: const Text('Home page'),
     ))));
     await tester.pump();
     expect(find.text('Home page').hitTestable(), findsOneWidget);
-    peers = '[{"id":"1","name":"Laptop","seconds":59},{"id":"2","name":"Office","seconds":4}]';
+    peers = '[{"id":"1","name":"Laptop","seconds":59,"connections":[5,7]},{"id":"2","name":"Office","seconds":4}]';
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(find.text('Connected devices: 2'), findsOneWidget);
     expect(find.text('00:00:59'), findsOneWidget);
     expect(find.text('Office').hitTestable(), findsOneWidget);
-    await tester.tap(find.byTooltip('Return to home'));
+    await tester.tap(find.text('Disconnect').first);
+    expect(disconnected, [5, 7]);
+    await tester.tap(find.text('Collapse session view'));
     await tester.pump();
     expect(find.text('Home page').hitTestable(), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
@@ -131,7 +134,7 @@ void main() {
     peers = '[{"id":"42","name":"","seconds":0}]';
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
-    expect(find.text('42'), findsOneWidget);
+    expect(find.text('42 is controlling this computer'), findsOneWidget);
     expect(openings, 2);
     await tester.pumpWidget(const SizedBox.shrink());
   });
