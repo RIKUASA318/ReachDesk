@@ -1,0 +1,1549 @@
+diff --git a/flutter/lib/common/widgets/login.dart b/flutter/lib/common/widgets/login.dart
+index 34e8270..fe75b98 100644
+--- a/flutter/lib/common/widgets/login.dart
++++ b/flutter/lib/common/widgets/login.dart
+@@ -1009,10 +1009,6 @@ Future<bool?> _openLoginDialog() async {
+     );
+   }).whenComplete(oidcAuth.close);
+ 
+-  if (res != null) {
+-    await UserModel.updateOtherModels();
+-  }
+-
+   return res;
+ }
+ 
+@@ -1118,12 +1114,6 @@ Future<bool?> verificationCodeDialog(
+           dialogButton("Verify", onPressed: getOnSubmit()),
+         ]);
+   });
+-  // For verification code, desktop update other models in login dialog, mobile need to close login dialog first,
+-  // otherwise the soft keyboard will jump out on each key press, so mobile update in verification code dialog.
+-  if (isMobile && res == true) {
+-    await UserModel.updateOtherModels();
+-  }
+-
+   return res;
+ }
+ 
+diff --git a/flutter/lib/common/widgets/peer_card.dart b/flutter/lib/common/widgets/peer_card.dart
+index c1e9883..91a4110 100644
+--- a/flutter/lib/common/widgets/peer_card.dart
++++ b/flutter/lib/common/widgets/peer_card.dart
+@@ -1102,9 +1102,6 @@ class RecentPeerCard extends BasePeerCard {
+       menuItems.add(_rmFavAction(peer.id, () async {}));
+     }
+ 
+-    if (gFFI.userModel.userName.isNotEmpty) {
+-      menuItems.add(_addToAb(peer));
+-    }
+ 
+     menuItems.add(MenuEntryDivider());
+     menuItems.add(_removeAction(peer.id));
+@@ -1142,9 +1139,6 @@ class FavoritePeerCard extends BasePeerCard {
+       await bind.mainLoadFavPeers();
+     }));
+ 
+-    if (gFFI.userModel.userName.isNotEmpty) {
+-      menuItems.add(_addToAb(peer));
+-    }
+ 
+     menuItems.add(MenuEntryDivider());
+     menuItems.add(_removeAction(peer.id));
+@@ -1182,9 +1176,6 @@ class DiscoveredPeerCard extends BasePeerCard {
+       menuItems.add(_rmFavAction(peer.id, () async {}));
+     }
+ 
+-    if (gFFI.userModel.userName.isNotEmpty) {
+-      menuItems.add(_addToAb(peer));
+-    }
+ 
+     menuItems.add(MenuEntryDivider());
+     menuItems.add(_removeAction(peer.id));
+@@ -1356,9 +1347,6 @@ class MyGroupPeerCard extends BasePeerCard {
+     // if (await bind.mainPeerHasPassword(id: peer.id)) {
+     //   menuItems.add(_unrememberPasswordAction(peer.id));
+     // }
+-    if (gFFI.userModel.userName.isNotEmpty) {
+-      menuItems.add(_addToAb(peer));
+-    }
+     return menuItems;
+   }
+ 
+diff --git a/flutter/lib/common/widgets/peer_tab_page.dart b/flutter/lib/common/widgets/peer_tab_page.dart
+index 2bda4b6..c971746 100644
+--- a/flutter/lib/common/widgets/peer_tab_page.dart
++++ b/flutter/lib/common/widgets/peer_tab_page.dart
+@@ -367,7 +367,6 @@ class _PeerTabPageState extends State<PeerTabPage>
+             children: [
+               deleteSelection(),
+               addSelectionToFav(),
+-              addSelectionToAb(),
+               editSelectionTags(),
+             ],
+           ),
+@@ -455,27 +454,6 @@ class _PeerTabPageState extends State<PeerTabPage>
+     );
+   }
+ 
+-  Widget addSelectionToAb() {
+-    final model = Provider.of<PeerTabModel>(context);
+-    final addressbooks = gFFI.abModel.addressBooksCanWrite();
+-    if (model.currentTab == PeerTabIndex.ab.index) {
+-      addressbooks.remove(gFFI.abModel.currentName.value);
+-    }
+-    return Offstage(
+-      offstage: !gFFI.userModel.isLogin || addressbooks.isEmpty,
+-      child: _hoverAction(
+-        context: context,
+-        toolTip: translate('Add to address book'),
+-        onTap: () {
+-          final peers = model.selectedPeers.map((e) => Peer.copy(e)).toList();
+-          addPeersToAbDialog(peers);
+-          model.setMultiSelectionMode(false);
+-        },
+-        child: Icon(PeerTabModel.icons[PeerTabIndex.ab.index]),
+-      ).marginOnly(left: !(isDesktop || isWebDesktop) ? 11 : 6),
+-    );
+-  }
+-
+   Widget editSelectionTags() {
+     final model = Provider.of<PeerTabModel>(context);
+     return Offstage(
+diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
+index 304da97..4e10512 100644
+--- a/flutter/lib/desktop/pages/desktop_setting_page.dart
++++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
+@@ -528,8 +528,7 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+   @override
+   Widget build(BuildContext context) {
+     if (widget.advancedOnly) {
+-      return Column(children: [audio(context), other(),
+-        ExpansionTile(title: Text(translate('Session recording')), children: [record(context)])]);
++      return Column(children: [audio(context), other()]);
+     }
+     return ListView(
+       padding: _settingsPadding,
+@@ -556,7 +555,6 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+         if (!isWindows) ...[
+         if (!isWeb) _hardwareCodec(context),
+         if (!isWeb) audio(context),
+-        if (!isWeb) record(context),
+         if (!isWeb) WaylandCard(),
+         other(),
+         ],
+@@ -928,103 +926,6 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+     return AudioInput(builder: builder, isCm: false, isVoiceCall: false);
+   }
+ 
+-  Widget record(BuildContext context) {
+-    final showRootDir = isWindows && bind.mainIsInstalled();
+-    return futureBuilder(future: () async {
+-      String user_dir = bind.mainVideoSaveDirectory(root: false);
+-      String root_dir =
+-          showRootDir ? bind.mainVideoSaveDirectory(root: true) : '';
+-      bool user_dir_exists = await Directory(user_dir).exists();
+-      bool root_dir_exists =
+-          showRootDir ? await Directory(root_dir).exists() : false;
+-      return {
+-        'user_dir': user_dir,
+-        'root_dir': root_dir,
+-        'user_dir_exists': user_dir_exists,
+-        'root_dir_exists': root_dir_exists,
+-      };
+-    }(), hasData: (data) {
+-      Map<String, dynamic> map = data as Map<String, dynamic>;
+-      String user_dir = map['user_dir']!;
+-      String root_dir = map['root_dir']!;
+-      bool root_dir_exists = map['root_dir_exists']!;
+-      bool user_dir_exists = map['user_dir_exists']!;
+-      return _Card(title: 'Recording', children: [
+-        if (!bind.isOutgoingOnly())
+-          _OptionCheckBox(context, 'Automatically record incoming sessions',
+-              kOptionAllowAutoRecordIncoming),
+-        if (!bind.isIncomingOnly())
+-          _OptionCheckBox(context, 'Automatically record outgoing sessions',
+-              kOptionAllowAutoRecordOutgoing,
+-              isServer: false),
+-        if (showRootDir && !bind.isOutgoingOnly())
+-          Row(
+-            children: [
+-              Text(
+-                  '${translate(bind.isIncomingOnly() ? "Directory" : "Incoming")}:'),
+-              Expanded(
+-                child: GestureDetector(
+-                    onTap: root_dir_exists
+-                        ? () => launchUrl(Uri.file(root_dir))
+-                        : null,
+-                    child: Text(
+-                      root_dir,
+-                      softWrap: true,
+-                      style: root_dir_exists
+-                          ? const TextStyle(
+-                              decoration: TextDecoration.underline)
+-                          : null,
+-                    )).marginOnly(left: 10),
+-              ),
+-            ],
+-          ).marginOnly(left: _kContentHMargin),
+-        if (!(showRootDir && bind.isIncomingOnly()))
+-          Row(
+-            children: [
+-              Text(
+-                  '${translate((showRootDir && !bind.isOutgoingOnly()) ? "Outgoing" : "Directory")}:'),
+-              Expanded(
+-                child: GestureDetector(
+-                    onTap: user_dir_exists
+-                        ? () => launchUrl(Uri.file(user_dir))
+-                        : null,
+-                    child: Text(
+-                      user_dir,
+-                      softWrap: true,
+-                      style: user_dir_exists
+-                          ? const TextStyle(
+-                              decoration: TextDecoration.underline)
+-                          : null,
+-                    )).marginOnly(left: 10),
+-              ),
+-              ElevatedButton(
+-                      onPressed: isOptionFixed(kOptionVideoSaveDirectory)
+-                          ? null
+-                          : () async {
+-                              String? initialDirectory;
+-                              if (await Directory.fromUri(
+-                                      Uri.directory(user_dir))
+-                                  .exists()) {
+-                                initialDirectory = user_dir;
+-                              }
+-                              String? selectedDirectory =
+-                                  await FilePicker.platform.getDirectoryPath(
+-                                      initialDirectory: initialDirectory);
+-                              if (selectedDirectory != null) {
+-                                await bind.mainSetLocalOption(
+-                                    key: kOptionVideoSaveDirectory,
+-                                    value: selectedDirectory);
+-                                setState(() {});
+-                              }
+-                            },
+-                      child: Text(translate('Change')))
+-                  .marginOnly(left: 5),
+-            ],
+-          ).marginOnly(left: _kContentHMargin),
+-      ]);
+-    });
+-  }
+-
+   Widget language() {
+     const choices = {'zh-cn': '简体中文', 'ja': '日本語', 'en': 'English'};
+     final stored = bind.mainGetLocalOption(key: kCommConfKeyLang);
+@@ -1509,9 +1410,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+             _OptionCheckBox(
+                 context, 'Enable remote restart', kOptionEnableRemoteRestart,
+                 enabled: enabled, fakeValue: fakeValue),
+-            _OptionCheckBox(
+-                context, 'Enable recording session', kOptionEnableRecordSession,
+-                enabled: enabled, fakeValue: fakeValue),
+             if (isWindows)
+               _OptionCheckBox(context, 'Enable blocking user input',
+                   kOptionEnableBlockInput,
+diff --git a/flutter/lib/desktop/pages/remote_page.dart b/flutter/lib/desktop/pages/remote_page.dart
+index 760eebd..aa974ea 100644
+--- a/flutter/lib/desktop/pages/remote_page.dart
++++ b/flutter/lib/desktop/pages/remote_page.dart
+@@ -165,8 +165,6 @@ class _RemotePageState extends State<RemotePage>
+       _ffi.canvasModel.activateLocalCursor();
+       showKBLayoutTypeChooserIfNeeded(
+           _ffi.ffiModel.pi.platform, _ffi.dialogManager);
+-      _ffi.recordingModel
+-          .updateStatus(bind.sessionGetIsRecording(sessionId: _ffi.sessionId));
+       // Seed shortcut action callbacks once the session is ready, so that
+       // global keyboard shortcuts work even if the user never opens the
+       // toolbar menu. The returned list is intentionally discarded — the
+@@ -845,7 +843,6 @@ class _RemotePageState extends State<RemotePage>
+           ChangeNotifierProvider.value(value: _ffi.imageModel),
+           ChangeNotifierProvider.value(value: _ffi.cursorModel),
+           ChangeNotifierProvider.value(value: _ffi.canvasModel),
+-          ChangeNotifierProvider.value(value: _ffi.recordingModel),
+         ], child: buildBody(context)));
+   }
+ 
+diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
+index 4090f64..9bcf780 100644
+--- a/flutter/lib/desktop/pages/server_page.dart
++++ b/flutter/lib/desktop/pages/server_page.dart
+@@ -557,21 +557,6 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                         translate('Enable audio'), 'Audio',
+                         canModify: canModifyPermission,
+                       ),
+-                      buildPermissionIcon(
+-                        client.recording,
+-                        Icons.videocam_rounded,
+-                        (enabled) {
+-                          bind.cmSwitchPermission(
+-                              connId: client.id,
+-                              name: "recording",
+-                              enabled: enabled);
+-                          setState(() {
+-                            client.recording = enabled;
+-                          });
+-                        },
+-                        translate('Enable recording session'), 'Recording',
+-                        canModify: canModifyPermission,
+-                      ),
+                     ]
+                   : [
+                       buildPermissionIcon(
+@@ -649,21 +634,6 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                         translate('Enable remote restart'), 'Restart',
+                         canModify: canModifyPermission,
+                       ),
+-                      buildPermissionIcon(
+-                        client.recording,
+-                        Icons.videocam_rounded,
+-                        (enabled) {
+-                          bind.cmSwitchPermission(
+-                              connId: client.id,
+-                              name: "recording",
+-                              enabled: enabled);
+-                          setState(() {
+-                            client.recording = enabled;
+-                          });
+-                        },
+-                        translate('Enable recording session'), 'Recording',
+-                        canModify: canModifyPermission,
+-                      ),
+                       // only windows support block input
+                       if (isWindows)
+                         buildPermissionIcon(
+diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
+index 2d5dc2e..7349087 100644
+--- a/flutter/lib/desktop/widgets/remote_toolbar.dart
++++ b/flutter/lib/desktop/widgets/remote_toolbar.dart
+@@ -855,7 +855,6 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
+     if (!isWeb) {
+       toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
+     }
+-    if (!isWeb) toolbarItems.add(_RecordMenu());
+     toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
+     final toolbarBorderRadius = BorderRadius.all(Radius.circular(4.0));
+     // innerAxis: how the toolbar icons themselves flow.
+@@ -2977,34 +2976,6 @@ class _VoiceCallMenu extends StatelessWidget {
+   }
+ }
+ 
+-class _RecordMenu extends StatelessWidget {
+-  const _RecordMenu({Key? key}) : super(key: key);
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    var ffi = Provider.of<FfiModel>(context);
+-    var recordingModel = Provider.of<RecordingModel>(context);
+-    final hideRecordingButton =
+-        bind.mainGetLocalOption(key: kOptionHideRecordingButton) == 'Y';
+-    final visible = !hideRecordingButton &&
+-        (recordingModel.start || ffi.permissions['recording'] != false);
+-    if (!visible) return Offstage();
+-    return _IconMenuButton(
+-      assetName: 'assets/rec.svg',
+-      tooltip: recordingModel.start
+-          ? 'Stop session recording'
+-          : 'Start session recording',
+-      onPressed: () => recordingModel.toggle(),
+-      color: recordingModel.start
+-          ? _ToolbarTheme.redColor
+-          : _ToolbarTheme.blueColor,
+-      hoverColor: recordingModel.start
+-          ? _ToolbarTheme.hoverRedColor
+-          : _ToolbarTheme.hoverBlueColor,
+-    );
+-  }
+-}
+-
+ class _CloseMenu extends StatelessWidget {
+   final String id;
+   final FFI ffi;
+@@ -3041,7 +3012,6 @@ class ReachControlCenter extends StatelessWidget {
+   Widget build(BuildContext context) {
+     Widget entry(Widget child) => MultiProvider(providers: [
+       ChangeNotifierProvider.value(value: ffi.ffiModel),
+-      ChangeNotifierProvider.value(value: ffi.recordingModel),
+     ], child: _ReachMenuEntry(child: child));
+     return MenuAnchor(
+       consumeOutsideTap: true,
+@@ -3070,7 +3040,6 @@ class ReachControlCenter extends StatelessWidget {
+           entry(_KeyboardMenu(id: id, ffi: ffi)),
+         entry(_ChatMenu(id: id, ffi: ffi)),
+         entry(_VoiceCallMenu(id: id, ffi: ffi)),
+-        entry(_RecordMenu()),
+         const Divider(height: 1),
+         MenuItemButton(leadingIcon: const Icon(Icons.fullscreen),
+             onPressed: () => stateGlobal.setFullscreen(!stateGlobal.fullscreen.value),
+diff --git a/flutter/lib/main.dart b/flutter/lib/main.dart
+index 09250a8..ee605de 100644
+--- a/flutter/lib/main.dart
++++ b/flutter/lib/main.dart
+@@ -139,7 +139,6 @@ void runMainApp(bool startService) async {
+   if (startService) {
+     gFFI.serverModel.startService();
+   }
+-  await Future.wait([gFFI.abModel.loadCache(), gFFI.groupModel.loadCache()]);
+   gFFI.userModel.refreshCurrentUser();
+   runApp(App());
+ 
+@@ -179,7 +178,6 @@ void runMobileApp() async {
+   if (isAndroid) androidChannelInit();
+   if (isAndroid) platformFFI.syncAndroidServiceAppDirConfigPath();
+   draggablePositions.load();
+-  await Future.wait([gFFI.abModel.loadCache(), gFFI.groupModel.loadCache()]);
+   gFFI.userModel.refreshCurrentUser();
+   runApp(App());
+   await initUniLinks();
+diff --git a/flutter/lib/models/ab_model.dart b/flutter/lib/models/ab_model.dart
+index 001887c..6064fac 100644
+--- a/flutter/lib/models/ab_model.dart
++++ b/flutter/lib/models/ab_model.dart
+@@ -83,16 +83,6 @@ class AbModel {
+         name: PeersModelName.addressBook,
+         getInitPeers: () => currentAbPeers,
+         loadEvent: LoadEvent.addressBook);
+-    if (desktopType == DesktopType.main) {
+-      Timer.periodic(Duration(milliseconds: 500), (timer) async {
+-        if (_timerCounter++ % 6 == 0) {
+-          if (!gFFI.userModel.isLogin) return;
+-          if (!listInitialized) return;
+-          if (!current.initialized || !current.canWrite()) return;
+-          _syncFromRecent();
+-        }
+-      });
+-    }
+   }
+ 
+   reset() async {
+diff --git a/flutter/lib/models/model.dart b/flutter/lib/models/model.dart
+index 969c18a..534897d 100644
+--- a/flutter/lib/models/model.dart
++++ b/flutter/lib/models/model.dart
+@@ -433,15 +433,6 @@ class FfiModel with ChangeNotifier {
+         parent.target?.serverModel.updateVoiceCallState(evt);
+       } else if (name == 'fingerprint') {
+         FingerprintState.find(peerId).value = evt['fingerprint'] ?? '';
+-      } else if (name == "sync_peer_hash_password_to_personal_ab") {
+-        if (desktopType == DesktopType.main || isWeb || isMobile) {
+-          final id = evt['id'];
+-          final hash = evt['hash'];
+-          if (id != null && hash != null) {
+-            gFFI.abModel
+-                .changePersonalHashPassword(id.toString(), hash.toString());
+-          }
+-        }
+       } else if (name == "cm_file_transfer_log") {
+         if (isDesktop) {
+           gFFI.cmFileModel.onFileTransferLog(evt);
+diff --git a/flutter/lib/models/shortcut_model.dart b/flutter/lib/models/shortcut_model.dart
+index 20014a5..0d795a9 100644
+--- a/flutter/lib/models/shortcut_model.dart
++++ b/flutter/lib/models/shortcut_model.dart
+@@ -210,10 +210,6 @@ class ShortcutModel {
+   ///     toolbars don't surface either action.
+   ///   * Tab navigation / Close Tab: only native desktop ships
+   ///     `DesktopTabController`; Web's `RemotePage` is invoked without one.
+-  ///   * Recording: native desktop has the `_RecordMenu` widget +
+-  ///     `registerSessionShortcutActions` registration; native Android has
+-  ///     the `toolbarControls` entry; iOS short-circuits inside
+-  ///     `recordingModel.toggle()`; Web has no implementation.
+   ///   * Reset Canvas: only the mobile toolbar builds the menu entry
+   ///     (`isDefaultConn && isMobile` in `toolbarControls`).
+   ///   * Voice Call: iOS has no audio capture implementation; Web bridge throws
+@@ -230,7 +226,7 @@ class ShortcutModel {
+       includeToolbarShortcut: desktopLayout,
+       includeCloseTabShortcut: isDesktop,
+       includeSwitchSidesShortcut: isDesktop,
+-      includeRecordingShortcut: !isWeb && !isIOS,
++      includeRecordingShortcut: false,
+       includeResetCanvasShortcut: isMobile,
+       includePinToolbarShortcut: desktopLayout,
+       includeViewModeShortcut: true,
+@@ -338,19 +334,6 @@ void registerSessionShortcutActions(
+     });
+   }
+ 
+-  // Toggle Recording — desktop only here. Mobile already wires this through
+-  // `toolbarControls` (which adds a recording entry on `!(isDesktop||isWeb)`),
+-  // but the desktop toolbar uses a separate `_RecordMenu` widget that has no
+-  // `actionId`. Without this explicit registration a desktop user could bind
+-  // Toggle Recording in settings and the press would have no handler.
+-  // `recordingModel.toggle()` itself short-circuits on iOS and on sessions
+-  // without recording permission.
+-  if (isDesktop) {
+-    ffi.shortcutModel.register(kShortcutActionToggleRecording, () {
+-      ffi.recordingModel.toggle();
+-    });
+-  }
+-
+   void openDisplay(int display, PeerInfo pi, {bool updateCursorPos = true}) {
+     if (isDesktop &&
+         pi.isSupportMultiDisplay &&
+diff --git a/flutter/lib/models/user_model.dart b/flutter/lib/models/user_model.dart
+index 405a9fa..1ed2ba1 100644
+--- a/flutter/lib/models/user_model.dart
++++ b/flutter/lib/models/user_model.dart
+@@ -4,7 +4,6 @@ import 'dart:convert';
+ import 'package:bot_toast/bot_toast.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter_hbb/common/hbbs/hbbs.dart';
+-import 'package:flutter_hbb/models/ab_model.dart';
+ import 'package:get/get.dart';
+ 
+ import '../common.dart';
+@@ -56,7 +55,6 @@ class UserModel {
+     networkErrorFromServer.value = false;
+     final token = bind.mainGetLocalOption(key: 'access_token');
+     if (token == '') {
+-      await updateOtherModels();
+       return;
+     }
+     _updateLocalUserInfo();
+@@ -109,7 +107,6 @@ class UserModel {
+       }
+     } finally {
+       refreshingUser = false;
+-      await updateOtherModels();
+     }
+   }
+ 
+@@ -159,14 +156,6 @@ class UserModel {
+     }
+   }
+ 
+-  // update ab and group status
+-  static Future<void> updateOtherModels() async {
+-    await Future.wait([
+-      gFFI.abModel.pullAb(force: ForcePullAb.listAndCurrent, quiet: false),
+-      gFFI.groupModel.pull()
+-    ]);
+-  }
+-
+   Future<void> logOut({String? apiServer}) async {
+     final tag = gFFI.dialogManager.showLoading(translate('Waiting'));
+     try {
+diff --git a/src/client.rs b/src/client.rs
+index 185d365..b490c52 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -79,7 +79,6 @@ use base::{
+ pub use helper::*;
+ use scrap::{
+     codec::Decoder,
+-    record::{Recorder, RecorderContext},
+     CodecFormat, ImageFormat, ImageRgb, ImageTexture,
+ };
+ 
+@@ -2644,8 +2643,6 @@ pub struct VideoHandler {
+     decoder: Decoder,
+     pub rgb: ImageRgb,
+     pub texture: ImageTexture,
+-    recorder: Arc<Mutex<Option<Recorder>>>,
+-    record: bool,
+     _display: usize, // useful for debug
+     fail_counter: usize,
+     first_frame: bool,
+@@ -2676,8 +2673,6 @@ impl VideoHandler {
+             decoder: Decoder::new(format, luid),
+             rgb: ImageRgb::new(rgba_format, crate::get_dst_align_rgba()),
+             texture: Default::default(),
+-            recorder: Default::default(),
+-            record: false,
+             _display,
+             fail_counter: 0,
+             first_frame: true,
+@@ -2722,16 +2717,6 @@ impl VideoHandler {
+                     }
+                 }
+                 self.first_frame = false;
+-                if self.record {
+-                    self.recorder.lock().unwrap().as_mut().map(|r| {
+-                        let (w, h) = if *pixelbuffer {
+-                            (self.rgb.w, self.rgb.h)
+-                        } else {
+-                            (self.texture.w, self.texture.h)
+-                        };
+-                        r.write_frame(frame, w, h).ok();
+-                    });
+-                }
+                 res
+             }
+             _ => Ok(false),
+@@ -2753,25 +2738,6 @@ impl VideoHandler {
+         self.first_frame = true;
+     }
+ 
+-    /// Start or stop screen record.
+-    pub fn record_screen(&mut self, start: bool, id: String, display_idx: usize, camera: bool) {
+-        self.record = false;
+-        if start {
+-            self.recorder = Recorder::new(RecorderContext {
+-                server: false,
+-                id,
+-                dir: crate::ui_interface::video_save_directory(false),
+-                display_idx,
+-                camera,
+-                tx: None,
+-            })
+-            .map_or(Default::default(), |r| Arc::new(Mutex::new(Some(r))));
+-        } else {
+-            self.recorder = Default::default();
+-        }
+-
+-        self.record = start;
+-    }
+ }
+ 
+ // The source of sent password
+@@ -2883,8 +2849,6 @@ pub struct LoginConfigHandler {
+     password_source: PasswordSource, // where the sent password comes from
+     shared_password: Option<String>, // Store the shared password
+     pub enable_trusted_devices: bool,
+-    pub record_state: bool,
+-    pub record_permission: bool,
+ }
+ 
+ impl Deref for LoginConfigHandler {
+@@ -3009,8 +2973,6 @@ impl LoginConfigHandler {
+         self.adapter_luid = adapter_luid;
+         self.selected_windows_session_id = None;
+         self.shared_password = shared_password;
+-        self.record_state = false;
+-        self.record_permission = true;
+ 
+         // `std::env::remove_var("IS_TERMINAL_ADMIN");` is called in `session_add_sync()` - `flutter_ffi.rs`.
+         let is_terminal_admin = conn_type == ConnType::TERMINAL
+@@ -3717,24 +3679,6 @@ impl LoginConfigHandler {
+                 .options
+                 .insert("force-always-relay".to_owned(), "Y".to_owned());
+         }
+-        #[cfg(feature = "flutter")]
+-        {
+-            // sync connected password to personal ab automatically if it is not shared password
+-            if !self.skips_saved_password()
+-                && !config.password.is_empty()
+-                && !self.password_source.is_shared_ab(&password, &hash)
+-                && !self.password_source.is_personal_ab(&password)
+-            {
+-                let hash = base64::encode(config.password.clone(), base64::Variant::Original);
+-                let evt: HashMap<&str, String> = HashMap::from([
+-                    ("name", "sync_peer_hash_password_to_personal_ab".to_string()),
+-                    ("id", self.id.clone()),
+-                    ("hash", hash),
+-                ]);
+-                let evt = serde_json::ser::to_string(&evt).unwrap_or("".to_owned());
+-                crate::flutter::push_global_event(crate::flutter::APP_TYPE_MAIN, evt);
+-            }
+-        }
+         if config.keyboard_mode.is_empty() {
+             if is_keyboard_mode_supported(
+                 &KeyboardMode::Map,
+@@ -3983,7 +3927,6 @@ pub enum MediaData {
+     AudioFrame(Box<AudioFrame>),
+     AudioFormat(AudioFormat),
+     Reset,
+-    RecordScreen(bool),
+ }
+ 
+ pub type MediaSender = mpsc::Sender<MediaData>;
+@@ -4009,7 +3952,6 @@ pub fn start_video_thread<F, T>(
+     let mut video_callback = video_callback;
+     let mut last_chroma = None;
+     let mut presenter = crate::reach_stream::Presenter::default();
+-    let is_view_camera = session.is_view_camera();
+ 
+     std::thread::spawn(move || {
+         #[cfg(windows)]
+@@ -4047,14 +3989,7 @@ pub fn start_video_thread<F, T>(
+                         let start = std::time::Instant::now();
+                         let format = CodecFormat::from(&vf);
+                         if video_handler.is_none() {
+-                            let mut handler = VideoHandler::new(format, display);
+-                            let record_state = session.lc.read().unwrap().record_state;
+-                            let record_permission = session.lc.read().unwrap().record_permission;
+-                            let id = session.lc.read().unwrap().id.clone();
+-                            if record_state && record_permission {
+-                                handler.record_screen(true, id, display, is_view_camera);
+-                            }
+-                            video_handler = Some(handler);
++                            video_handler = Some(VideoHandler::new(format, display));
+                         }
+                         if let Some(handler) = video_handler.as_mut() {
+                             let mut pixelbuffer = true;
+@@ -4137,12 +4072,6 @@ pub fn start_video_thread<F, T>(
+                             handler.reset(None);
+                         }
+                     }
+-                    MediaData::RecordScreen(start) => {
+-                        let id = session.lc.read().unwrap().id.clone();
+-                        if let Some(handler) = video_handler.as_mut() {
+-                            handler.record_screen(start, id, display, is_view_camera);
+-                        }
+-                    }
+                     _ => {}
+                 }
+             } else {
+@@ -4738,11 +4667,6 @@ pub async fn handle_hash(
+             lc.write().unwrap().password_source = Default::default();
+         }
+     }
+-    // personal ab password
+-    if password.is_empty() {
+-        try_get_password_from_personal_ab(lc.clone(), &mut password);
+-    }
+-
+     if password.is_empty() {
+         let p = crate::ui_interface::get_builtin_option(keys::OPTION_DEFAULT_CONNECT_PASSWORD);
+         if !p.is_empty() {
+@@ -4812,31 +4736,6 @@ pub async fn handle_hash(
+     true
+ }
+ 
+-#[inline]
+-fn try_get_password_from_personal_ab(lc: Arc<RwLock<LoginConfigHandler>>, password: &mut Vec<u8>) {
+-    let access_token = LocalConfig::get_option("access_token");
+-    let ab = config::Ab::load();
+-    if !access_token.is_empty() && access_token == ab.access_token {
+-        let id = lc.read().unwrap().id.clone();
+-        if let Some(ab) = ab.ab_entries.iter().find(|a| a.personal()) {
+-            if let Some(p) = ab
+-                .peers
+-                .iter()
+-                .find_map(|p| if p.id == id { Some(p) } else { None })
+-            {
+-                if let Ok(hash_password) = base64::decode(p.hash.clone(), base64::Variant::Original)
+-                {
+-                    if !hash_password.is_empty() {
+-                        *password = hash_password.clone();
+-                        lc.write().unwrap().password_source =
+-                            PasswordSource::PersonalAb(hash_password);
+-                    }
+-                }
+-            }
+-        }
+-    }
+-}
+-
+ /// Send login message to peer.
+ ///
+ /// # Arguments
+@@ -5067,7 +4966,6 @@ pub enum Data {
+     SetConfirmOverrideFile((i32, i32, bool, bool, bool)),
+     AddJob((i32, JobType, String, String, i32, bool, bool)),
+     ResumeJob((i32, bool)),
+-    RecordScreen(bool),
+     ElevateDirect,
+     ElevateWithLogon(String, String),
+     NewVoiceCall,
+diff --git a/src/client/io_loop.rs b/src/client/io_loop.rs
+index 701dbcf..13bb23d 100644
+--- a/src/client/io_loop.rs
++++ b/src/client/io_loop.rs
+@@ -100,7 +100,6 @@ pub struct Remote<T: InvokeUiSession> {
+     video_threads: HashMap<usize, VideoThread>,
+     last_auto_fps: Option<usize>,
+     chroma: Arc<RwLock<Option<Chroma>>>,
+-    last_record_state: bool,
+     sent_close_reason: bool,
+     cursor_dedupe: CursorDedupe,
+     trusted_device: crate::trusted_devices::client::Session,
+@@ -154,7 +153,6 @@ impl<T: InvokeUiSession> Remote<T> {
+             video_threads: Default::default(),
+             last_auto_fps: None,
+             chroma: Default::default(),
+-            last_record_state: false,
+             sent_close_reason: false,
+             cursor_dedupe: Default::default(),
+             trusted_device: Default::default(),
+@@ -1337,10 +1335,6 @@ impl<T: InvokeUiSession> Remote<T> {
+                     self.handle_job_status(id, -1, err);
+                 }
+             }
+-            Data::RecordScreen(start) => {
+-                self.handler.lc.write().unwrap().record_state = start;
+-                self.update_record_state();
+-            }
+             Data::ElevateDirect => {
+                 let mut request = ElevationRequest::new();
+                 request.set_direct(true);
+@@ -2366,9 +2360,7 @@ impl<T: InvokeUiSession> Remote<T> {
+                                 self.handler.set_permission("restart", p.enabled);
+                             }
+                             Ok(Permission::Recording) => {
+-                                self.handler.lc.write().unwrap().record_permission = p.enabled;
+-                                self.update_record_state();
+-                                self.handler.set_permission("recording", p.enabled);
++                                self.handler.set_permission("recording", false);
+                             }
+                             Ok(Permission::BlockInput) => {
+                                 self.handler.set_permission("block_input", p.enabled);
+@@ -2975,37 +2967,6 @@ impl<T: InvokeUiSession> Remote<T> {
+             },
+         );
+         self.video_threads.insert(display, video_thread);
+-        if self.video_threads.len() == 1 {
+-            let auto_record = LocalConfig::get_bool_option(keys::OPTION_ALLOW_AUTO_RECORD_OUTGOING);
+-            self.handler.lc.write().unwrap().record_state = auto_record;
+-            self.update_record_state();
+-        }
+-    }
+-
+-    fn update_record_state(&mut self) {
+-        // state
+-        let permission = self.handler.lc.read().unwrap().record_permission;
+-        if !permission {
+-            self.handler.lc.write().unwrap().record_state = false;
+-        }
+-        let state = self.handler.lc.read().unwrap().record_state;
+-        let start = state && permission;
+-        if self.last_record_state == start {
+-            return;
+-        }
+-        self.last_record_state = start;
+-        log::info!("record screen start: {start}");
+-        // update local
+-        for (_, v) in self.video_threads.iter_mut() {
+-            v.video_sender.send(MediaData::RecordScreen(start)).ok();
+-        }
+-        self.handler.update_record_status(start);
+-        // update remote
+-        let mut misc = Misc::new();
+-        misc.set_client_record_status(start);
+-        let mut msg = Message::new();
+-        msg.set_misc(misc);
+-        self.sender.send(Data::Message(msg)).ok();
+     }
+ 
+     /// A shape that decoded, for the UI to ask for again; see `Session::cursor_shapes`.
+diff --git a/src/flutter_ffi.rs b/src/flutter_ffi.rs
+index 6969ace..10b34c2 100644
+--- a/src/flutter_ffi.rs
++++ b/src/flutter_ffi.rs
+@@ -2572,7 +2572,7 @@ pub fn is_disable_settings() -> SyncReturn<bool> {
+ }
+ 
+ pub fn is_disable_ab() -> SyncReturn<bool> {
+-    SyncReturn(config::is_disable_ab())
++    SyncReturn(true)
+ }
+ 
+ pub fn is_disable_account() -> SyncReturn<bool> {
+@@ -2580,7 +2580,7 @@ pub fn is_disable_account() -> SyncReturn<bool> {
+ }
+ 
+ pub fn is_disable_group_panel() -> SyncReturn<bool> {
+-    SyncReturn(LocalConfig::get_option("disable-group-panel") == "Y")
++    SyncReturn(true)
+ }
+ 
+ // windows only
+diff --git a/src/server/connection.rs b/src/server/connection.rs
+index 33ccc6b..6510982 100644
+--- a/src/server/connection.rs
++++ b/src/server/connection.rs
+@@ -664,7 +664,7 @@ impl Connection<'_> {
+             // to-do: make sure is the option correct here
+             file: Self::permission(keys::OPTION_ENABLE_FILE_TRANSFER, &control_permissions),
+             restart: Self::permission(keys::OPTION_ENABLE_REMOTE_RESTART, &control_permissions),
+-            recording: Self::permission(keys::OPTION_ENABLE_RECORD_SESSION, &control_permissions),
++            recording: false,
+             block_input: Self::permission(keys::OPTION_ENABLE_BLOCK_INPUT, &control_permissions),
+             privacy_mode: Self::permission(keys::OPTION_ENABLE_PRIVACY_MODE, &control_permissions),
+             #[cfg(windows)]
+@@ -941,8 +941,7 @@ impl Connection<'_> {
+                                 conn.restart = enabled;
+                                 conn.send_permission(Permission::Restart, enabled).await;
+                             } else if &name == "recording" {
+-                                conn.recording = enabled;
+-                                conn.send_permission(Permission::Recording, enabled).await;
++                                conn.send_permission(Permission::Recording, false).await;
+                             } else if &name == "block_input" {
+                                 conn.block_input = enabled;
+                                 conn.send_permission(Permission::BlockInput, enabled).await;
+@@ -4295,7 +4294,7 @@ impl Connection<'_> {
+                     Some(misc::Union::ClientRecordStatus(status)) => video_service::VIDEO_QOS
+                         .lock()
+                         .unwrap()
+-                        .user_record(self.inner.id(), status),
++                        .user_record(self.inner.id(), status && self.recording),
+                     #[cfg(windows)]
+                     Some(misc::Union::SelectedSid(sid)) => {
+                         if let Some(current_process_sid) =
+diff --git a/src/server/video_service.rs b/src/server/video_service.rs
+index a13aebb..1332452 100644
+--- a/src/server/video_service.rs
++++ b/src/server/video_service.rs
+@@ -47,7 +47,6 @@ use scrap::Capturer;
+ use scrap::{
+     aom::AomEncoderConfig,
+     codec::{Encoder, EncoderCfg},
+-    record::{Recorder, RecorderContext},
+     vpxcodec::{VpxEncoderConfig, VpxVideoCodecId},
+     CodecFormat, Display, EncodeInput, TraitCapturer, TraitPixelBuffer,
+ };
+@@ -652,21 +651,15 @@ fn run(vs: VideoService) -> ResultType<()> {
+     let mut video_qos = VIDEO_QOS.lock().unwrap();
+     let mut spf = video_qos.spf();
+     let mut quality = video_qos.ratio();
+-    let record_incoming = config::option2bool(
+-        "allow-auto-record-incoming",
+-        &Config::get_option("allow-auto-record-incoming"),
+-    );
+     let client_record = video_qos.record();
+     drop(video_qos);
+-    let (mut encoder, encoder_cfg, codec_format, use_i444, recorder) = match setup_encoder(
++    let (mut encoder, encoder_cfg, codec_format, use_i444) = match setup_encoder(
+         &c,
+         sp.name(),
+         quality,
+         client_record,
+-        record_incoming,
+         last_portable_service_running,
+         vs.source,
+-        display_idx,
+     ) {
+         Ok(result) => result,
+         Err(err) => {
+@@ -683,10 +676,8 @@ fn run(vs: VideoService) -> ResultType<()> {
+                 sp.name(),
+                 quality,
+                 client_record,
+-                record_incoming,
+                 last_portable_service_running,
+                 vs.source,
+-                display_idx,
+             )?
+         }
+     };
+@@ -731,17 +722,12 @@ fn run(vs: VideoService) -> ResultType<()> {
+     let mut first_frame = true;
+     // Set once the encoder emits its first packet; until then it may legitimately return nothing.
+     let mut encoder_warmed_up = false;
+-    let capture_width = c.width;
+-    let capture_height = c.height;
+     let mut static_refresh = static_refresh::StaticRefresh::new(
+         vs.source,
+         codec_format,
+         &encoder_cfg,
+         &sp,
+-        &recorder,
+         display_idx,
+-        capture_width,
+-        capture_height,
+     );
+     let (mut second_instant, mut send_counter) = (Instant::now(), 0);
+ 
+@@ -874,12 +860,9 @@ fn run(vs: VideoService) -> ResultType<()> {
+                         frame,
+                         ms,
+                         &mut encoder,
+-                        recorder.clone(),
+                         &mut encode_fail_counter,
+                         &mut first_frame,
+                         &mut encoder_warmed_up,
+-                        capture_width,
+-                        capture_height,
+                     )?;
+                     static_refresh.on_frame_encoded(&result);
+                     frame_controller.set_send(now, result.send_conn_ids);
+@@ -940,12 +923,9 @@ fn run(vs: VideoService) -> ResultType<()> {
+                             EncodeInput::YUV(&yuv),
+                             ms,
+                             &mut encoder,
+-                            recorder.clone(),
+                             &mut encode_fail_counter,
+                             &mut first_frame,
+                             &mut encoder_warmed_up,
+-                            capture_width,
+-                            capture_height,
+                         )?
+                         .send_conn_ids;
+                         static_refresh.on_encoded(!send_conn_ids.is_empty());
+@@ -1069,31 +1049,27 @@ fn setup_encoder(
+     name: String,
+     quality: f32,
+     client_record: bool,
+-    record_incoming: bool,
+     last_portable_service_running: bool,
+     source: VideoSource,
+-    display_idx: usize,
+ ) -> ResultType<(
+     Encoder,
+     EncoderCfg,
+     CodecFormat,
+     bool,
+-    Arc<Mutex<Option<Recorder>>>,
+ )> {
+     let encoder_cfg = get_encoder_config(
+         &c,
+         name.to_string(),
+         quality,
+-        client_record || record_incoming,
++        client_record,
+         last_portable_service_running,
+         source,
+     );
+     Encoder::set_fallback(&encoder_cfg);
+     let codec_format = Encoder::negotiated_codec();
+-    let recorder = get_recorder(record_incoming, display_idx, source == VideoSource::Camera);
+     let use_i444 = Encoder::use_i444(&encoder_cfg);
+     let encoder = Encoder::new(encoder_cfg.clone(), use_i444)?;
+-    Ok((encoder, encoder_cfg, codec_format, use_i444, recorder))
++    Ok((encoder, encoder_cfg, codec_format, use_i444))
+ }
+ 
+ fn get_encoder_config(
+@@ -1173,41 +1149,6 @@ fn get_encoder_config(
+     }
+ }
+ 
+-fn get_recorder(
+-    record_incoming: bool,
+-    display_idx: usize,
+-    camera: bool,
+-) -> Arc<Mutex<Option<Recorder>>> {
+-    #[cfg(windows)]
+-    let root = crate::platform::is_root();
+-    #[cfg(not(windows))]
+-    let root = false;
+-    let recorder = if record_incoming {
+-        use crate::hbbs_http::record_upload;
+-
+-        let tx = if record_upload::is_enable() {
+-            let (tx, rx) = std::sync::mpsc::channel();
+-            record_upload::run(rx);
+-            Some(tx)
+-        } else {
+-            None
+-        };
+-        Recorder::new(RecorderContext {
+-            server: true,
+-            id: Config::get_id(),
+-            dir: crate::ui_interface::video_save_directory(root),
+-            display_idx,
+-            camera,
+-            tx,
+-        })
+-        .map_or(Default::default(), |r| Arc::new(Mutex::new(Some(r))))
+-    } else {
+-        Default::default()
+-    };
+-
+-    recorder
+-}
+-
+ #[cfg(target_os = "android")]
+ fn check_change_scale(hardware: bool) -> ResultType<()> {
+     use base::config::keys::OPTION_ENABLE_ANDROID_SOFTWARE_ENCODING_HALF_SCALE as SCALE_SOFT;
+@@ -1280,12 +1221,9 @@ fn handle_one_frame(
+     frame: EncodeInput,
+     ms: i64,
+     encoder: &mut Encoder,
+-    recorder: Arc<Mutex<Option<Recorder>>>,
+     encode_fail_counter: &mut usize,
+     first_frame: &mut bool,
+     encoder_warmed_up: &mut bool,
+-    width: usize,
+-    height: usize,
+ ) -> ResultType<static_refresh::FrameEncodeResult> {
+     sp.snapshot(|sps| {
+         // so that new sub and old sub share the same encoder after switch
+@@ -1307,11 +1245,6 @@ fn handle_one_frame(
+             vf.display = display as _;
+             let mut msg = Message::new();
+             msg.set_video_frame(vf);
+-            recorder
+-                .lock()
+-                .unwrap()
+-                .as_mut()
+-                .map(|r| r.write_message(&msg, width, height));
+             send_conn_ids = sp.send_video_frame(msg);
+         }
+         Err(e) => {
+diff --git a/src/server/video_service/static_refresh.rs b/src/server/video_service/static_refresh.rs
+index 32d4fec..d089f5e 100644
+--- a/src/server/video_service/static_refresh.rs
++++ b/src/server/video_service/static_refresh.rs
+@@ -3,12 +3,10 @@ use base::message_proto::Message;
+ use hbb_common::{bail, ResultType};
+ use scrap::{
+     codec::{Encoder, EncoderCfg, BR_BALANCED, BR_BEST, BR_SPEED},
+-    record::Recorder,
+     CodecFormat, EncodeInput,
+ };
+ use std::{
+     collections::HashSet,
+-    sync::{Arc, Mutex},
+     time::{Duration, Instant},
+ };
+ 
+@@ -73,10 +71,7 @@ pub(super) struct StaticRefresh<'a> {
+     codec_format: CodecFormat,
+     hardware_backend: HardwareBackend,
+     sp: &'a GenericService,
+-    recorder: &'a Arc<Mutex<Option<Recorder>>>,
+     display_idx: usize,
+-    width: usize,
+-    height: usize,
+     last_encode: Instant,
+     #[cfg(test)]
+     elapsed_since_encode: Duration,
+@@ -95,10 +90,7 @@ impl<'a> StaticRefresh<'a> {
+         codec_format: CodecFormat,
+         encoder_config: &EncoderCfg,
+         sp: &'a GenericService,
+-        recorder: &'a Arc<Mutex<Option<Recorder>>>,
+         display_idx: usize,
+-        width: usize,
+-        height: usize,
+     ) -> Self {
+         let hardware_backend = match encoder_config {
+             #[cfg(feature = "hwcodec")]
+@@ -126,10 +118,7 @@ impl<'a> StaticRefresh<'a> {
+             codec_format,
+             hardware_backend,
+             sp,
+-            recorder,
+             display_idx,
+-            width,
+-            height,
+             last_encode: Instant::now(),
+             #[cfg(test)]
+             elapsed_since_encode: Duration::ZERO,
+@@ -278,11 +267,6 @@ impl<'a> StaticRefresh<'a> {
+             vf.display = self.display_idx as _;
+             let mut msg = Message::new();
+             msg.set_video_frame(vf);
+-            self.recorder
+-                .lock()
+-                .unwrap()
+-                .as_mut()
+-                .map(|r| r.write_message(&msg, self.width, self.height));
+             let send_conn_ids = self.sp.send_video_frame(msg);
+             frame_controller.set_send(now, send_conn_ids);
+             // Static refinement must not count as motion for adaptive bitrate.
+@@ -308,7 +292,6 @@ mod tests {
+         source: VideoSource,
+         codec_format: CodecFormat,
+         sp: &'a GenericService,
+-        recorder: &'a Arc<Mutex<Option<Recorder>>>,
+         display_idx: usize,
+         width: usize,
+         height: usize,
+@@ -326,10 +309,7 @@ mod tests {
+             codec_format,
+             &config,
+             sp,
+-            recorder,
+             display_idx,
+-            width,
+-            height,
+         )
+     }
+ 
+@@ -412,12 +392,11 @@ mod tests {
+     #[test]
+     fn long_network_waits_preserve_budget_and_new_frames_restart_it() {
+         let sp = GenericService::new("static-refresh-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         let mut refresh = new_refresh(
+             VideoSource::Monitor,
+             CodecFormat::VP9,
+             &sp,
+-            &recorder,
+             0,
+             1,
+             1,
+@@ -447,12 +426,11 @@ mod tests {
+     #[test]
+     fn initial_delay_repeat_interval_and_qos_limit_refresh_rate() {
+         let sp = GenericService::new("static-refresh-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         let mut refresh = new_refresh(
+             VideoSource::Monitor,
+             CodecFormat::H264,
+             &sp,
+-            &recorder,
+             0,
+             1,
+             1,
+@@ -513,12 +491,11 @@ mod tests {
+     #[cfg(all(windows, feature = "vram"))]
+     fn texture_frames_request_repeats_without_accessing_capture_resources() {
+         let sp = GenericService::new("static-refresh-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         let mut refresh = new_refresh(
+             VideoSource::Monitor,
+             CodecFormat::H264,
+             &sp,
+-            &recorder,
+             0,
+             1,
+             1,
+@@ -550,14 +527,14 @@ mod tests {
+     #[test]
+     fn cameras_av1_and_missing_frames_are_not_refreshed() {
+         let sp = GenericService::new("static-refresh-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         let calls = Rc::new(Cell::new(0));
+         for (source, codec_format, yuv) in [
+             (VideoSource::Camera, CodecFormat::VP9, &[1][..]),
+             (VideoSource::Monitor, CodecFormat::AV1, &[1][..]),
+             (VideoSource::Monitor, CodecFormat::VP9, &[][..]),
+         ] {
+-            let mut refresh = new_refresh(source, codec_format, &sp, &recorder, 0, 1, 1);
++            let mut refresh = new_refresh(source, codec_format, &sp, 0, 1, 1);
+             refresh.on_frame(&EncodeInput::YUV(yuv));
+             refresh.on_encoded(true);
+             refresh.elapsed_since_encode = Duration::from_secs(60);
+@@ -600,12 +577,11 @@ mod tests {
+     #[test]
+     fn quality_changes_preserve_the_largest_budget_until_a_new_frame() {
+         let sp = GenericService::new("repeat-quality-change-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         let mut refresh = new_refresh(
+             VideoSource::Monitor,
+             CodecFormat::H264,
+             &sp,
+-            &recorder,
+             0,
+             1,
+             1,
+@@ -650,7 +626,7 @@ mod tests {
+     #[test]
+     fn quality_bands_stop_each_backend_at_its_output_budget() {
+         let sp = GenericService::new("repeat-quality-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         assert_eq!(
+             [0.1, BR_SPEED, BR_BALANCED, BR_BEST]
+                 .map(|q| { max_repeat_frames(CodecFormat::H264, q, HardwareBackend::Vaapi) }),
+@@ -681,7 +657,7 @@ mod tests {
+                 HardwareBackend::MediaCodec,
+                 HardwareBackend::Other,
+             ] {
+-                let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++                let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+                 refresh.hardware_backend = backend;
+                 for quality in [
+                     0.1,
+@@ -728,7 +704,7 @@ mod tests {
+     #[cfg(feature = "hwcodec")]
+     fn ram_config_selects_the_actual_backend_and_preserves_other_encoders() {
+         let sp = GenericService::new("repeat-backend-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         for (name, expected) in [
+             ("h264_nvenc", HardwareBackend::Nvenc),
+             ("hevc_nvenc", HardwareBackend::Nvenc),
+@@ -761,10 +737,7 @@ mod tests {
+                 codec_format,
+                 &config,
+                 &sp,
+-                &recorder,
+                 0,
+-                1920,
+-                1080,
+             );
+             for quality in [0.1, BR_SPEED, BR_BALANCED, BR_BEST] {
+                 let limit = max_repeat_frames(codec_format, quality, expected);
+@@ -777,7 +750,7 @@ mod tests {
+     #[cfg(feature = "vram")]
+     fn vram_config_resolves_ffmpeg_to_the_actual_hardware_backend() {
+         let sp = GenericService::new("repeat-vram-backend-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         for (vendor, expected) in [
+             ("NV", HardwareBackend::Nvenc),
+             ("MFX", HardwareBackend::Qsv),
+@@ -803,10 +776,7 @@ mod tests {
+                 CodecFormat::H264,
+                 &config,
+                 &sp,
+-                &recorder,
+                 0,
+-                1920,
+-                1080,
+             );
+             for quality in [0.1, BR_SPEED, BR_BALANCED, BR_BEST] {
+                 let limit = max_repeat_frames(CodecFormat::H264, quality, expected);
+diff --git a/src/server/video_service/static_refresh/error_tests.rs b/src/server/video_service/static_refresh/error_tests.rs
+index 50eb3e2..a58de7e 100644
+--- a/src/server/video_service/static_refresh/error_tests.rs
++++ b/src/server/video_service/static_refresh/error_tests.rs
+@@ -109,12 +109,11 @@ fn failures_pause_refresh_until_a_real_frame_succeeds() {
+     let sp = GenericService::new("repeat-errors-test".to_owned(), false);
+     let (tx, rx) = mpsc::unbounded_channel();
+     sp.on_subscribe(ConnInner::new(1, None, Some(tx)));
+-    let recorder = Arc::new(Mutex::new(None));
++
+     let mut refresh = new_refresh(
+         VideoSource::Monitor,
+         CodecFormat::H264,
+         &sp,
+-        &recorder,
+         0,
+         1,
+         1,
+@@ -171,12 +170,11 @@ fn failures_pause_refresh_until_a_real_frame_succeeds() {
+ #[test]
+ fn empty_outputs_exhaust_the_no_output_budget_without_disabling_the_encoder() {
+     let sp = GenericService::new("repeat-empty-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     let mut refresh = new_refresh(
+         VideoSource::Monitor,
+         CodecFormat::H264,
+         &sp,
+-        &recorder,
+         0,
+         1,
+         1,
+@@ -194,9 +192,9 @@ fn empty_outputs_exhaust_the_no_output_budget_without_disabling_the_encoder() {
+ #[test]
+ fn vpx_drops_exhaust_the_no_output_budget_without_disabling_the_encoder() {
+     let sp = GenericService::new("repeat-vpx-drops-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for codec in [CodecFormat::VP8, CodecFormat::VP9] {
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let limit = MAX_REPEAT_NO_OUTPUTS;
+         let (mut encoder, state) = encoder(&vec![Outcome::Dropped; limit]);
+         refresh.on_frame(&EncodeInput::YUV(&[1]));
+@@ -214,11 +212,11 @@ fn vpx_dropped_capture_repeats_the_latest_frame() {
+     use super::super::handle_one_frame;
+     use Outcome::*;
+     let sp = GenericService::new("repeat-dropped-capture-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for codec in [CodecFormat::VP8, CodecFormat::VP9] {
+         let (tx, mut rx) = mpsc::unbounded_channel();
+         sp.on_subscribe(ConnInner::new(1, None, Some(tx)));
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let (mut encoder, state) = encoder(&[Frame, Dropped, Dropped, Frame]);
+         refresh.on_frame(&EncodeInput::YUV(&[1]));
+         refresh.on_encoded(true);
+@@ -236,12 +234,9 @@ fn vpx_dropped_capture_repeats_the_latest_frame() {
+             EncodeInput::YUV(&latest_yuv),
+             100,
+             &mut encoder,
+-            recorder.clone(),
+             &mut normal_failures,
+             &mut first_frame,
+             &mut encoder_warmed_up,
+-            1,
+-            1,
+         )
+         .unwrap();
+         assert!(result.send_conn_ids.is_empty());
+@@ -276,14 +271,14 @@ fn vpx_dropped_capture_repeats_the_latest_frame() {
+ fn captured_frame_errors_do_not_enable_repeat() {
+     use super::super::handle_one_frame;
+     let sp = GenericService::new("repeat-capture-error-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for (codec, outcome, vpx_no_output) in [
+         (CodecFormat::VP8, Outcome::Error, false),
+         (CodecFormat::VP9, Outcome::Error, false),
+         (CodecFormat::H264, Outcome::Dropped, true),
+         (CodecFormat::H265, Outcome::Dropped, true),
+     ] {
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let (mut encoder, state) = encoder(&[outcome, Outcome::Frame]);
+         refresh.on_frame(&EncodeInput::YUV(&[1]));
+         let mut normal_failures = 0;
+@@ -295,12 +290,9 @@ fn captured_frame_errors_do_not_enable_repeat() {
+             EncodeInput::YUV(&[1]),
+             0,
+             &mut encoder,
+-            recorder.clone(),
+             &mut normal_failures,
+             &mut first_frame,
+             &mut encoder_warmed_up,
+-            1,
+-            1,
+         )
+         .unwrap();
+         assert!(result.send_conn_ids.is_empty());
+@@ -315,11 +307,11 @@ fn captured_frame_errors_do_not_enable_repeat() {
+ #[test]
+ fn unsuccessful_repeats_preserve_the_frame_budget() {
+     let sp = GenericService::new("repeat-frame-budget-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for codec in [CodecFormat::VP8, CodecFormat::VP9] {
+         let (tx, rx) = mpsc::unbounded_channel();
+         sp.on_subscribe(ConnInner::new(1, None, Some(tx)));
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let limit = max_repeat_frames(codec, BR_BALANCED, HardwareBackend::Other);
+         let mut outcomes = vec![Outcome::Dropped; 40];
+         outcomes.extend(vec![Outcome::Empty; 40]);
+@@ -344,7 +336,7 @@ fn unsuccessful_repeats_preserve_the_frame_budget() {
+ #[test]
+ fn repeat_intervals_are_codec_specific_after_the_first_attempt() {
+     let sp = GenericService::new("repeat-interval-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for (codec, spf_ms, first_interval_ms, repeat_interval_ms) in [
+         (CodecFormat::VP8, 10, 100, 100),
+         (CodecFormat::VP9, 10, 100, 100),
+@@ -365,7 +357,7 @@ fn repeat_intervals_are_codec_specific_after_the_first_attempt() {
+             Outcome::Dropped,
+             Outcome::Error,
+         ] {
+-            let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++            let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+             let (mut encoder, state) = encoder(&[first, Outcome::Frame]);
+             refresh.on_frame(&EncodeInput::YUV(&[1]));
+             refresh.on_encoded(true);
+@@ -396,7 +388,7 @@ fn repeat_intervals_are_codec_specific_after_the_first_attempt() {
+ #[test]
+ fn repeat_timing_uses_the_capture_loop_start() {
+     let sp = GenericService::new("repeat-loop-clock-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     let spf = Duration::from_nanos(33_333_333);
+     let clock_start = Instant::now() + Duration::from_secs(1);
+     for first in [
+@@ -409,7 +401,6 @@ fn repeat_timing_uses_the_capture_loop_start() {
+             VideoSource::Monitor,
+             CodecFormat::H264,
+             &sp,
+-            &recorder,
+             0,
+             1,
+             1,
+@@ -447,9 +438,9 @@ fn repeat_timing_uses_the_capture_loop_start() {
+ #[test]
+ fn no_output_budget_is_cumulative_and_restarts_with_a_new_frame() {
+     let sp = GenericService::new("repeat-no-output-budget-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for codec in [CodecFormat::VP8, CodecFormat::VP9] {
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let mut outcomes = Vec::new();
+         for _ in 0..10 {
+             outcomes.push(Outcome::Frame);
+@@ -483,7 +474,7 @@ fn no_output_budget_is_cumulative_and_restarts_with_a_new_frame() {
+ #[test]
+ fn repeat_error_limits_are_codec_specific() {
+     let sp = GenericService::new("repeat-codec-errors-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for (codec, expected_calls) in [
+         (CodecFormat::VP8, 100),
+         (CodecFormat::VP9, 100),
+@@ -491,7 +482,7 @@ fn repeat_error_limits_are_codec_specific() {
+         (CodecFormat::H264, 3),
+         (CodecFormat::H265, 3),
+     ] {
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let limit = MAX_REPEAT_NO_OUTPUTS;
+         let (mut encoder, state) = encoder(&vec![Outcome::Error; limit]);
+         refresh.on_frame(&EncodeInput::YUV(&[1]));
+@@ -509,12 +500,11 @@ fn repeats_leave_normal_failure_tracking_and_switching_intact() {
+     use super::super::handle_one_frame;
+     use Outcome::*;
+     let sp = GenericService::new("repeat-normal-errors-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     let mut refresh = new_refresh(
+         VideoSource::Monitor,
+         CodecFormat::H264,
+         &sp,
+-        &recorder,
+         0,
+         1,
+         1,
+@@ -534,12 +524,9 @@ fn repeats_leave_normal_failure_tracking_and_switching_intact() {
+         EncodeInput::YUV(&[1]),
+         0,
+         &mut encoder,
+-        recorder.clone(),
+         &mut normal_failures,
+         &mut first_frame,
+         &mut encoder_warmed_up,
+-        1,
+-        1,
+     )
+     .unwrap();
+     attempt(&mut refresh, &mut encoder);
+@@ -552,12 +539,9 @@ fn repeats_leave_normal_failure_tracking_and_switching_intact() {
+             EncodeInput::YUV(&[1]),
+             0,
+             &mut encoder,
+-            recorder.clone(),
+             &mut normal_failures,
+             &mut first_frame,
+             &mut encoder_warmed_up,
+-            1,
+-            1,
+         )
+         .unwrap();
+     }
+@@ -567,12 +551,9 @@ fn repeats_leave_normal_failure_tracking_and_switching_intact() {
+         EncodeInput::YUV(&[1]),
+         0,
+         &mut encoder,
+-        recorder.clone(),
+         &mut normal_failures,
+         &mut first_frame,
+         &mut encoder_warmed_up,
+-        1,
+-        1,
+     );
+     assert_eq!(result.unwrap_err().to_string(), "SWITCH");
+     assert_eq!(state.borrow().disabled, 1);
+diff --git a/src/ui.rs b/src/ui.rs
+index c95a8ec..de06146 100644
+--- a/src/ui.rs
++++ b/src/ui.rs
+@@ -313,7 +313,7 @@ impl UI {
+     }
+ 
+     pub fn is_disable_ab(&self) -> bool {
+-        hbb_common::config::is_disable_ab()
++        true
+     }
+ 
+     fn get_options(&self) -> Value {
+diff --git a/src/ui_session_interface.rs b/src/ui_session_interface.rs
+index af151ab..15ea623 100644
+--- a/src/ui_session_interface.rs
++++ b/src/ui_session_interface.rs
+@@ -467,9 +467,8 @@ impl<T: InvokeUiSession> Session<T> {
+         self.send(Data::Message(LoginConfigHandler::refresh()));
+     }
+ 
+-    pub fn record_screen(&self, start: bool) {
+-        self.send(Data::RecordScreen(start));
+-    }
++    // Retain the upstream bridge ABI; ReachDesk does not create session recordings.
++    pub fn record_screen(&self, _start: bool) {}
+ 
+     pub fn is_screenshot_supported(&self) -> bool {
+         crate::common::is_support_screenshot_num(self.lc.read().unwrap().version)
+@@ -480,7 +479,7 @@ impl<T: InvokeUiSession> Session<T> {
+     }
+ 
+     pub fn is_recording(&self) -> bool {
+-        self.lc.read().unwrap().record_state
++        false
+     }
+ 
+     pub fn save_custom_image_quality(&self, custom_image_quality: i32) {
