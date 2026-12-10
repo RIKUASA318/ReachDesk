@@ -129,7 +129,7 @@ void main() {
     List<int>? disconnected;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachHostStatus(
       translateLabel: (s) => s, readDevices: () async => peers,
-      onSessionStart: () async { openings++; }, onDisconnect: (ids) async { disconnected = ids; }, home: const Text('Home page'),
+      onSessionStart: () async { openings++; }, onDisconnect: (ids) async { disconnected = ids; }, home: const Column(children: [ReachHostSidebarCard(), Text('Home page')]),
     ))));
     await tester.pump();
     expect(find.text('Home page').hitTestable(), findsOneWidget);
@@ -144,6 +144,7 @@ void main() {
     await tester.tap(find.text('Collapse session view'));
     await tester.pump();
     expect(find.text('Home page').hitTestable(), findsOneWidget);
+    expect(find.text('Connected devices: 2').hitTestable(), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     expect(openings, 1);

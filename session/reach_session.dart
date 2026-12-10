@@ -375,15 +375,13 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
     final signal = dark ? _mint : const Color(0xff00a98e);
     final danger = dark ? theme.colorScheme.error : const Color(0xffcf2626);
     final open = _devices.isNotEmpty && _expanded;
-    final title = tr('This computer is being controlled');
-    final elapsed = _devices.isEmpty ? '' : _elapsed(
-        _devices.map((d) => d.seconds).reduce((a, b) => a > b ? a : b));
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (_devices.isNotEmpty && !open)
-        TextButton.icon(onPressed: () => setState(() => _expanded = true),
-            icon: const Icon(Icons.connected_tv), label: Text('$title   $elapsed')),
-      Expanded(child: IndexedStack(index: open ? 1 : 0, sizing: StackFit.expand, children: [
-        widget.home,
+    return IndexedStack(index: open ? 1 : 0, sizing: StackFit.expand, children: [
+        _SidebarSession(
+          count: open ? 0 : _devices.length,
+          expand: _expand,
+          translateLabel: tr,
+          child: widget.home,
+        ),
         if (open) ColoredBox(
           color: dark ? theme.scaffoldBackgroundColor : const Color(0xfffaf9fa),
           child: SafeArea(child: Padding(
@@ -456,8 +454,66 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
             ]),
           )),
         ),
-      ])),
     ]);
+  }
+
+  void _expand() => setState(() => _expanded = true);
+}
+
+class _SidebarSession extends InheritedWidget {
+  const _SidebarSession({required this.count, required this.expand,
+      required this.translateLabel, required super.child});
+  final int count;
+  final VoidCallback expand;
+  final String Function(String) translateLabel;
+
+  @override
+  bool updateShouldNotify(_SidebarSession old) =>
+      count != old.count || translateLabel != old.translateLabel || expand != old.expand;
+}
+
+class ReachHostSidebarCard extends StatelessWidget {
+  const ReachHostSidebarCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.dependOnInheritedWidgetOfExactType<_SidebarSession>();
+    if (session == null || session.count == 0) return const SizedBox.shrink();
+    final title = session.translateLabel('This computer is being controlled');
+    final detail = session.translateLabel('Connected devices: {}')
+        .replaceFirst('{}', '${session.count}');
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final compact = constraints.maxWidth < 100;
+        final label = '$title. $detail';
+        return Semantics(button: true, label: label, child: Tooltip(
+          message: compact ? label : '',
+          excludeFromSemantics: true,
+          child: Material(
+            color: theme.brightness == Brightness.dark
+                ? const Color(0xff214a75) : const Color(0xff2364b6),
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(onTap: session.expand, child: ExcludeSemantics(
+              child: compact
+                  ? const SizedBox(height: 46, child: Icon(Icons.connected_tv, color: Colors.white))
+                  : Padding(padding: const EdgeInsets.fromLTRB(14, 12, 10, 14),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Expanded(child: Text(title, style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white, fontWeight: FontWeight.w600))),
+                          const Icon(Icons.open_in_full_rounded, size: 16, color: Colors.white),
+                        ]),
+                        const SizedBox(height: 7),
+                        Text(detail, style: theme.textTheme.bodySmall?.copyWith(color: Colors.white)),
+                      ])),
+            )),
+          ),
+        ));
+      }),
+    );
   }
 }
 

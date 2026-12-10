@@ -94,7 +94,7 @@ index 75b7dda..3cc3bae 100644
  import 'desktop_setting_page.dart';
  import 'desktop_tab_page.dart';
  import 'dart:convert';
-@@ -405,7 +406,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -405,11 +406,12 @@ class _ConnectionPageState extends State<ConnectionPage>
        Widget group(String name) => compact ? const Divider() : Padding(
            padding: const EdgeInsets.fromLTRB(18, 16, 12, 6),
            child: Text(name, style: theme.textTheme.labelMedium));
@@ -103,7 +103,12 @@ index 75b7dda..3cc3bae 100644
          Container(
            width: compact ? 64 : (limits.maxWidth >= 1000 ? 244 : 196),
            color: DesktopTabPage.shellColor(theme),
-@@ -476,6 +477,14 @@ class _ConnectionPageState extends State<ConnectionPage>
+           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
++            const ReachHostSidebarCard(),
+             Expanded(child: ListView(children: [
+               group(translate('Remote assistance')),
+               item(translate('Start assistance'), Icons.connected_tv, section == null && panel == 'assist',
+@@ -476,6 +478,14 @@ class _ConnectionPageState extends State<ConnectionPage>
              : panel == 'device' && selected != null ? devicePanel(selected)
              : buildReachAssistance(context, compact))),
        ]);
