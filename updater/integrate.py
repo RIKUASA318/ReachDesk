@@ -191,6 +191,7 @@ for module, destination in (
     ("reach_apps.rs", "src"),
     ("reach_device_ownership.dart", "flutter/lib/models"),
     ("reach_device_directory.dart", "flutter/lib/models"),
+    ("reach_device_toolbar.dart", "flutter/lib/desktop/widgets"),
     ("reach_quick_apps.dart", "flutter/lib/desktop/widgets"),
     ("reach_device_ownership_test.dart", "flutter/test"),
 ):
@@ -247,3 +248,9 @@ subprocess.run(["git", "apply", str(source_dir / "settings/desktop.patch")], cwd
 subprocess.run(["git", "apply", str(source_dir / "settings/caption.patch")], cwd=root, check=True)
 subprocess.run(["git", "apply", str(source_dir / "reach-client-features.patch")], cwd=root, check=True)
 subprocess.run(["git", "apply", str(source_dir / "session/controls.patch")], cwd=root, check=True)
+subprocess.run(["git", "apply", str(source_dir / "session/control-center.patch")], cwd=root, check=True)
+
+copyfile(source_dir / "settings/reach_keyboard_settings.dart",
+         root / "flutter/lib/common/widgets/keyboard_shortcuts/reach_keyboard_settings.dart")
+subprocess.run(["git", "apply", str(source_dir / "settings/layout.patch")], cwd=root, check=True)
+subprocess.run(["git", "apply", str(source_dir / "devices/history-menu.patch")], cwd=root, check=True)

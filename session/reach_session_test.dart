@@ -64,8 +64,12 @@ void main() {
     expect([approvals, rejections], [1, 1]);
   });
 
-  testWidgets('compact and wide session bars retain controls and direct disconnect',
+  testWidgets('compact and wide control centers expose disconnect as a menu action',
       (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(960, 440);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     var opened = 0;
     var disconnected = 0;
     for (final width in [580.0, 960.0]) {
@@ -74,18 +78,88 @@ void main() {
         child: Scaffold(body: SizedBox(height: 40, child: ReachSessionBar(
           label: 'Session controls', disconnectLabel: 'Disconnect Laptop',
           onOpen: () => opened++, onDisconnect: () => disconnected++,
-          controls: const [MenuItemButton(child: Text('Display'))],
+          controls: [
+            for (final name in ['Display', 'Next display', 'Quality', 'Window',
+              'Audio', 'Security', 'Peripherals', 'Tools', 'More', 'Fullscreen'])
+              SubmenuButton(menuChildren: const [MenuItemButton(child: Text('Option'))],
+                  child: Text(name)),
+          ],
         ))),
       )));
       final trigger = width < 740 ? find.byTooltip('Session controls') : find.text('Session controls');
       await tester.tap(trigger);
       await tester.pumpAndSettle();
       expect(find.text('Display'), findsOneWidget);
-      await tester.tapAt(const Offset(700, 400));
+      final exit = find.text('Disconnect Laptop');
+      expect(exit.hitTestable(), findsOneWidget);
+      expect(tester.getBottomRight(exit).dy, lessThan(tester.view.physicalSize.height));
+      await tester.tap(exit);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Disconnect Laptop'));
       expect(tester.takeException(), isNull);
     }
     expect([opened, disconnected], [2, 2]);
+  });
+
+  testWidgets('latency tooltip follows measured RTT and expires independently of the session', (tester) async {
+    int? rtt;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachHostStatus(
+      translateLabel: (s) => s,
+      readDevices: () async => '[{"id":"1","name":"Laptop","seconds":1,"rtt_ms":$rtt}]',
+      onSessionStart: () async {}, onDisconnect: (_) async {}, home: const SizedBox(),
+    ))));
+    await tester.pump();
+    expect(find.byTooltip('Measuring round-trip latency'), findsOneWidget);
+    for (final (value, level) in [(0, 'Low'), (79, 'Low'), (80, 'Medium'), (179, 'Medium'), (180, 'High')]) {
+      rtt = value;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.byTooltip('Round-trip latency $value ms · $level'), findsOneWidget);
+    }
+    rtt = null;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.byTooltip('Measuring round-trip latency'), findsOneWidget);
+    expect(find.text('Laptop is controlling this computer'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('approved devices open the status page once and disconnect returns home', (tester) async {
+    var peers = '[]';
+    var openings = 0;
+    List<int>? disconnected;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachHostStatus(
+      translateLabel: (s) => s, readDevices: () async => peers,
+      onSessionStart: () async { openings++; }, onDisconnect: (ids) async { disconnected = ids; }, home: const Column(children: [ReachHostSidebarCard(), Text('Home page')]),
+    ))));
+    await tester.pump();
+    expect(find.text('Home page').hitTestable(), findsOneWidget);
+    peers = '[{"id":"1","name":"Laptop","seconds":59,"connections":[5,7]},{"id":"2","name":"Office","seconds":4}]';
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('Connected devices: 2'), findsOneWidget);
+    expect(find.text('00:00:59'), findsOneWidget);
+    expect(find.text('Office').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Disconnect').first);
+    expect(disconnected, [5, 7]);
+    await tester.tap(find.text('Collapse session view'));
+    await tester.pump();
+    expect(find.text('Home page').hitTestable(), findsOneWidget);
+    expect(find.text('Connected devices: 2').hitTestable(), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(openings, 1);
+    await tester.tap(find.textContaining('This computer is being controlled'));
+    await tester.pump();
+    expect(find.text('Laptop').hitTestable(), findsOneWidget);
+    peers = '[]';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Home page').hitTestable(), findsOneWidget);
+    peers = '[{"id":"42","name":"","seconds":0}]';
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('42 is controlling this computer'), findsOneWidget);
+    expect(openings, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }
