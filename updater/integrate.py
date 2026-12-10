@@ -242,6 +242,8 @@ for key, value in (('SC_Client','ReachDesk'), ('SC_Client_Desc','ReachDesk'), ('
     old = re.search(r'<String Id="'+key+r'" Value="[^"]+"', (root / loc).read_text()).group()
     edit(loc, old, f'<String Id="{key}" Value="{value}"')
 
+copyfile(source_dir / "settings/reach_setting_icon.dart",
+         root / "flutter/lib/common/widgets/reach_setting_icon.dart")
 copyfile(source_dir / "settings/reach_settings.dart",
          root / "flutter/lib/desktop/pages/reach_settings.dart")
 subprocess.run(["git", "apply", str(source_dir / "settings/desktop.patch")], cwd=root, check=True)
@@ -253,4 +255,5 @@ subprocess.run(["git", "apply", str(source_dir / "session/control-center.patch")
 copyfile(source_dir / "settings/reach_keyboard_settings.dart",
          root / "flutter/lib/common/widgets/keyboard_shortcuts/reach_keyboard_settings.dart")
 subprocess.run(["git", "apply", str(source_dir / "settings/layout.patch")], cwd=root, check=True)
+subprocess.run(["git", "apply", str(branding / "window-title.patch")], cwd=root, check=True)
 subprocess.run(["git", "apply", str(source_dir / "devices/history-menu.patch")], cwd=root, check=True)

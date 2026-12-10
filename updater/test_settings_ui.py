@@ -90,6 +90,9 @@ def open_update(check_assist=False, *, about=False):
         if version != "1.5.4":  # Upstream CLI version in builds 5–8.
             assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), version
             window = find_label("客户端版本", embedded=True).top_level_parent()
+            if int(os.environ["SOURCE_BUILD"]) >= 45:
+                native_window = win32.window(handle=window.handle)
+                assert native_window.window_text() == "ReachDesk", native_window.window_text()
             # Flutter SelectableText exposes its contents through UIA text/value patterns.
             values = []
             for node in window.descendants():

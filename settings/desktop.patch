@@ -6,7 +6,7 @@ index 9fc0fec..e5a5d35 100644
  import '../../common/widgets/dialog.dart';
  import '../../common/widgets/login.dart';
  
-+import 'package:flutter_svg/flutter_svg.dart' show SvgPicture, SvgTheme;
++import 'package:flutter_hbb/common/widgets/reach_setting_icon.dart';
 +part 'reach_settings.dart';
 +
  const double _kTabWidth = 200;
@@ -109,7 +109,7 @@ index 9fc0fec..e5a5d35 100644
 -          ]),
 +          const _StartupRow(),
 +          if (!bind.isOutgoingOnly())
-+            _SettingRow.general(_GeneralIcon.awake, 'Prevent idle sleep',
++            _SettingRow(ReachSettingIcon.awake, 'Prevent idle sleep',
 +              _settingSwitch('Prevent idle sleep', mainGetBoolOptionSync(_awakeKey),
 +                isOptionFixed(_awakeKey) ? null : (on) async {
 +                  await mainSetBoolOption(_awakeKey, on);
@@ -141,7 +141,7 @@ index 9fc0fec..e5a5d35 100644
  
      final isOptFixed = isOptionFixed(kCommConfKeyTheme);
 +    if (isWindows) {
-+      return _SettingRow.general(_GeneralIcon.theme, 'Theme',
++      return _SettingRow(ReachSettingIcon.theme, 'Theme',
 +          _settingChoice('Theme', current, const {
 +            'system': 'Follow System', 'light': 'Light', 'dark': 'Dark',
 +          }, isOptFixed ? null : onChanged));
@@ -187,7 +187,7 @@ index 9fc0fec..e5a5d35 100644
 +      reloadAllWindows();
 +    }
 +    if (isWindows) {
-+      return _SettingRow.general(_GeneralIcon.language, 'Language',
++      return _SettingRow(ReachSettingIcon.language, 'Language',
 +          _settingChoice('Language', current, choices, fixed ? null : select));
 +    }
      return PopupMenuButton<String>(
@@ -273,25 +273,25 @@ index 9fc0fec..e5a5d35 100644
 +    const incoming = 'Accept remote assistance';
 +    const files = 'Enable file transfer';
 +    return ListView(controller: scrollController, padding: _settingsPadding, children: [
-+      _SettingRow(Icons.connected_tv, incoming,
++      _SettingRow(ReachSettingIcon.assist, incoming,
 +        _settingSwitch(incoming, mainGetBoolOptionSync(_incomingKey),
 +            isOptionFixed(_incomingKey) ? null : (on) => setOption(_incomingKey, on ? '' : 'N')),
 +        detail: 'Allow new requests to connect to this computer.'),
-+      _SettingRow(Icons.verified_user_outlined, 'Session permissions',
++      _SettingRow(ReachSettingIcon.permissions, 'Session permissions',
 +        _settingChoice('Session permissions', custom ? '' : mode, const {
 +          '': 'Custom', 'full': 'Full Access', 'view': 'Screen Share',
 +        }, isOptionFixed(kOptionAccessMode) ? null : (value) => setOption(kOptionAccessMode, value))),
-+      _SettingRow(Icons.folder_open, files,
++      _SettingRow(ReachSettingIcon.files, files,
 +        _settingSwitch(files, transfers, !custom || isOptionFixed(kOptionEnableFileTransfer)
 +            ? null : (on) => setOption(kOptionEnableFileTransfer, on ? '' : 'N')),
 +        detail: custom ? null : 'Choose Custom to change individual permissions.'),
 +      if (bind.mainIsInstalled()) ...[
 +        for (final entry in const {'manage': 'Manage authorized computers', 'apps': 'Shared quick launch apps'}.entries)
-+          _SettingRow(entry.key == 'manage' ? Icons.devices : Icons.apps, entry.value,
++          _SettingRow(entry.key == 'manage' ? ReachSettingIcon.paired : ReachSettingIcon.apps, entry.value,
 +            IconButton(tooltip: translate(entry.value), icon: const Icon(Icons.chevron_right),
 +              onPressed: () => openManager(entry.key))),
 +      ],
-+      _SettingRow(Icons.tune, 'Advanced security',
++      _SettingRow(ReachSettingIcon.permissions, 'Advanced security',
 +        IconButton(tooltip: translate('Advanced security'),
 +          icon: Icon(showAdvanced ? Icons.expand_less : Icons.expand_more),
 +          onPressed: () {
@@ -495,7 +495,7 @@ index 9fc0fec..e5a5d35 100644
  
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
 +    if (isWindows) {
-+      return _SettingRow(Icons.aspect_ratio, 'Default View Style',
++      return _SettingRow(ReachSettingIcon.display, 'Default View Style',
 +        _settingChoice('Default View Style', groupValue, const {
 +          kRemoteViewStyleOriginal: 'Scale original', kRemoteViewStyleAdaptive: 'Scale adaptive',
 +        }, isOptFixed ? null : onChanged));
@@ -509,7 +509,7 @@ index 9fc0fec..e5a5d35 100644
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
 +    if (isWindows) {
 +      return Column(children: [
-+        _SettingRow(Icons.image_outlined, 'Default Image Quality',
++        _SettingRow(ReachSettingIcon.quality, 'Default Image Quality',
 +          _settingChoice('Default Image Quality', groupValue, const {
 +            kRemoteImageQualityBest: 'Good image quality', kRemoteImageQualityBalanced: 'Balanced',
 +            kRemoteImageQualityLow: 'Optimize reaction time', kRemoteImageQualityCustom: 'Custom',

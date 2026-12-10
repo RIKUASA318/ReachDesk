@@ -52,19 +52,21 @@ extension _ReachKeyboardSettings on KeyboardShortcutsPageBodyState {
             rows[i]
           ],
         ]));
-    Widget heading(String title, Widget trailing) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        child: LayoutBuilder(
-            builder: (context, box) => Row(children: [
-                  const Icon(Icons.keyboard_outlined, size: 22),
-                  const SizedBox(width: 16),
-                  Expanded(
-                      child: Text(translate(title),
-                          style: theme.textTheme.titleMedium)),
-                  ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: box.maxWidth * .45),
-                      child: trailing)
-                ])));
+    Widget heading(ReachSettingIcon icon, String title, Widget trailing) =>
+        Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            child: LayoutBuilder(
+                builder: (context, box) => Row(children: [
+                      icon.build(context),
+                      const SizedBox(width: 16),
+                      Expanded(
+                          child: Text(translate(title),
+                              style: theme.textTheme.titleMedium)),
+                      ConstrainedBox(
+                          constraints:
+                              BoxConstraints(maxWidth: box.maxWidth * .45),
+                          child: trailing)
+                    ])));
     Widget toggle(String title, bool value, ValueChanged<bool> change) =>
         Row(mainAxisSize: MainAxisSize.min, children: [
           Text(translate(value ? 'On' : 'Off')),
@@ -109,14 +111,15 @@ extension _ReachKeyboardSettings on KeyboardShortcutsPageBodyState {
 
     return ListView(padding: const EdgeInsets.fromLTRB(4, 0, 4, 24), children: [
       group([
-        heading('Keyboard shortcuts',
+        heading(ReachSettingIcon.keyboard, 'Keyboard shortcuts',
             toggle('Keyboard shortcuts', enabled, _setEnabled)),
         if (enabled)
-          heading('Pass-through to remote',
+          heading(ReachSettingIcon.assist, 'Pass-through to remote',
               toggle('Pass-through to remote', suspended, _setPassThrough))
       ]),
       group([
         heading(
+            ReachSettingIcon.localKeys,
             'Local-only shortcuts',
             OutlinedButton(
                 onPressed: !active
@@ -136,6 +139,7 @@ extension _ReachKeyboardSettings on KeyboardShortcutsPageBodyState {
       ]),
       group([
         heading(
+            ReachSettingIcon.shortcuts,
             'Function shortcuts',
             OutlinedButton(
                 onPressed: active ? resetToDefaultsWithConfirm : null,

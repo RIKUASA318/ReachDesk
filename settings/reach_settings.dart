@@ -27,51 +27,20 @@ class _SettingsCard extends StatelessWidget {
   }
 }
 
-enum _GeneralIcon {
-  startup('<rect x="2.5" y="3.5" width="19" height="14" rx="2.5"/>'
-      '<path d="M12 13V7m-3 3 3-3 3 3m-3 7.5v3m-4 0h8"/>'),
-  awake('<path d="M4 10h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z'
-      'm13 1h1.5a2.5 2.5 0 0 1 0 5h-1.6M8 7c-2-2 2-2 0-4m5 4c-2-2 2-2 0-4"/>'),
-  theme('<circle cx="12" cy="12" r="9"/>'
-      '<path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" fill-opacity=".30"/>'),
-  window('<rect x="2.5" y="4" width="19" height="16" rx="2.5"/>'
-      '<path d="M3 9h18m-7 3 5 5m0-5-5 5"/>'),
-  language('<path d="M2.5 6h12M8.5 3.5V6m3.5 0c-.7 4.5-3.7 8.4-8.5 11'
-      'm2-8c1.1 2.7 3 5 5.5 6.7m2 4.3 4.2-11 4.3 11m-7-3.5h5.4"/>');
-
-  const _GeneralIcon(this.paths);
-  final String paths;
-
-  Widget build(BuildContext context) => SvgPicture.string(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
-      'fill="none" stroke="currentColor" stroke-width="1.65" '
-      'stroke-linecap="round" stroke-linejoin="round">$paths</svg>',
-      width: 22,
-      height: 22,
-      theme: SvgTheme(
-          currentColor:
-              Theme.of(context).colorScheme.onSurface.withOpacity(.84)),
-      excludeFromSemantics: true);
-}
-
 class _SettingRow extends StatelessWidget {
-  final Widget leading;
+  final ReachSettingIcon icon;
   final String title;
   final String? detail;
   final Widget control;
   final Widget? body;
-  _SettingRow(IconData icon, this.title, this.control, {this.detail, this.body})
-      : leading = Icon(icon, size: 22);
-  _SettingRow.general(_GeneralIcon icon, this.title, this.control,
-      {this.detail})
-      : leading = Builder(builder: icon.build),
-        body = null;
+  const _SettingRow(this.icon, this.title, this.control,
+      {this.detail, this.body});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final label = Row(children: [
-      leading,
+      icon.build(context),
       const SizedBox(width: 16),
       Expanded(
           child:
@@ -242,8 +211,8 @@ class _StartupRowState extends State<_StartupRow> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     const title = 'Start at sign-in';
     final ready = status == 0 || status == 1;
-    return _SettingRow.general(
-        _GeneralIcon.startup,
+    return _SettingRow(
+        ReachSettingIcon.startup,
         title,
         _settingSwitch(title, status == 0,
             ready && !busy ? (on) => update(on ? 'on' : 'off') : null),
@@ -428,7 +397,7 @@ class _ProxyRowState extends State<_ProxyRow> {
                                     setState(() => obscure = !obscure))
                             : null))));
     return _SettingRow(
-        Icons.lan_outlined,
+        ReachSettingIcon.network,
         'Proxy settings',
         _settingChoice(
             'Proxy',
