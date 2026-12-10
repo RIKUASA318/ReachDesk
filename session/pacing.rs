@@ -49,16 +49,25 @@ pub(crate) fn severe_congestion(older: u32, newer: u32, baseline: u32) -> bool {
 /// Use the fast startup ramp only when feedback can arrive promptly. The
 /// ordinary controller still recovers on stable long-distance connections.
 pub(crate) fn can_probe_capacity(delay: u32, excess: u32) -> bool {
-    delay < 350 && excess < 50
+    delay < 1000 && excess < 50
 }
 
-/// The probe timer runs once a second. If the previous reply already showed
-/// queuing, react on the next outstanding probe instead of waiting a full
-/// extra tick on paths with a baseline above 100 ms.
-pub(crate) fn probe_overdue(elapsed: u128, baseline: u32, last: Option<u32>) -> bool {
-    let growing_queue = last.is_some_and(|ms| ms.saturating_sub(baseline) >= 150);
+/// Respond at the one-second probe tick when the preceding reply already
+/// showed queuing. A two-second excess on an outstanding probe is fresh
+/// evidence that the first cut has not drained the queue.
+pub(crate) fn overdue_bitrate_factor(
+    elapsed: u128,
+    baseline: u32,
+    last_reply: Option<u32>,
+    already_cut: bool,
+) -> Option<f32> {
+    let excess = elapsed.saturating_sub(u128::from(baseline));
+    if excess >= 2000 {
+        return Some(0.25);
+    }
+    let growing_queue = last_reply.is_some_and(|ms| ms.saturating_sub(baseline) >= 150);
     let budget = if growing_queue { 500 } else { 900 };
-    elapsed.saturating_sub(u128::from(baseline)) >= budget
+    (!already_cut && excess >= budget).then_some(0.45)
 }
 
 #[cfg(test)]
@@ -74,11 +83,12 @@ mod tests {
 
     #[test]
     fn one_second_tick_reacts_to_preceding_queue_growth() {
-        assert!(probe_overdue(1000, 200, Some(420)));
-        assert!(!probe_overdue(1000, 200, Some(215)));
-        assert!(!probe_overdue(1000, 800, Some(1000)));
-        assert!(!probe_overdue(1000, 1385, Some(1385)));
-        assert!(probe_overdue(1200, 200, None));
+        assert_eq!(overdue_bitrate_factor(1000, 200, Some(420), false), Some(0.45));
+        assert_eq!(overdue_bitrate_factor(1000, 200, Some(215), false), None);
+        assert_eq!(overdue_bitrate_factor(1000, 800, Some(1000), false), None);
+        assert_eq!(overdue_bitrate_factor(1000, 1385, Some(1385), false), None);
+        assert_eq!(overdue_bitrate_factor(1900, 100, Some(500), true), None);
+        assert_eq!(overdue_bitrate_factor(3000, 200, Some(500), true), Some(0.25));
     }
 
     #[test]
