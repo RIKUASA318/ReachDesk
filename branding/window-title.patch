@@ -4,7 +4,7 @@ diff --git a/src/platform/windows.rs b/src/platform/windows.rs
 @@ -122,6 +122,7 @@
      update_to_verified, VerifiedUpdateFile,
  };
-
+ 
 +pub const REACH_WINDOW_TITLE: &str = "ReachDesk";
  pub const FLUTTER_RUNNER_WIN32_WINDOW_CLASS: &'static str = "FLUTTER_RUNNER_WIN32_WINDOW"; // main window, install window
  pub const EXPLORER_EXE: &'static str = "explorer.exe";
@@ -27,7 +27,7 @@ diff --git a/flutter/windows/runner/main.cpp b/flutter/windows/runner/main.cpp
 @@ -84,7 +84,7 @@
          command_line_arguments.end());
    }
-
+ 
 -  std::wstring app_name = L"RustDesk";
 +  std::wstring app_name = L"ReachDesk";
    FUNC_RUSTDESK_GET_APP_NAME get_rustdesk_app_name = (FUNC_RUSTDESK_GET_APP_NAME)GetProcAddress(hInstance, "get_rustdesk_app_name");
@@ -52,7 +52,7 @@ diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
 +++ b/flutter/lib/common.dart
 @@ -3086,7 +3086,7 @@
  }
-
+ 
  String getWindowName({WindowType? overrideType}) {
 -  final name = bind.mainGetAppNameSync();
 +  final name = isWindows ? 'ReachDesk' : bind.mainGetAppNameSync();

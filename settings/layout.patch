@@ -109,7 +109,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
 -    return _Card(title: 'Other', children: children);
 +    return _Card(title: 'Other', icon: ReachSettingIcon.permissions, children: children);
    }
-
+ 
    Widget wallpaper() {
 @@ -921,7 +935,7 @@
            setState(() {});
@@ -118,7 +118,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
 -      return _Card(title: 'Audio Input Device', children: [child]);
 +      return _Card(title: 'Audio Input Device', icon: ReachSettingIcon.microphone, children: [child]);
      }
-
+ 
      return AudioInput(builder: builder, isCm: false, isVoiceCall: false);
 @@ -1099,6 +1113,7 @@
    }
@@ -210,7 +210,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
 @@ -2174,7 +2218,7 @@
        // But it may also be ok to take effect in the next connection.
      }
-
+ 
 -    return _Card(title: 'Default trackpad speed', children: [
 +    return _Card(title: 'Default trackpad speed', icon: ReachSettingIcon.permissions, children: [
        TrackpadSpeedWidget(
@@ -218,7 +218,7 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
          onDebouncer: onDebouncer,
 @@ -2183,7 +2227,7 @@
    }
-
+ 
    Widget keyboardMode() {
 -    return _Card(title: 'Keyboard mode', children: [
 +    return _Card(title: 'Keyboard mode', icon: ReachSettingIcon.keyboard, children: [
