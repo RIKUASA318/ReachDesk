@@ -253,3 +253,4 @@ subprocess.run(["git", "apply", str(source_dir / "session/control-center.patch")
 copyfile(source_dir / "settings/reach_keyboard_settings.dart",
          root / "flutter/lib/common/widgets/keyboard_shortcuts/reach_keyboard_settings.dart")
 subprocess.run(["git", "apply", str(source_dir / "settings/layout.patch")], cwd=root, check=True)
+subprocess.run(["git", "apply", str(source_dir / "devices/history-menu.patch")], cwd=root, check=True)
