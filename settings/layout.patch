@@ -92,7 +92,7 @@ index 3f1d9ca..dd38e3b 100644
          if (!isWeb && !isWindows) service(),
          theme(),
 +        if (isWindows && bind.mainIsInstalled())
-+          _SettingRow(Icons.close, 'When closing the window',
++          _SettingRow.general(_GeneralIcon.window, 'When closing the window',
 +            _settingChoice('When closing the window',
 +              bind.mainGetLocalOption(key: 'reach-close-to-tray') == 'Y' ? 'tray' : 'exit',
 +              const {'tray': 'Hide to tray', 'exit': 'Close application window'}, (mode) async {

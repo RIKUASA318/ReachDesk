@@ -2,10 +2,11 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
 index 9fc0fec..e5a5d35 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
-@@ -27,6 +27,8 @@ import 'package:url_launcher/url_launcher_string.dart';
+@@ -27,6 +27,9 @@ import 'package:url_launcher/url_launcher_string.dart';
  import '../../common/widgets/dialog.dart';
  import '../../common/widgets/login.dart';
  
++import 'package:flutter_svg/flutter_svg.dart' show SvgPicture, SvgTheme;
 +part 'reach_settings.dart';
 +
  const double _kTabWidth = 200;
@@ -108,7 +109,7 @@ index 9fc0fec..e5a5d35 100644
 -          ]),
 +          const _StartupRow(),
 +          if (!bind.isOutgoingOnly())
-+            _SettingRow(Icons.bedtime_outlined, 'Prevent idle sleep',
++            _SettingRow.general(_GeneralIcon.awake, 'Prevent idle sleep',
 +              _settingSwitch('Prevent idle sleep', mainGetBoolOptionSync(_awakeKey),
 +                isOptionFixed(_awakeKey) ? null : (on) async {
 +                  await mainSetBoolOption(_awakeKey, on);
@@ -140,7 +141,7 @@ index 9fc0fec..e5a5d35 100644
  
      final isOptFixed = isOptionFixed(kCommConfKeyTheme);
 +    if (isWindows) {
-+      return _SettingRow(Icons.brightness_6_outlined, 'Theme',
++      return _SettingRow.general(_GeneralIcon.theme, 'Theme',
 +          _settingChoice('Theme', current, const {
 +            'system': 'Follow System', 'light': 'Light', 'dark': 'Dark',
 +          }, isOptFixed ? null : onChanged));
@@ -186,7 +187,7 @@ index 9fc0fec..e5a5d35 100644
 +      reloadAllWindows();
 +    }
 +    if (isWindows) {
-+      return _SettingRow(Icons.language, 'Language',
++      return _SettingRow.general(_GeneralIcon.language, 'Language',
 +          _settingChoice('Language', current, choices, fixed ? null : select));
 +    }
      return PopupMenuButton<String>(
