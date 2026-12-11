@@ -16,7 +16,7 @@ index ec7ab98..dc2a092 100644
 +  CustomAlertDialog reachProgressDialog(String title, String peer, VoidCallback onCancel,
 +      {String? detail}) {
 +    return CustomAlertDialog(
-+      content: ReachConnectionProgress(brand: translate('ReachDesk'),
++      content: ReachConnectionProgress(brand: translate('YoriDesk'),
 +          title: translate(title), peer: peer, detail: detail),
 +      actions: [dialogButton('Cancel', onPressed: onCancel, isOutline: true)],
 +      onCancel: onCancel,
@@ -93,7 +93,7 @@ index ec7ab98..dc2a092 100644
  
  String getWindowName({WindowType? overrideType}) {
 -  final name = bind.mainGetAppNameSync();
-+  final name = isWindows ? 'ReachDesk' : bind.mainGetAppNameSync();
++  final name = isWindows ? 'YoriDesk' : bind.mainGetAppNameSync();
    switch (overrideType ?? kWindowType) {
      case WindowType.Main:
        return name;
@@ -1160,7 +1160,7 @@ index 71e3ede..0a2fd6a 100644
                    alignment: Alignment.centerLeft,
                    child: Text(
 -                    translate("Your Desktop"),
-+                    translate('ReachDesk · This device'),
++                    translate('YoriDesk · This device'),
                      style: Theme.of(context).textTheme.titleLarge,
                    ),
                  ),
@@ -1407,7 +1407,7 @@ index 77d445f..80eab33 100644
 +  bool busy = false;
 +  String error = '';
 +  @override
-+  Widget build(BuildContext context) => _Card(title: 'ReachDesk', children: [
++  Widget build(BuildContext context) => _Card(title: 'YoriDesk', children: [
 +    ListTile(leading: ReachSettingIcon.version.build(context), title: Text(translate('Client version')),
 +      subtitle: const SelectableText('REACH_VERSION'),
 +      trailing: TextButton(onPressed: busy ? null : () async {
@@ -1415,7 +1415,7 @@ index 77d445f..80eab33 100644
 +        try {
 +          await ReachUpdateSettings.launch();
 +        } catch (_) {
-+          if (mounted) setState(() => error = translate('Could not open the updater. Reinstall Reach.'));
++          if (mounted) setState(() => error = translate('Could not open the updater. Reinstall YoriDesk.'));
 +        } finally { if (mounted) setState(() => busy = false); }
 +      }, child: Text(busy ? translate('Checking for updates…') : translate('Check for updates')))),
 +    if (error.isNotEmpty) Text(error),
@@ -2567,7 +2567,7 @@ index 6440e55..c954c0f 100644
    }
  
 +  Widget reachMenu() {
-+    const help = 'https://reach-remote.dicedclef4.chatgpt.site';
++    const help = 'https://rikuasa318.github.io/ReachDesk';
 +    final entries = <String, IconData>{
 +      'Lock this Windows desktop': Icons.lock_outline,
 +      'Help and feedback': Icons.help_outline,
@@ -2621,7 +2621,7 @@ index 6440e55..c954c0f 100644
 +            break;
 +          case 'Check for updates':
 +            try { await ReachUpdateSettings.launch(); }
-+            catch (_) { showToast(translate('Could not open the updater. Reinstall Reach.')); }
++            catch (_) { showToast(translate('Could not open the updater. Reinstall YoriDesk.')); }
 +            break;
 +        }
 +      },
@@ -2652,7 +2652,7 @@ index 6440e55..c954c0f 100644
 +                  Obx(() {
 +                    final user = gFFI.userModel;
 +                    final signedIn = user.userName.value.isNotEmpty;
-+                    final label = signedIn ? "${translate('Account')} · ${user.accountLabelWithHandle}" : translate('Sign in to Reach');
++                    final label = signedIn ? "${translate('Account')} · ${user.accountLabelWithHandle}" : translate('Sign in to YoriDesk');
 +                    return Semantics(button: true, label: label, child: ActionIcon(
 +                      message: label, icon: Icons.person_outline_rounded, iconSize: 17, boxSize: 38,
 +                      onTap: () {
@@ -3366,7 +3366,7 @@ index eeb51b6..9a2dfed 100644
 +            pending.peerId == peer && pending.reachPairKey == key &&
 +            !pending.authorized && !pending.disconnected)) return;
 +      } on io.ProcessException {
-+        showToast(translate('Could not open device authorization. Check your Reach installation.'));
++        showToast(translate('Could not open device authorization. Check your YoriDesk installation.'));
 +        return;
 +      } finally {
 +        if (mounted) setState(() => confirming = false);
@@ -3913,7 +3913,7 @@ index 76c9316..2079adc 100644
 +                        child: Row(mainAxisSize: MainAxisSize.min, children: [
 +                          loadIcon(21),
 +                          const SizedBox(width: 9),
-+                          Text(translate('ReachDesk'), style: TextStyle(fontWeight: FontWeight.w600)),
++                          Text(translate('YoriDesk'), style: TextStyle(fontWeight: FontWeight.w600)),
 +                        ]),
 +                      )
 +                    else

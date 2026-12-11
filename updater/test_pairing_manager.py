@@ -16,7 +16,7 @@ with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, path) as grants:
 
 try:
     application = Application(backend="win32").start(f'"{helper}" manage')
-    window = application.window(title="Reach 远程 · 已授权电脑")
+    window = application.window(title="Yori 远程 · 已授权电脑")
     window.wait("visible", timeout=20)
     devices = window.child_window(class_name_re=r"WindowsForms10\.LISTBOX.*").wrapper_object()
     remove = window.child_window(title="撤销所选电脑的授权").wrapper_object()

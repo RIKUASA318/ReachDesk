@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 internal static class ReachPairing {
     const string Path = @"SOFTWARE\ReachRemote\PairedControllers";
-    static string Title { get { return Language.Text("Reach 远程 · 已授权电脑", "ReachDesk · Authorized computers", "ReachDesk · 許可済みのパソコン"); } }
+    static string Title { get { return Language.Text("Yori 远程 · 已授权电脑", "YoriDesk · Authorized computers", "YoriDesk · 許可済みのパソコン"); } }
     [STAThread]
     static int Main(string[] args) {
         if (args.Length > 0 && args[args.Length - 1].StartsWith("--ui=")) {

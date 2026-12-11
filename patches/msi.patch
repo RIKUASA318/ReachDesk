@@ -48,7 +48,7 @@ index 6911600..602b29b 100644
  
  		<StandardDirectory Id="ProgramMenuFolder">
 -			<Directory Id="App.StartMenu" Name="$(var.Product)" />
-+			<Directory Id="App.StartMenu" Name="ReachDesk" />
++			<Directory Id="App.StartMenu" Name="YoriDesk" />
  		</StandardDirectory>
  
  		<StandardDirectory Id="DesktopFolder" />
@@ -94,11 +94,11 @@ index c847ef5..a456e4e 100644
 -			<Component Id="App.Desktop.Shortcut" Guid="CA8FB7AA-17F7-4E36-A58A-5A016A303709" Condition="DESKTOPSHORTCUTS = 1 OR DESKTOPSHORTCUTS = &quot;Y&quot; OR DESKTOPSHORTCUTS = &quot;y&quot;">
 -				<Shortcut Id="App.Desktop.Shortcut" Name="!(loc.SC_Client)" Description="!(loc.SC_Client_Desc)" Target="[!App.exe]" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER_INNER" />
 +			<Component Id="App.Desktop.Shortcut" Guid="CA8FB7AA-17F7-4E36-A58A-5A016A303709" Transitive="yes" Condition="REACHLANG &lt;&gt; &quot;zh-cn&quot; AND (DESKTOPSHORTCUTS = 1 OR DESKTOPSHORTCUTS = &quot;Y&quot; OR DESKTOPSHORTCUTS = &quot;y&quot;)">
-+				<Shortcut Id="App.Desktop.Shortcut" Name="ReachDesk" Description="!(loc.SC_Client_Desc)" Target="[!App.exe]" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER_INNER" />
++				<Shortcut Id="App.Desktop.Shortcut" Name="YoriDesk" Description="!(loc.SC_Client_Desc)" Target="[!App.exe]" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER_INNER" />
  				<RegistryValue Root="HKCU" Key="Software\$(var.Product)" Name="App.Desktop.Shortcut" Type="string" Value="1" KeyPath="yes" />
  			</Component>
 +            <Component Id="App.Desktop.ShortcutCN" Guid="D3457018-8950-4BFC-A8EC-CA261A369486" Transitive="yes" Condition="REACHLANG = &quot;zh-cn&quot; AND (DESKTOPSHORTCUTS = 1 OR DESKTOPSHORTCUTS = &quot;Y&quot; OR DESKTOPSHORTCUTS = &quot;y&quot;)">
-+				<Shortcut Id="App.Desktop.ShortcutCN" Name="Reach 远程" Description="!(loc.SC_Client_Desc)" Target="[!App.exe]" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER_INNER" />
++				<Shortcut Id="App.Desktop.ShortcutCN" Name="Yori 远程" Description="!(loc.SC_Client_Desc)" Target="[!App.exe]" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER_INNER" />
 +				<RegistryValue Root="HKCU" Key="Software\$(var.Product)" Name="App.Desktop.ShortcutCN" Type="string" Value="1" KeyPath="yes" />
 +			</Component>
  		</StandardDirectory>
@@ -136,8 +136,8 @@ index 74919e0..71140be 100644
  
 -	<String Id="SC_Uninstall" Value="Uninstall RustDesk" />
 -	<String Id="SC_Uninstall_Desc" Value="Removes RustDesk or parts of it from the computer" />
-+	<String Id="SC_Uninstall" Value="Uninstall ReachDesk" />
-+	<String Id="SC_Uninstall_Desc" Value="Uninstall ReachDesk" />
++	<String Id="SC_Uninstall" Value="Uninstall YoriDesk" />
++	<String Id="SC_Uninstall_Desc" Value="Uninstall YoriDesk" />
  
  	<!-- Client related strings -->
  	<String Id="F_Client" Value="Client" />
@@ -147,12 +147,12 @@ index 74919e0..71140be 100644
  
 -	<String Id="SC_Client" Value="RustDesk" />
 -	<String Id="SC_Client_Desc" Value="Start RustDesk." />
-+	<String Id="SC_Client" Value="ReachDesk" />
-+	<String Id="SC_Client_Desc" Value="ReachDesk" />
++	<String Id="SC_Client" Value="YoriDesk" />
++	<String Id="SC_Client_Desc" Value="YoriDesk" />
  
  	<String Id="SC_Client_Tray" Value="RustDesk Tray" />
 -	<String Id="SC_Client_Tray_Desc" Value="Start RustDesk tray." />
-+	<String Id="SC_Client_Tray_Desc" Value="ReachDesk" />
++	<String Id="SC_Client_Tray_Desc" Value="YoriDesk" />
  
  	<!-- Server related strings -->
  	<String Id="F_Server" Value="Server" />
@@ -165,7 +165,7 @@ index fa1660a..a9cbb75 100644
  	<?include Includes.wxi?>
  
 -	<Package Name="$(var.Product)" Version="$(var.Version)" Manufacturer="$(var.Manufacturer)" Language="!(loc.ProductLanguage)" UpgradeCode="$(var.UpgradeCode)" Scope="perMachine">
-+	<Package Name="ReachDesk" Codepage="936" Version="$(var.Version)" Manufacturer="$(var.Manufacturer)" Language="!(loc.ProductLanguage)" UpgradeCode="$(var.UpgradeCode)" Scope="perMachine">
++	<Package Name="YoriDesk" Codepage="936" Version="$(var.Version)" Manufacturer="$(var.Manufacturer)" Language="!(loc.ProductLanguage)" UpgradeCode="$(var.UpgradeCode)" Scope="perMachine">
  
  		<SummaryInformation Keywords="Installer" Description="$(var.Description)" Codepage="!(loc.SummaryCodepage)" />
  

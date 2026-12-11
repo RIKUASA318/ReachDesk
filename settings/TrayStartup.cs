@@ -44,7 +44,7 @@ internal static class TrayStartup {
                 return 0;
             }
         } catch (Exception e) {
-            Trace.TraceError("Cannot access the ReachDesk startup entry: " + e.Message);
+            Trace.TraceError("Cannot access the YoriDesk startup entry: " + e.Message);
             return 3;
         }
     }

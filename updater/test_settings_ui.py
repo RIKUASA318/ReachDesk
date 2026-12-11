@@ -30,7 +30,7 @@ def find_label(label, *, embedded=False):
                 seen = max(seen, len(elements))
                 for element in elements:
                     name = element.window_text().strip()
-                    for known in ("本机设备", "连接伙伴设备", "开始协助", "复制设备码", "Reach 远程更新", "检查更新", "设置", "收藏设备"):
+                    for known in ("本机设备", "连接伙伴设备", "开始协助", "复制设备码", "Yori 远程更新", "Reach 远程更新", "检查更新", "设置", "收藏设备"):
                         if known in name:
                             observed.add(known)
                     if label in name and len(matches_seen) < 12:
@@ -92,7 +92,7 @@ def open_update(check_assist=False, *, about=False):
             window = find_label("客户端版本", embedded=True).top_level_parent()
             if int(os.environ["SOURCE_BUILD"]) >= 45:
                 native_window = win32.window(handle=window.handle)
-                assert native_window.window_text() == "ReachDesk", native_window.window_text()
+                assert native_window.window_text() in ("YoriDesk", "ReachDesk"), native_window.window_text()
             # Flutter SelectableText exposes its contents through UIA text/value patterns.
             values = []
             for node in window.descendants():
@@ -114,10 +114,11 @@ def open_update(check_assist=False, *, about=False):
     activate("检查更新")
     end = time.monotonic() + 50
     while time.monotonic() < end:
-        for window in win32.windows(title="Reach 远程 · 在线更新"):
-            proc = psutil.Process(window.process_id())
-            if proc.name().lower() == "reachupdate.exe":
-                return window
+        for title in ("Yori 远程 · 在线更新", "Reach 远程 · 在线更新"):
+            for window in win32.windows(title=title):
+                proc = psutil.Process(window.process_id())
+                if proc.name().lower() == "reachupdate.exe":
+                    return window
         time.sleep(.5)
     raise RuntimeError("Settings check did not open the updater result")
 
@@ -125,13 +126,13 @@ def open_update(check_assist=False, *, about=False):
 def dismiss_version_result(window):
     labels = " ".join(c.window_text() for c in window.descendants())
     buttons = [c for c in window.descendants() if c.friendly_class_name() == "Button"]
-    if "发现 Reach 远程更新" in labels:
+    if "发现 Yori 远程更新" in labels or "发现 Reach 远程更新" in labels:
         next(b for b in buttons if b.control_id() == 2 or b.window_text() == "取消").click()
         return "newer"
     if "当前已是最新版本" in labels:
         buttons[0].click()
         return "current"
-    raise RuntimeError("The Reach update check failed")
+    raise RuntimeError("The YoriDesk update check failed")
 
 
 if __name__ == "__main__":

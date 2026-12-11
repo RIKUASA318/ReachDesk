@@ -1,4 +1,4 @@
-"""Drive an actual browser on the Linux VM, using only ReachDesk's web UI."""
+"""Drive an actual browser on the Linux VM, using only YoriDesk's web UI."""
 import io
 import secrets
 import sys

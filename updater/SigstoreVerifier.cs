@@ -1,4 +1,4 @@
-// Offline Sigstore v0.3 bundle verifier for ReachDesk updates.
+// Offline Sigstore v0.3 bundle verifier for YoriDesk updates.
 // Verifies: (1) manifest SHA-256 digest, (2) Rekor Signed Entry Timestamp (SET) against
 // the pinned Rekor public key and hashedrekord body, (3) Fulcio X.509 certificate chain
 // at the Rekor-attested integratedTime against the pinned Sigstore Fulcio Root CA,

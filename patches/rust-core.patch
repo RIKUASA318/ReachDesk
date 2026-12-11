@@ -8,7 +8,7 @@ index 88d1854..d31dd1d 100644
  
 +STRINGTABLE
 +BEGIN
-+  4101 "ReachDesk"
++  4101 "YoriDesk"
 +END
 +
  VS_VERSION_INFO VERSIONINFO
@@ -20,16 +20,16 @@ index 88d1854..d31dd1d 100644
          BEGIN
 -            VALUE "CompanyName", "Purslane Tech Pte. Ltd." "\0"
 -            VALUE "FileDescription", "RustDesk Remote Desktop" "\0"
-+            VALUE "CompanyName", "ReachDesk" "\0"
-+            VALUE "FileDescription", "ReachDesk" "\0"
++            VALUE "CompanyName", "YoriDesk" "\0"
++            VALUE "FileDescription", "YoriDesk" "\0"
              VALUE "FileVersion", VERSION_AS_STRING "\0"
 -            VALUE "InternalName", "rustdesk" "\0"
-+            VALUE "InternalName", "ReachDesk" "\0"
++            VALUE "InternalName", "YoriDesk" "\0"
              VALUE "LegalCopyright", "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved." "\0"
 -            VALUE "OriginalFilename", "rustdesk.exe" "\0"
 -            VALUE "ProductName", "RustDesk" "\0"
 +            VALUE "OriginalFilename", "ReachRemote.exe" "\0"
-+            VALUE "ProductName", "ReachDesk" "\0"
++            VALUE "ProductName", "YoriDesk" "\0"
              VALUE "ProductVersion", VERSION_AS_STRING "\0"
          END
      END
@@ -42,7 +42,7 @@ index 4ac6b99..e410a10 100644
    }
  
 -  std::wstring app_name = L"RustDesk";
-+  std::wstring app_name = L"ReachDesk";
++  std::wstring app_name = L"YoriDesk";
    FUNC_RUSTDESK_GET_APP_NAME get_rustdesk_app_name = (FUNC_RUSTDESK_GET_APP_NAME)GetProcAddress(hInstance, "get_rustdesk_app_name");
    if (get_rustdesk_app_name) {
      wchar_t app_name_buffer[512] = {0};
@@ -827,7 +827,7 @@ index ade1629..14817f9 100644
      update_to_verified, VerifiedUpdateFile,
  };
  
-+pub const REACH_WINDOW_TITLE: &str = "ReachDesk";
++pub const REACH_WINDOW_TITLE: &str = "YoriDesk";
  pub const FLUTTER_RUNNER_WIN32_WINDOW_CLASS: &'static str = "FLUTTER_RUNNER_WIN32_WINDOW"; // main window, install window
  pub const EXPLORER_EXE: &'static str = "explorer.exe";
  pub const SET_FOREGROUND_WINDOW: &'static str = "SET_FOREGROUND_WINDOW";
@@ -2116,7 +2116,7 @@ index d9146f2..15ea623 100644
 -    pub fn record_screen(&self, start: bool) {
 -        self.send(Data::RecordScreen(start));
 -    }
-+    // Retain the upstream bridge ABI; ReachDesk does not create session recordings.
++    // Retain the upstream bridge ABI; YoriDesk does not create session recordings.
 +    pub fn record_screen(&self, _start: bool) {}
  
      pub fn is_screenshot_supported(&self) -> bool {

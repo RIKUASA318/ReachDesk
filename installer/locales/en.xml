@@ -66,5 +66,5 @@
   <String Id="FilesInUseRetryButton" Value="&amp;Retry" />
   <String Id="FilesInUseIgnoreButton" Value="&amp;Ignore" />
   <String Id="FilesInUseExitButton" Value="E&amp;xit" />
-  <String Id="ReachUninstallQuestion" Value="Uninstall ReachDesk from this computer?" />
+  <String Id="ReachUninstallQuestion" Value="Uninstall YoriDesk from this computer?" />
 </WixLocalization>

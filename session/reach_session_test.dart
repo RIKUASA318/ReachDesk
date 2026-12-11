@@ -8,7 +8,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: MediaQuery(
       data: MediaQueryData(disableAnimations: true),
       child: Scaffold(body: ReachConnectionProgress(
-        brand: 'Reach', title: 'Waiting for approval', peer: '123 456',
+        brand: 'YoriDesk', title: 'Waiting for approval', peer: '123 456',
         detail: 'Verify device fingerprint ABCD-EFGH',
       )),
     )));

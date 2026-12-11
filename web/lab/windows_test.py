@@ -1,4 +1,4 @@
-"""Observe and approve only a named test request on the disposable ReachDesk installation."""
+"""Observe and approve only a named test request on the disposable YoriDesk installation."""
 import os
 import subprocess
 import sys
@@ -31,7 +31,7 @@ def find_prompt(action):
         try:
             if Path(psutil.Process(window.process_id()).exe())!=app:continue
             elements=window.descendants()
-            if not any('ReachDesk Web' in e.window_text() for e in elements):continue
+            if not any('YoriDesk Web' in e.window_text() for e in elements):continue
             labels=['Reject','拒绝'] if action=='deny' else ['Allow this connection','允许本次连接']
             for el in elements:
                 if any(x in el.window_text() for x in labels) and el.is_enabled():
@@ -42,7 +42,7 @@ def choose(action):
     fixture=None
     try:
         wait_for(lambda:(out/(action+'-waiting')).is_file(),'waiting for Windows approval',proc)
-        window,button=wait_for(lambda:find_prompt(action),'ReachDesk Web local approval dialog',proc)
+        window,button=wait_for(lambda:find_prompt(action),'YoriDesk Web local approval dialog',proc)
         window.set_focus()
         button.click_input()
         if action=='accept':

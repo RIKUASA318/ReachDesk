@@ -98,7 +98,7 @@ jobs:
             $service = Get-CimInstance Win32_Service -Filter "Name='ReachRemote'"
             if ($service.PathName -notlike "`"$($app.FullName)`"*") { throw "Unexpected service image $($service.PathName)" }
             $shell = New-Object -ComObject WScript.Shell
-            $links = Get-ChildItem (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'ReachDesk') -Filter *.lnk
+            $links = Get-ChildItem (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'YoriDesk') -Filter *.lnk
             $match = $links | Where-Object {
               $dest = $shell.CreateShortcut($_.FullName).TargetPath
               $dest -and (Test-Path $dest -PathType Leaf) -and ([IO.Path]::GetPathRoot($dest) -eq [IO.Path]::GetPathRoot($folder)) -and
@@ -110,7 +110,7 @@ jobs:
           if (!$app) { throw 'Installed application missing' }
           $version = (& $app.FullName --version | Out-String).Trim()
           $info = $app.VersionInfo
-          if ($info.FileDescription -ne 'ReachDesk' -or $info.ProductName -ne 'ReachDesk') { throw 'Startup application branding missing' }
+          if ($info.FileDescription -ne 'YoriDesk' -or $info.ProductName -ne 'YoriDesk') { throw 'Startup application branding missing' }
           $fileVersion = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
           if ($version -notmatch '^\d+\.\d+\.\d+$' -or $version -ne $fileVersion) {
             throw "Client version $version does not match Windows file version $fileVersion"
@@ -205,7 +205,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! gh release view "$REACH_TAG" >/dev/null 2>&1; then
-            gh release create "$REACH_TAG" --target "$BUILD_SHA" --draft --prerelease --title "ReachDesk · $REACH_TAG" --notes "Windows x64 在线更新版本。"
+            gh release create "$REACH_TAG" --target "$BUILD_SHA" --draft --prerelease --title "YoriDesk · $REACH_TAG" --notes "Windows x64 在线更新版本。"
           fi
           test "$(gh release view "$REACH_TAG" --json isDraft --jq .isDraft)" = true
           gh release upload "$REACH_TAG" ReachDesk.exe SHA256SUMS.txt reach-update.txt reach-update.sigstore.json reach-version.txt cosign-LICENSE.txt --clobber

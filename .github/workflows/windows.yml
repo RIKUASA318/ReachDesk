@@ -308,7 +308,7 @@ jobs:
       uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce
       with:
         msbuild-architecture: ${{ matrix.job.arch == 'aarch64' && 'arm64' || 'x86' }}
-    - name: Package ReachDesk
+    - name: Package YoriDesk
       run: |-
         Rename-Item rustdesk/rustdesk.exe ReachRemote.exe
         Copy-Item reach-source/LICENCE rustdesk/LICENCE.txt
@@ -318,7 +318,7 @@ jobs:
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         Copy-Item reach-source/installer/ReachFolder.exe res/msi/Package/Resources/ReachFolder.exe
         Set-Location res/msi
-        python preprocess.py --arp -d ../../rustdesk --app-name ReachRemote --manufacturer ReachDesk
+        python preprocess.py --arp -d ../../rustdesk --app-name ReachRemote --manufacturer YoriDesk
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         nuget restore msi.sln
         if ($LASTEXITCODE) { exit $LASTEXITCODE }

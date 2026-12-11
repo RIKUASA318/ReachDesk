@@ -1,6 +1,6 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
-  <Bundle Name="ReachDesk" Manufacturer="ReachDesk" Version="$(var.ReachVersion)"
+  <Bundle Name="YoriDesk" Manufacturer="YoriDesk" Version="$(var.ReachVersion)"
           UpgradeCode="{EC04E424-D58F-47DE-AB89-F70DE6B06D06}"
           IconSourceFile="../branding/ReachLink.ico" Compressed="yes">
     <BootstrapperApplication>

@@ -3,7 +3,7 @@
 官网继续托管静态页面。另准备一台长期运行的 Linux 主机和指向其公网 IP 的域名，运行 Docker Compose。浏览器在官网输入设备码，使用 WSS 连接这台主机。参加网页控制的 Windows 电脑注册到同一台主机。
 
 1. 给服务器配置 DNS。网站证书、WebSocket 使用 TCP 80/443，Windows 客户端使用 TCP 21115–21117 和 UDP 21116。浏览器协议端口 21118/21119 由网关通过容器网络访问。
-2. 在本目录设置 `REACH_HOST` 为服务器域名，`SITE_ORIGIN` 为正式官网的完整来源（如 `https://reach-remote.dicedclef4.chatgpt.site`，末尾无斜杠），运行 `docker compose up -d`。首次启动生成服务身份密钥，后续升级保留 `identity` 数据卷，并妥善备份。网关自动申请 HTTPS 证书。
+2. 在本目录设置 `REACH_HOST` 为服务器域名，`SITE_ORIGIN` 为正式官网的完整来源（如 `https://rikuasa318.github.io`，末尾无斜杠），运行 `docker compose up -d`。首次启动生成服务身份密钥，后续升级保留 `identity` 数据卷，并妥善备份。网关自动申请 HTTPS 证书。
 3. 在相同环境运行 `./package-site.sh`，把生成的 `web/dist/` 内容发布到官网的 `/control/`。该目录包含用于验证服务身份的公钥和 WSS 网关地址。先直接打开此路径完成公网验证，再发布官网导航入口。
 4. 在一台参加验证的 Windows 电脑上配置 ID 服务器为 `REACH_HOST:21116`，中继服务器为 `REACH_HOST:21117`，Key 为网站配置中的公钥。等设备就绪后使用它在独立服务中的设备码。未主动切换的电脑继续走原公共服务。
 5. 从另一个网络打开官网，分别拒绝和允许一次连接，核对被控桌面收到的点击和输入，再断开会话。

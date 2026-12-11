@@ -77,7 +77,7 @@ form.onsubmit = async event => {
     run.video = new VideoStream({sink});
     const result = await connectSession({
       idServer: config.idServer, serverKey: config.serverKey, token: config.token, peerId, password: '',
-      myId: config.clientId ?? crypto.randomUUID(), myName: 'ReachDesk Web', myPlatform: 'Web', version: '1.6.4',
+      myId: config.clientId ?? crypto.randomUUID(), myName: 'YoriDesk Web', myPlatform: 'Web', version: '1.6.4',
       pageIsHttps: location.protocol === 'https:', requireDisplay: true,
       autoAckVideo: false, option: videoLoginOption({}),
       connect: async (url, options) => {
