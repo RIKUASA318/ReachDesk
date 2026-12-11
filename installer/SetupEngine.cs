@@ -438,29 +438,61 @@ internal static class SetupEngine {
         Log(logPath, "Configured firewall rules for " + exePath);
     }
 
+    [ComImport]
+    [Guid("00021401-0000-0000-C000-000000000046")]
+    class ShellLinkCom { }
+
+    [ComImport]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [Guid("000214F9-0000-0000-C000-000000000046")]
+    interface IShellLinkW {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder pszFile, int cchMaxPath, IntPtr pfd, uint fFlags);
+        void GetIDList(out IntPtr ppidl);
+        void SetIDList(IntPtr pidl);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder pszName, int cchMaxName);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string pszName);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder pszDir, int cchMaxPath);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string pszDir);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder pszArgs, int cchMaxPath);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string pszArgs);
+        void GetHotkey(out short pwHotkey);
+        void SetHotkey(short wHotkey);
+        void GetShowCmd(out int piShowCmd);
+        void SetShowCmd(int iShowCmd);
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder pszIconPath, int cchIconPath, out int piIcon);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string pszIconPath, int iIcon);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string pszPathRel, uint dwReserved);
+        void Resolve(IntPtr hwnd, uint fFlags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string pszFile);
+    }
+
+    [ComImport]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [Guid("0000010b-0000-0000-C000-000000000046")]
+    interface IPersistFile {
+        void GetClassID(out Guid pClassID);
+        [PreserveSig]
+        int IsDirty();
+        void Load([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, uint dwMode);
+        void Save([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, [MarshalAs(UnmanagedType.Bool)] bool fRemember);
+        void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string pszFileName);
+        void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string ppszFileName);
+    }
+
     static void CreateShortcut(string shortcutPath, string targetPath, string arguments,
-        string workingDirectory, string iconLocation, string description) {
+        string workingDirectory, string iconPath, int iconIndex, string description) {
         string dir = Path.GetDirectoryName(shortcutPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        Type shellType = Type.GetTypeFromProgID("WScript.Shell");
-        object shell = Activator.CreateInstance(shellType);
-        object shortcut = null;
+        var link = (IShellLinkW)new ShellLinkCom();
         try {
-            shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { shortcutPath });
-            Type scType = shortcut.GetType();
-            scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath });
-            if (!string.IsNullOrEmpty(arguments))
-                scType.InvokeMember("Arguments", BindingFlags.SetProperty, null, shortcut, new object[] { arguments });
-            if (!string.IsNullOrEmpty(workingDirectory))
-                scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { workingDirectory });
-            if (!string.IsNullOrEmpty(iconLocation))
-                scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { iconLocation });
-            if (!string.IsNullOrEmpty(description))
-                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { description });
-            scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+            link.SetPath(targetPath);
+            if (!string.IsNullOrEmpty(arguments)) link.SetArguments(arguments);
+            if (!string.IsNullOrEmpty(workingDirectory)) link.SetWorkingDirectory(workingDirectory);
+            if (!string.IsNullOrEmpty(iconPath)) link.SetIconLocation(iconPath, iconIndex);
+            if (!string.IsNullOrEmpty(description)) link.SetDescription(description);
+            ((IPersistFile)link).Save(shortcutPath, true);
         } finally {
-            if (shortcut != null) Marshal.FinalReleaseComObject(shortcut);
-            if (shell != null) Marshal.FinalReleaseComObject(shell);
+            Marshal.FinalReleaseComObject(link);
         }
     }
 
@@ -491,21 +523,20 @@ internal static class SetupEngine {
         string appExe = Path.Combine(targetDir, "ReachRemote.exe");
         string updateExe = Path.Combine(targetDir, "ReachUpdate.exe");
         string uninstallExe = Path.Combine(targetDir, "ReachUninstall.exe");
-        string iconLoc = appExe + ",0";
 
         string startDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "YoriDesk");
-        CreateShortcut(Path.Combine(startDir, "YoriDesk.lnk"), appExe, "", targetDir, iconLoc, "YoriDesk");
-        CreateShortcut(Path.Combine(startDir, "Uninstall YoriDesk.lnk"), uninstallExe, "--uninstall", targetDir, iconLoc, "Uninstall YoriDesk");
+        CreateShortcut(Path.Combine(startDir, "YoriDesk.lnk"), appExe, "", targetDir, appExe, 0, "YoriDesk");
+        CreateShortcut(Path.Combine(startDir, "Uninstall YoriDesk.lnk"), uninstallExe, "--uninstall", targetDir, uninstallExe, 0, "Uninstall YoriDesk");
 
         if (desktopShortcut) {
             string publicDesktop = Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
             string linkName = lang == "zh-cn" ? "Yori 远程.lnk" : "YoriDesk.lnk";
-            CreateShortcut(Path.Combine(publicDesktop, linkName), appExe, "", targetDir, iconLoc, "YoriDesk");
+            CreateShortcut(Path.Combine(publicDesktop, linkName), appExe, "", targetDir, appExe, 0, "YoriDesk");
         }
 
         if (startupShortcut) {
             string commonStartup = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup);
-            CreateShortcut(Path.Combine(commonStartup, StartupLinkName), updateExe, "--tray-startup login", targetDir, iconLoc, "YoriDesk");
+            CreateShortcut(Path.Combine(commonStartup, StartupLinkName), updateExe, "--tray-startup login", targetDir, appExe, 0, "YoriDesk");
         }
         Log(logPath, "Created shortcuts (lang=" + lang + ", desktop=" + desktopShortcut + ", startup=" + startupShortcut + ")");
     }
