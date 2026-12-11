@@ -141,7 +141,7 @@ jobs:
       matrix:
         language: [en, zh-cn, ja]
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c1c64a875d1fc6a0a
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: ReachRemote-x64
           github-token: ${{ github.token }}
@@ -173,9 +173,11 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$GH_REPO/actions/runs/$RUN_ID" > build.json
-          jq -e --arg repo "$GH_REPO" '.head_repository.full_name == $repo and .path == ".github/workflows/windows.yml" and .head_branch == "main" and .event == "push" and .conclusion == "success"' build.json >/dev/null
+          jq -e --arg repo "$GH_REPO" '.head_repository.full_name == $repo and .path == ".github/workflows/windows.yml" and .head_branch == "main" and (.event == "push" or .event == "workflow_dispatch") and .conclusion == "success"' build.json >/dev/null
           BUILD_SHA=$(jq -r .head_sha build.json)
           RUN_NUMBER=$(jq -r .run_number build.json)
+          gh api "repos/$GH_REPO/contents/VERSION?ref=$BUILD_SHA" --jq .content | base64 -d | tr -d '\r\n' > reach-version.txt
+          grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' reach-version.txt
           curl -fsSL --retry 3 https://github.com/sigstore/cosign/releases/download/v2.5.3/cosign-linux-amd64 -o ./cosign
           echo "783b5d6c74105401c63946c68d9b2a4e1aab3c8abce043e06b8510b02b623ec9  cosign" | sha256sum -c -
           chmod +x cosign
@@ -193,6 +195,7 @@ jobs:
           path: |
             reach-update.txt
             reach-update.sigstore.json
+            reach-version.txt
             SHA256SUMS.txt
             cosign-LICENSE.txt
       - name: Publish release assets
@@ -205,5 +208,5 @@ jobs:
             gh release create "$REACH_TAG" --target "$BUILD_SHA" --draft --prerelease --title "ReachDesk · $REACH_TAG" --notes "Windows x64 在线更新版本。"
           fi
           test "$(gh release view "$REACH_TAG" --json isDraft --jq .isDraft)" = true
-          gh release upload "$REACH_TAG" ReachDesk.exe SHA256SUMS.txt reach-update.txt reach-update.sigstore.json cosign-LICENSE.txt --clobber
+          gh release upload "$REACH_TAG" ReachDesk.exe SHA256SUMS.txt reach-update.txt reach-update.sigstore.json reach-version.txt cosign-LICENSE.txt --clobber
           gh release edit "$REACH_TAG" --draft=false --prerelease

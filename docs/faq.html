@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>常见问题 · ReachDesk</title>
+  <meta name="description" content="ReachDesk 安装、安全、网络与更新常见问题解答。">
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="index.html">
+        <img src="assets/icon.png" alt="ReachDesk">
+        <span>ReachDesk · Reach 远程</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="index.html">首页</a>
+        <a href="guide.html">连接指南</a>
+        <a href="releases.html">更新日志</a>
+        <a class="active" href="faq.html">常见问题</a>
+        <a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1>常见问题（FAQ）</h1>
+    <p class="lead">关于下载安装、配对安全、在线更新与开源协议的常见疑问。</p>
+
+    <div style="margin-top: 28px;">
+      <details class="faq" open>
+        <summary>双击安装时 Windows 提示「已保护你的电脑」（SmartScreen）怎么办？</summary>
+        <p>ReachDesk 是个人开源项目，安装包尚未购买商业 Windows EV 代码签名证书，因此首次下载时 Windows SmartScreen 可能会弹出未知发布者提醒。请确保你从 <a href="https://github.com/RIKUASA318/ReachDesk/releases" target="_blank" rel="noopener">GitHub 官方 Releases</a> 下载，可比对同页面提供的 <code>SHA256SUMS.txt</code>，确认无误后点「更多信息 → 仍要运行」。</p>
+      </details>
+
+      <details class="faq">
+        <summary>如何验证在线更新确实来自官方 GitHub 构建？</summary>
+        <p>每个官方版本都由 GitHub Actions 在验证通过后自动通过 Sigstore 签发 <code>reach-update.sigstore.json</code> 证明文件。内置更新器会离线校验 Fulcio 证书链、GitHub Actions 工作流身份、Rekor 透明日志时间戳以及安装包的 SHA-256 摘要，任何环节不匹配都会立即中止更新。</p>
+      </details>
+
+      <details class="faq">
+        <summary>为什么选择某些目录安装时提示不可用？</summary>
+        <p>ReachDesk 包含以系统服务运行的组件。为防止提权漏洞，安装器只允许选择本机固定 NTFS 硬盘上的新目录或空目录，且路径中不能包含符号链接、挂载点或普通用户可任意替换文件的目录。</p>
+      </details>
+
+      <details class="faq">
+        <summary>已经授权的电脑如何撤销无人值守权限？</summary>
+        <p>在被控电脑打开<strong>「设置 → 安全 → 已授权电脑」</strong>，通过管理员确认打开列表后，选中目标设备并点击<strong>「撤销所选电脑的授权」</strong>即可立即失效，该电脑下次连接将重新需要本机手动确认。</p>
+      </details>
+
+      <details class="faq">
+        <summary>直连经常报错 10054 或画面卡顿怎么办？</summary>
+        <p>Windows 错误 <code>10054</code> 通常表示两端直连被路由器 NAT 或运营商策略重置，在弹窗中直接点击<strong>「中继连接」</strong>即可改走中继线路。如果在高延迟或波动网络下画面出现积压，建议在画面质量中保持自动码率（平衡或低画质模式），让内置的拥塞控制自动降码率保流畅。</p>
+      </details>
+
+      <details class="faq">
+        <summary>ReachDesk 与上游 RustDesk 是什么关系？源码在哪里？</summary>
+        <p>ReachDesk 基于开源的 <a href="https://github.com/rustdesk/rustdesk" target="_blank" rel="noopener">RustDesk</a> 构建，默认兼容其公共连接服务。本仓库公开了完整的补丁、自研模块与构建脚本，并遵循与上游一致的 <strong>GNU AGPL v3</strong> 开源许可证。</p>
+      </details>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>ReachDesk · <a href="index.html">返回首页</a> · <a href="releases.html">更新日志</a></span>
+      <span><a href="https://github.com/RIKUASA318/ReachDesk/issues" target="_blank" rel="noopener">提交新问题</a></span>
+    </div>
+  </footer>
+</body>
+</html>

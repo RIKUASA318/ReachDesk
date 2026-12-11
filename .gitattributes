@@ -1,0 +1,5 @@
+# Keep unified diff patches with LF endings so `git apply` works cleanly on Windows runners.
+*.patch text eol=lf
+*.sh text eol=lf
+# Keep signed test fixtures byte-exact across platforms (prevent Windows autocrlf).
+updater/testdata/* binary

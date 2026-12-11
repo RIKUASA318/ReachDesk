@@ -1,0 +1,48 @@
+name: Deploy ReachDesk Website
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'branding/ReachLink.png'
+      - 'branding/ReachLink.ico'
+      - '.github/workflows/pages.yml'
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Sync release changelog into docs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 docs/scripts/sync_releases.py
+      - name: Prepare Pages artifact directory
+        run: |
+          mkdir -p _site
+          cp -r docs/* _site/
+          rm -rf _site/scripts
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

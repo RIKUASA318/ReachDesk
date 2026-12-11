@@ -15,15 +15,37 @@ pub fn valid_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
+/// Mirror the path checks enforced by QuickApps.cs so the advertised catalog stays aligned
+/// with what ReachPairing.exe will actually launch.
+fn is_allowed_executable(raw: &str) -> bool {
+    let bytes = raw.as_bytes();
+    if bytes.len() < 4 || !bytes[0].is_ascii_alphabetic() || bytes[1] != b':' || bytes[2] != b'\\' {
+        return false;
+    }
+    if raw.contains('/') || raw[2..].contains(':') {
+        return false;
+    }
+    let path = Path::new(raw);
+    if !path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("exe")) {
+        return false;
+    }
+    let Ok(meta) = std::fs::symlink_metadata(path) else { return false };
+    if !meta.file_type().is_file() {
+        return false;
+    }
+    let temp = std::env::temp_dir().to_string_lossy().to_ascii_lowercase();
+    let temp_prefix = if temp.ends_with('\\') { temp } else { format!("{temp}\\") };
+    !raw.to_ascii_lowercase().starts_with(&temp_prefix)
+}
+
 pub fn catalog() -> std::collections::BTreeMap<String, String> {
     let mut apps = std::collections::BTreeMap::new();
     let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(CATALOG) else { return apps };
     for (id, _) in key.enum_values().flatten().take(64) {
         if !valid_id(&id) { continue; }
         if let Ok(path) = key.get_value::<String, _>(&id) {
-            let path = Path::new(&path);
-            if path.is_file() {
-                if let Some(name) = path.file_stem().and_then(|s| s.to_str()) {
+            if is_allowed_executable(&path) {
+                if let Some(name) = Path::new(&path).file_stem().and_then(|s| s.to_str()) {
                     apps.insert(id, name.chars().take(80).collect());
                 }
             }

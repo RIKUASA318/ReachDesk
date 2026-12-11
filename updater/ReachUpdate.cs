@@ -1,16 +1,15 @@
 // Compiled into the Windows installer. Only the public Reach release channel is accepted.
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 internal static class ReachUpdate {
@@ -21,7 +20,7 @@ internal static class ReachUpdate {
     const string Asset = "ReachDesk.exe";
     static string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromMinutes(8) };
-    sealed class Release { public string name { get; set; } public string tag_name { get; set; } public bool prerelease { get; set; } public bool draft { get; set; } }
+    static readonly HttpClient RedirectClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };
 
     [STAThread]
     static int Main(string[] args) {
@@ -41,6 +40,7 @@ internal static class ReachUpdate {
             catch (AbandonedMutexException) { /* prior updater terminated */ }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             Client.DefaultRequestHeaders.UserAgent.ParseAdd("ReachRemote-Updater/" + ClientVersion);
+            RedirectClient.DefaultRequestHeaders.UserAgent.ParseAdd("ReachRemote-Updater/" + ClientVersion);
             try { return Run(quiet, probe); }
             catch (OperationCanceledException) {
                 if (!quiet && !probe) Show(Language.Text("检查或下载更新超时。请确认网络能够访问 GitHub，然后重新检查更新。", "The update request timed out. Check your connection to GitHub and try again.", "更新がタイムアウトしました。GitHub への接続を確認して再試行してください。"));
@@ -107,37 +107,73 @@ internal static class ReachUpdate {
         }
     }
 
-    static int Run(bool quiet, bool probe) {
-        string raw;
+    internal static bool TryParseReleaseTag(string location, out string tagName, out int buildNumber) {
+        tagName = null;
+        buildNumber = 0;
+        if (String.IsNullOrEmpty(location)) return false;
+        var match = Regex.Match(location, @"/" + Regex.Escape(Repo) + @"/releases/tag/(preview-([1-9][0-9]{0,8}))(?:[?#].*)?$", RegexOptions.IgnoreCase);
+        if (!match.Success) return false;
+        tagName = match.Groups[1].Value;
+        return Int32.TryParse(match.Groups[2].Value, out buildNumber);
+    }
+
+    static string ResolveLatestRelease(out int next) {
+        // Resolve the /releases/latest HTTP redirect directly instead of calling api.github.com
+        // so shared IPs never hit GitHub's 60 req/hr unauthenticated REST API rate limit.
+        string targetLocation = null;
         using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
-        using (var response = Client.GetAsync("https://api.github.com/repos/" + Repo + "/releases/latest", deadline.Token).GetAwaiter().GetResult()) {
-            response.EnsureSuccessStatusCode();
-            raw = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+        using (var request = new HttpRequestMessage(HttpMethod.Head, "https://github.com/" + Repo + "/releases/latest"))
+        using (var response = RedirectClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).GetAwaiter().GetResult()) {
+            int status = (int)response.StatusCode;
+            if (status >= 300 && status < 400 && response.Headers.Location != null) {
+                targetLocation = response.Headers.Location.ToString();
+            } else if (response.IsSuccessStatusCode && response.RequestMessage != null && response.RequestMessage.RequestUri != null) {
+                targetLocation = response.RequestMessage.RequestUri.AbsoluteUri;
+            } else {
+                response.EnsureSuccessStatusCode();
+            }
         }
-        var rel = new JavaScriptSerializer().Deserialize<Release>(raw);
-        var tag = Regex.Match(rel.tag_name ?? "", @"^preview-([1-9][0-9]{0,8})$");
-        if (!tag.Success || rel.draft || rel.prerelease) throw new Exception(Language.Text("发布渠道返回了未知版本。", "Unrecognized release version.", "リリースのバージョンを確認できません。"));
-        int next = Int32.Parse(tag.Groups[1].Value);
+        string tagName;
+        if (!TryParseReleaseTag(targetLocation, out tagName, out next))
+            throw new Exception(Language.Text("发布渠道返回了未知版本。", "Unrecognized release version.", "リリースのバージョンを確認できません。"));
+        return tagName;
+    }
+
+    static string TryFetchDisplayVersion(string baseUrl) {
+        try {
+            using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            using (var response = Client.GetAsync(baseUrl + "reach-version.txt", HttpCompletionOption.ResponseHeadersRead, deadline.Token).GetAwaiter().GetResult()) {
+                if (!response.IsSuccessStatusCode) return null;
+                string raw = response.Content.ReadAsStringAsync().GetAwaiter().GetResult().Trim();
+                return Regex.IsMatch(raw, @"\A[0-9]+\.[0-9]+\.[0-9]+\z") ? raw : null;
+            }
+        } catch (Exception) {
+            return null;
+        }
+    }
+
+    static int Run(bool quiet, bool probe) {
+        int next;
+        string tagName = ResolveLatestRelease(out next);
         if (next < Build || (next == Build && !probe)) {
             if (!quiet && !probe) Show(Language.Text("当前已是最新版本（", "You are up to date (", "最新バージョンです（") + ClientVersion + Language.Text("）。", ").", "）。"));
             return 0;
         }
-        var label = Regex.Match(rel.name ?? "", @"(?:^|\s)v?([0-9]+\.[0-9]+\.[0-9]+)$");
-        string update = label.Success ? ClientVersion + " → " + label.Groups[1].Value : Language.Text("有新版本可用", "An update is available", "更新があります");
+        string baseUrl = "https://github.com/" + Repo + "/releases/download/" + tagName + "/";
+        string nextVersion = probe ? null : TryFetchDisplayVersion(baseUrl);
+        string update = nextVersion != null ? ClientVersion + " → " + nextVersion : Language.Text("有新版本可用", "An update is available", "更新があります");
         if (!probe && !Confirm(Language.Text("发现 Reach 远程更新：", "ReachDesk update: ", "ReachDeskの更新：") + update + Language.Text("。\n现在下载安装包并验证发布签名？", ".\nDownload the installer and verify its signature?", "。\nインストーラーをダウンロードし、署名を検証しますか？"))) return 0;
         string dir = Path.Combine(Path.GetTempPath(), "ReachUpdate-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try {
-            string baseUrl = "https://github.com/" + Repo + "/releases/download/" + rel.tag_name + "/";
             string manifest = Path.Combine(dir, "reach-update.txt");
             string bundle = Path.Combine(dir, "reach-update.sigstore.json");
             string installer = Path.Combine(dir, Asset);
             Download(baseUrl, manifest, 4096);
             Download(baseUrl, bundle, 262144);
             string identity = "https://github.com/" + Repo + "/.github/workflows/verify.yml@refs/heads/main";
-            if (Execute(Path.Combine(Root, "reach-verifier.exe"),
-                "verify-blob --bundle " + Q(bundle) + " --certificate-identity " + identity +
-                " --certificate-oidc-issuer https://token.actions.githubusercontent.com " + Q(manifest), false) != 0)
+            if (!SigstoreVerifier.Verify(File.ReadAllBytes(manifest), File.ReadAllText(bundle), identity,
+                "https://token.actions.githubusercontent.com"))
                 throw new Exception(Language.Text("发布签名校验失败，请检查网络后重试。", "Release signature verification failed. Check your connection and retry.", "リリース署名を検証できません。接続を確認して再試行してください。"));
             var match = Regex.Match(File.ReadAllText(manifest),
                 @"\A" + Regex.Escape(Asset) + @"\n([0-9]+)\n([0-9]+)\n([a-f0-9]{64})\n\z");
@@ -155,7 +191,13 @@ internal static class ReachUpdate {
                 if (!Confirm(Language.Text("安装包已验证。请保存工作并结束远程会话，然后点击确定升级。", "Installer verified. Save your work and end remote sessions, then select OK to update.", "検証が完了しました。作業を保存し、遠隔セッションを終了してから OK で更新してください。"))) return 0;
                 if (Execute(Path.Combine(Root, "ReachRemote.exe"), "--reach-update-idle", false) != 0)
                     throw new Exception(Language.Text("有正在使用的远程连接，或当前无法确认连接状态。请稍后再试。", "A remote session is active or its status could not be checked. Try again later.", "使用中のセッションがあるか、状態を確認できません。後でもう一度お試しください。"));
-                int result = Execute(installer, "/passive /norestart", true);
+                int result;
+                try {
+                    result = Execute(installer, "/passive /norestart", true);
+                } catch (Win32Exception ex) {
+                    if (ex.NativeErrorCode == 1223) return 0;
+                    throw;
+                }
                 if (result == 3010) { Show(Language.Text("更新完成。请重启 Windows 以完成文件替换。", "Updated. Restart Windows to finish replacing the files.", "更新しました。Windows を再起動して完了してください。")); return 0; }
                 if (result != 0) throw new Exception(Language.Text("Windows 安装程序返回 ", "Windows Installer returned ", "Windows インストーラーの終了コード：") + result + Language.Text("。", ".", "。"));
             }
@@ -163,7 +205,6 @@ internal static class ReachUpdate {
             return 0;
         } finally { try { Directory.Delete(dir, true); } catch (IOException) {} }
     }
-    static string Q(string path) { return "\"" + path + "\""; }
     static int Execute(string exe, string arguments, bool elevate) {
         var info = new ProcessStartInfo(exe, arguments) { UseShellExecute = elevate, CreateNoWindow = !elevate };
         if (elevate) info.Verb = "runas";
