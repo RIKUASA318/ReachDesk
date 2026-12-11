@@ -37,10 +37,46 @@ def fetch_releases(input_path: str | None) -> list[dict]:
     return releases
 
 
+def normalize_brand(text: str, *, is_title: bool = False) -> str:
+    text = text.replace("Windows x64 安装包为 ReachDesk.exe。", "")
+    text = text.replace("ReachDesk.exe", "YoriDesk 安装包")
+    text = text.replace("ReachRemote-Setup.exe", "YoriDesk 安装包")
+    text = text.replace("ReachRemote", "YoriDesk")
+    text = text.replace("ReachDesk", "YoriDesk")
+    text = text.replace("Reach 远程", "YoriDesk" if is_title else "Yori 远程")
+    text = re.sub(r"\bReach\b", "YoriDesk", text)
+    return text.strip()
+
+
+def normalize_url(url: str) -> str:
+    if url.startswith("https://reach-remote.dicedclef4.chatgpt.site/web-demo"):
+        return "web-demo/"
+    if url.startswith("https://reach-remote.dicedclef4.chatgpt.site"):
+        return "index.html"
+    if "ReachDesktop/releases/latest/download/ReachRemote-Setup.exe" in url:
+        return f"https://github.com/{REPO}/releases/latest/download/ReachDesk.exe"
+    return url
+
+
 def render_inline(text: str) -> str:
+    links: list[tuple[str, str]] = []
+
+    def stash_link(match: re.Match[str]) -> str:
+        label = normalize_brand(match.group(1))
+        url = normalize_url(match.group(2))
+        idx = len(links)
+        links.append((label, url))
+        return f"__MDLINK_{idx}__"
+
+    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", stash_link, text)
+    text = normalize_brand(text)
     escaped = html.escape(text)
     escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
     escaped = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", escaped)
+    for idx, (label, url) in enumerate(links):
+        attrs = ' target="_blank" rel="noopener"' if url.startswith("http") else ""
+        anchor = f'<a href="{html.escape(url, quote=True)}"{attrs}>{html.escape(label)}</a>'
+        escaped = escaped.replace(f"__MDLINK_{idx}__", anchor)
     return escaped
 
 
@@ -85,44 +121,31 @@ def render_releases_html(releases: list[dict]) -> str:
     recent_toc: list[str] = []
     for idx, rel in enumerate(visible):
         tag = rel.get("tag_name", "")
-        title = rel.get("name") or tag
+        title = normalize_brand(rel.get("name") or tag, is_title=True)
         published = (rel.get("published_at") or rel.get("created_at") or "")[:10]
         is_latest = tag == latest_tag
         is_pre = bool(rel.get("prerelease"))
-        html_url = rel.get("html_url") or f"https://github.com/{REPO}/releases/tag/{tag}"
 
         if idx < 8:
             recent_toc.append(f'        <li><a href="#{html.escape(tag)}">{html.escape(title)}</a></li>')
 
-        badges = [f'<span class="tag">{html.escape(tag)}</span>']
+        badges: list[str] = []
         if is_latest:
-            badges.insert(0, '<span class="tag tag-latest">最新正式版</span>')
+            badges.append('<span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>')
         elif is_pre:
-            badges.append('<span class="tag tag-pre">测试版</span>')
-
-        assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets", [])}
-        links: list[str] = []
-        installer_url = assets.get("YoriDesk.exe") or assets.get("ReachDesk.exe") or assets.get("ReachRemote-Setup.exe")
-        if installer_url:
-            links.append(f'<a href="{html.escape(installer_url)}">下载 Windows 安装包</a>')
-        if "SHA256SUMS.txt" in assets:
-            links.append(f'<a href="{html.escape(assets["SHA256SUMS.txt"])}">SHA256 校验值</a>')
-        links.append(f'<a href="{html.escape(html_url)}" target="_blank" rel="noopener">GitHub Release 详情</a>')
+            badges.append('<span class="tag tag-pre" data-i18n="rel.preTag">测试版</span>')
+        badge_html = ("\n            " + " ".join(badges)) if badges else ""
 
         cards.append(
             f"""      <article class="release-card" id="{html.escape(tag)}">
         <div class="release-head">
           <div class="release-title">
-            <h2>{html.escape(title)}</h2>
-            {' '.join(badges)}
+            <h2>{html.escape(title)}</h2>{badge_html}
           </div>
           <span class="release-date">{html.escape(published)}</span>
         </div>
         <div class="release-body">
           {render_body(rel.get("body", ""))}
-        </div>
-        <div class="release-links">
-          {' '.join(links)}
         </div>
       </article>"""
         )
@@ -132,41 +155,41 @@ def render_releases_html(releases: list[dict]) -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>更新日志 · Yori 远程</title>
+  <title>更新日志 · YoriDesk</title>
   <meta name="description" content="YoriDesk Windows 客户端全部历史版本与更新日志。">
   <link rel="icon" href="assets/favicon.ico">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-page="releases">
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand" href="index.html">
         <img src="assets/icon.png" alt="Yori 远程">
-        <span>Yori 远程</span>
+        <span data-i18n="brand.name">Yori 远程</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="guide.html">连接指南</a>
-        <a href="faq.html">常见问题</a>
-        <a class="active" href="releases.html">更新日志</a>
+        <a href="guide.html" data-i18n="nav.guide">连接指南</a>
+        <a href="faq.html" data-i18n="nav.faq">常见问题</a>
+        <a class="active" href="releases.html" data-i18n="nav.releases">更新日志</a>
       </nav>
     </div>
   </header>
 
   <section class="doc-top">
     <div class="container">
-      <div class="breadcrumb"><a href="index.html">Yori 远程</a><span>/</span><span>更新日志</span></div>
-      <h1>更新日志</h1>
-      <p>共记录 {len(visible)} 个公开版本，由 GitHub Releases 自动同步生成。</p>
+      <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.releases">更新日志</span></div>
+      <h1 data-i18n="rel.h1">更新日志</h1>
+      <p data-release-count="{len(visible)}">共记录 {len(visible)} 个公开版本，由 GitHub Releases 自动同步生成。</p>
     </div>
   </section>
 
   <main class="container doc-body">
     <aside class="doc-toc" aria-label="发布记录">
-      <h2>近期版本</h2>
+      <h2 data-i18n="rel.tocTitle">近期版本</h2>
       <ul>
 {chr(10).join(recent_toc)}
       </ul>
-      <p class="toc-note">
+      <p class="toc-note" data-i18n-html="rel.upgradeNote">
         <strong>如何升级客户端</strong><br>
         1.6.3 及以上版本可在「设置 → 关于」点击「检查更新」。<br>
         <a href="guide.html#update">查看升级说明 →</a>
@@ -181,11 +204,17 @@ def render_releases_html(releases: list[dict]) -> str:
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top: 0;">
-        <span>YoriDesk · <a href="index.html">返回首页</a> · <a href="guide.html">连接指南</a> · <a href="faq.html">常见问题</a></span>
-        <span><a href="https://github.com/{html.escape(REPO)}/releases" target="_blank" rel="noopener">在 GitHub 查看全部发布</a></span>
+        <span><span data-i18n="brand.name">Yori 远程</span> · <a href="index.html" data-i18n="common.home">返回首页</a> · <a href="guide.html" data-i18n="nav.guide">连接指南</a> · <a href="faq.html" data-i18n="nav.faq">常见问题</a> · <a href="https://github.com/{html.escape(REPO)}/releases" target="_blank" rel="noopener" data-i18n="common.allReleases">在 GitHub 查看全部发布</a></span>
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <button type="button" class="lang-btn" data-set-lang="zh-cn">简体中文</button>
+          <button type="button" class="lang-btn" data-set-lang="ja">日本語</button>
+          <button type="button" class="lang-btn" data-set-lang="en">English</button>
+        </div>
       </div>
     </div>
   </footer>
+  <script src="i18n.js"></script>
 </body>
 </html>
 """
@@ -205,7 +234,7 @@ def update_index_badge(releases: list[dict]) -> None:
         '          <span class="dot" aria-hidden="true"></span>\n'
         f"          <span>{html.escape(label)}</span>\n"
         '          <span class="sep">|</span>\n'
-        '          <span class="pill-link">更新日志 →</span>\n'
+        '          <span class="pill-link" data-i18n="hero.pillLink">更新日志 →</span>\n'
         "        </a>\n"
         "        <!-- LATEST_BADGE_END -->"
     )

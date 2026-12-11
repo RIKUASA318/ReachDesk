@@ -1543,10 +1543,41 @@ code {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 12px 18px;
   font-size: 0.83rem;
 }
 .footer-bottom a { color: #c7c4de; }
+
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #a4a1bc;
+}
+.lang-switcher svg { flex: none; opacity: 0.78; margin-right: 2px; }
+.lang-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #b7b4cf;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.lang-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
+.lang-btn.active {
+  background: linear-gradient(135deg, var(--purple), #7b66ff);
+  color: #ffffff;
+}
 
 .back-top {
   position: fixed;

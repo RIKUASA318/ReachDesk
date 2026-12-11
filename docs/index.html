@@ -3,22 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>YoriDesk · Yori 远程 · Windows 远程桌面</title>
+  <title>YoriDesk</title>
   <meta name="description" content="Yori 远程是一款 Windows x64 远程桌面客户端，通过设备码与本机授权连接电脑，支持屏幕、声音、键鼠操作、文件传输与网页控制。">
   <link rel="icon" href="assets/favicon.ico">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-page="index">
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand" href="index.html">
         <img src="assets/icon.png" alt="Yori 远程">
-        <span>Yori 远程</span>
+        <span data-i18n="brand.name">Yori 远程</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="guide.html">连接指南</a>
-        <a href="faq.html">常见问题</a>
-        <a href="releases.html">更新日志</a>
+        <a href="guide.html" data-i18n="nav.guide">连接指南</a>
+        <a href="faq.html" data-i18n="nav.faq">常见问题</a>
+        <a href="releases.html" data-i18n="nav.releases">更新日志</a>
       </nav>
     </div>
     <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
@@ -37,33 +37,33 @@
           <span class="dot" aria-hidden="true"></span>
           <span>v1.6.9 正式版</span>
           <span class="sep">|</span>
-          <span class="pill-link">更新日志 →</span>
+          <span class="pill-link" data-i18n="hero.pillLink">更新日志 →</span>
         </a>
         <!-- LATEST_BADGE_END -->
 
-          <h1>
+          <h1 data-i18n-html="hero.h1">
             远方的电脑，<span class="accent-text">就在眼前。</span>
           </h1>
 
           <p class="hero-sub">
-            <span>开源免费</span>
+            <span data-i18n="hero.sub1">开源免费</span>
             <span class="pipe">|</span>
-            <span>不限次数时长，无需排队</span>
+            <span data-i18n="hero.sub2">不限次数时长，无需排队</span>
             <span class="pipe">|</span>
-            <span>离线签名校验，安全可控</span>
+            <span data-i18n="hero.sub3">离线签名校验，安全可控</span>
           </p>
 
           <div class="cta-row">
             <span class="btn-glow-wrap">
               <a class="btn btn-primary" href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.8 4.4v7.1H3V5.5zm0 13 7.8 1.1v-7.1H3v6zm8.8 1.2L21 21v-8.5h-9.2v7.2zm0-15.4v7.2H21V3l-9.2 1.3z"/></svg>
-                Windows 下载
+                <span data-i18n="hero.download">Windows 下载</span>
               </a>
             </span>
-            <a class="btn btn-secondary" href="web-demo/">网页控制（公测）</a>
+            <a class="btn btn-secondary" href="web-demo/" data-i18n="hero.webDemo">网页控制（公测）</a>
           </div>
 
-          <p class="hero-note">支持 Windows 10 / 11 (x64) · 内置在线更新</p>
+          <p class="hero-note" data-i18n="hero.note">支持 Windows 10 / 11 (x64) · 内置在线更新</p>
         </div>
 
         <!-- Floating Parallax Badges + Complete 4-Sided Dual-Device Composite -->
@@ -91,54 +91,54 @@
               <div class="desk-titlebar">
                 <span class="desk-brand">
                   <img src="assets/icon.png" alt="">
-                  <span>YoriDesk</span>
+                  <span data-i18n="brand.name">Yori 远程</span>
                 </span>
                 <span class="desk-win-dots" aria-hidden="true"><span>—</span><span>□</span><span>×</span></span>
               </div>
               <div class="desk-body">
                 <div class="desk-sidebar">
-                  <div class="side-group">我的设备</div>
-                  <div class="side-item active"><span><i class="status-dot"></i>家里电脑</span><span>Win11</span></div>
-                  <div class="side-item"><span><i class="status-dot"></i>工作室主机</span><span>Win11</span></div>
-                  <div class="side-item"><span><i class="status-dot off"></i>笔记本</span><span>离线</span></div>
-                  <div class="side-group">远程协助</div>
-                  <div class="side-item"><span>开始协助</span></div>
-                  <div class="side-item"><span>连接历史</span></div>
+                  <div class="side-group" data-i18n="mock.myDevices">我的设备</div>
+                  <div class="side-item active"><span><i class="status-dot"></i><span data-i18n="mock.homePc">家里电脑</span></span><span>Win11</span></div>
+                  <div class="side-item"><span><i class="status-dot"></i><span data-i18n="mock.studioPc">工作室主机</span></span><span>Win11</span></div>
+                  <div class="side-item"><span><i class="status-dot off"></i><span data-i18n="mock.laptop">笔记本</span></span><span data-i18n="mock.offline">离线</span></div>
+                  <div class="side-group" data-i18n="mock.remoteAssist">远程协助</div>
+                  <div class="side-item"><span data-i18n="mock.startAssist">开始协助</span></div>
+                  <div class="side-item"><span data-i18n="mock.history">连接历史</span></div>
                   <div class="side-footer">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
-                    <span>设置</span>
+                    <span data-i18n="mock.settings">设置</span>
                   </div>
                 </div>
                 <div class="desk-main">
                   <div class="desk-peer-head">
                     <div>
-                      <span class="peer-badge"><i class="status-dot" style="margin:0;"></i>在线</span>
-                      <span class="peer-name">家里电脑</span>
+                      <span class="peer-badge"><i class="status-dot" style="margin:0;"></i><span data-i18n="mock.online">在线</span></span>
+                      <span class="peer-name" data-i18n="mock.homePc">家里电脑</span>
                     </div>
-                    <span style="font-size:0.75rem;color:#848099;">已配对</span>
+                    <span style="font-size:0.75rem;color:#848099;" data-i18n="mock.paired">已配对</span>
                   </div>
                   <div class="desk-wallpaper">
-                    <span class="enter-pill">进入桌面 →</span>
+                    <span class="enter-pill" data-i18n="mock.connectBtn">进入桌面 →</span>
                   </div>
                   <div class="desk-actions">
-                    <div class="desk-act">文件传输</div>
-                    <div class="desk-act">仅观看</div>
-                    <div class="desk-act">控制中心</div>
-                    <div class="desk-act">中继线路</div>
+                    <div class="desk-act" data-i18n="mock.fileTransfer">文件传输</div>
+                    <div class="desk-act" data-i18n="mock.viewOnly">仅观看</div>
+                    <div class="desk-act" data-i18n="mock.controlCenter">控制中心</div>
+                    <div class="desk-act" data-i18n="mock.relay">中继线路</div>
                   </div>
                   <div class="desk-quick-head">
-                    <span>快速启动</span>
-                    <span>应用管理</span>
+                    <span data-i18n="mock.quickLaunch">快速启动</span>
+                    <span data-i18n="mock.manageApps">应用管理</span>
                   </div>
                   <div class="app-tile-grid">
                     <div class="app-tile"><span class="app-ico ico-blue">VS</span><span>VS Code</span></div>
                     <div class="app-tile"><span class="app-ico ico-teal">E</span><span>Edge</span></div>
-                    <div class="app-tile"><span class="app-ico ico-dark">&gt;_</span><span>终端</span></div>
-                    <div class="app-tile"><span class="app-ico ico-amber">▤</span><span>资源管理</span></div>
-                    <div class="app-tile"><span class="app-ico ico-purple">N</span><span>记事本</span></div>
-                    <div class="app-tile"><span class="app-ico ico-indigo">W</span><span>办公文档</span></div>
-                    <div class="app-tile"><span class="app-ico ico-rose">▶</span><span>播放器</span></div>
-                    <div class="app-tile"><span class="app-ico ico-add">+</span><span>添加应用</span></div>
+                    <div class="app-tile"><span class="app-ico ico-dark">&gt;_</span><span data-i18n="mock.terminal">终端</span></div>
+                    <div class="app-tile"><span class="app-ico ico-amber">▤</span><span data-i18n="mock.explorer">资源管理</span></div>
+                    <div class="app-tile"><span class="app-ico ico-purple">N</span><span data-i18n="mock.notepad">记事本</span></div>
+                    <div class="app-tile"><span class="app-ico ico-indigo">W</span><span data-i18n="mock.office">办公文档</span></div>
+                    <div class="app-tile"><span class="app-ico ico-rose">▶</span><span data-i18n="mock.player">播放器</span></div>
+                    <div class="app-tile"><span class="app-ico ico-add">+</span><span data-i18n="mock.addApp">添加应用</span></div>
                   </div>
                 </div>
               </div>
@@ -147,23 +147,23 @@
             <!-- Complete 4-Sided Overlapping Browser Web Controller Card -->
             <div class="web-mini-window">
               <div class="web-mini-bar">
-                <span class="web-url-pill">网页控制 · 公测</span>
+                <span class="web-url-pill" data-i18n="mock.webPill">网页控制 · 公测</span>
                 <span>HTTPS</span>
               </div>
               <div class="web-mini-body">
                 <div class="web-mini-status">
-                  <span><i class="status-dot"></i>家里电脑</span>
+                  <span><i class="status-dot"></i><span data-i18n="mock.homePc">家里电脑</span></span>
                   <span class="web-mini-rtt">18 ms</span>
                 </div>
                 <div class="web-mini-canvas">
-                  <span>桌面控制中</span>
-                  <span>VP9 · 自动码率</span>
+                  <span data-i18n="mock.controlling">桌面控制中</span>
+                  <span data-i18n="mock.autoBitrate">VP9 · 自动码率</span>
                 </div>
                 <div class="web-mini-pills">
-                  <span>键鼠已开启</span>
-                  <span>同步声音</span>
-                  <span>文件传输</span>
-                  <span>全屏显示</span>
+                  <span data-i18n="mock.kmOn">键鼠已开启</span>
+                  <span data-i18n="mock.syncAudio">同步声音</span>
+                  <span data-i18n="mock.fileTransfer">文件传输</span>
+                  <span data-i18n="mock.fullscreen">全屏显示</span>
                 </div>
                 <div class="web-mini-apps">
                   <span class="mini-app-dot ico-blue">VS</span>
@@ -184,10 +184,10 @@
       <div class="container">
         <div class="section-head reveal">
           <div>
-            <div class="eyebrow">产品功能</div>
-            <h2 class="section-title">从日常办公，到远程协助</h2>
+            <div class="eyebrow" data-i18n="feat.eyebrow">产品功能</div>
+            <h2 class="section-title" data-i18n="feat.title">从日常办公，到远程协助</h2>
           </div>
-          <a class="more-link" href="releases.html">查看版本说明 →</a>
+          <a class="more-link" href="releases.html" data-i18n="feat.more">查看版本说明 →</a>
         </div>
 
         <div class="theater-grid">
@@ -199,12 +199,12 @@
                 <div class="scenario-visual tone-indigo">
                   <div class="ui-canvas">
                     <div class="ui-bar">
-                      <span>家里电脑 · 00:18:42</span>
-                      <span class="ui-pill-live">● 控制中心</span>
+                      <span data-i18n="scene0.bar">家里电脑 · 00:18:42</span>
+                      <span class="ui-pill-live" data-i18n="scene0.pill">● 控制中心</span>
                     </div>
                     <div class="session-stage">
                       <div class="session-doc">
-                        <div class="session-doc-title">远端工作区 · 显示器 1</div>
+                        <div class="session-doc-title" data-i18n="scene0.docTitle">远端工作区 · 显示器 1</div>
                         <div class="doc-line accent"></div>
                         <div class="doc-line"></div>
                         <div class="doc-line short"></div>
@@ -212,17 +212,17 @@
                         <div class="session-hud">
                           <span class="hud-chip ok">18 ms</span>
                           <span class="hud-chip">60 FPS</span>
-                          <span class="hud-chip">自动码率</span>
-                          <span class="hud-chip">声音同步</span>
+                          <span class="hud-chip" data-i18n="scene0.hudAuto">自动码率</span>
+                          <span class="hud-chip" data-i18n="scene0.hudAudio">声音同步</span>
                         </div>
                       </div>
                       <div class="cc-menu">
-                        <div class="cc-item active"><span>显示设置</span><span>›</span></div>
-                        <div class="cc-item"><span>控制操作</span><span>›</span></div>
-                        <div class="cc-item"><span>键盘设置</span><span>›</span></div>
-                        <div class="cc-item"><span>质量监测</span><span>›</span></div>
-                        <div class="cc-item"><span>全屏显示</span><span></span></div>
-                        <div class="cc-item danger"><span>断开会话</span><span></span></div>
+                        <div class="cc-item active"><span data-i18n="scene0.cc0">显示设置</span><span>›</span></div>
+                        <div class="cc-item"><span data-i18n="scene0.cc1">控制操作</span><span>›</span></div>
+                        <div class="cc-item"><span data-i18n="scene0.cc2">键盘设置</span><span>›</span></div>
+                        <div class="cc-item"><span data-i18n="scene0.cc3">质量监测</span><span>›</span></div>
+                        <div class="cc-item"><span data-i18n="scene0.cc4">全屏显示</span><span></span></div>
+                        <div class="cc-item danger"><span data-i18n="scene0.cc5">断开会话</span><span></span></div>
                       </div>
                     </div>
                   </div>
@@ -234,25 +234,25 @@
                 <div class="scenario-visual tone-mint">
                   <div class="ui-canvas">
                     <div class="ui-bar">
-                      <span>文件传输 · 已授权</span>
-                      <span class="ui-pill-live">双端直传</span>
+                      <span data-i18n="scene1.bar">文件传输 · 已授权</span>
+                      <span class="ui-pill-live" data-i18n="scene1.pill">双端直传</span>
                     </div>
                     <div class="ft-grid">
                       <div class="ft-pane">
-                        <div class="ft-head"><span>本机电脑</span><span>D:\Work</span></div>
-                        <div class="ft-row selected"><span>项目方案.zip</span><small>128 MB</small></div>
-                        <div class="ft-row"><span>设计规范.pdf</span><small>14.2 MB</small></div>
-                        <div class="ft-row"><span>演示素材</span><small>文件夹</small></div>
+                        <div class="ft-head"><span data-i18n="scene1.localPc">本机电脑</span><span>D:\Work</span></div>
+                        <div class="ft-row selected"><span>Project.zip</span><small>128 MB</small></div>
+                        <div class="ft-row"><span>Design.pdf</span><small>14.2 MB</small></div>
+                        <div class="ft-row"><span>Assets</span><small data-i18n="scene1.folder">文件夹</small></div>
                       </div>
                       <div class="ft-pane">
-                        <div class="ft-head"><span>家里电脑</span><span>Desktop</span></div>
-                        <div class="ft-row selected"><span>项目方案.zip</span><small>接收中…</small></div>
-                        <div class="ft-row"><span>季度报表.xlsx</span><small>3.6 MB</small></div>
-                        <div class="ft-row"><span>备份资料</span><small>文件夹</small></div>
+                        <div class="ft-head"><span data-i18n="mock.homePc">家里电脑</span><span>Desktop</span></div>
+                        <div class="ft-row selected"><span>Project.zip</span><small data-i18n="scene1.receiving">接收中…</small></div>
+                        <div class="ft-row"><span>Report.xlsx</span><small>3.6 MB</small></div>
+                        <div class="ft-row"><span>Backup</span><small data-i18n="scene1.folder">文件夹</small></div>
                       </div>
                     </div>
                     <div class="ft-progress-bar">
-                      <div class="ft-progress-meta"><span>正在发送 项目方案.zip</span><span>84% · 16.4 MB/s</span></div>
+                      <div class="ft-progress-meta"><span data-i18n="scene1.sending">正在发送 项目方案.zip</span><span>84% · 16.4 MB/s</span></div>
                       <div class="ft-track"><div class="ft-fill"></div></div>
                     </div>
                   </div>
@@ -264,29 +264,29 @@
                 <div class="scenario-visual tone-violet">
                   <div class="ui-canvas">
                     <div class="ui-bar">
-                      <span>新的协助请求</span>
-                      <span class="ui-pill-live">等待本机确认</span>
+                      <span data-i18n="scene2.bar">新的协助请求</span>
+                      <span class="ui-pill-live" data-i18n="scene2.pill">等待本机确认</span>
                     </div>
                     <div class="auth-body">
                       <div class="auth-top">
                         <div class="auth-peer">
-                          <strong>工作室电脑</strong>
-                          <span>设备码 123 456 789 · 指纹 a49f 82c1</span>
+                          <strong data-i18n="scene2.peer">工作室电脑</strong>
+                          <span data-i18n="scene2.meta">设备码 123 456 789 · 指纹 a49f 82c1</span>
                         </div>
                       </div>
                       <div class="perm-grid">
-                        <div class="perm-tile">✓ 键鼠</div>
-                        <div class="perm-tile">✓ 声音</div>
-                        <div class="perm-tile">✓ 剪贴板</div>
-                        <div class="perm-tile off">− 文件</div>
+                        <div class="perm-tile" data-i18n="scene2.p1">✓ 键鼠</div>
+                        <div class="perm-tile" data-i18n="scene2.p2">✓ 声音</div>
+                        <div class="perm-tile" data-i18n="scene2.p3">✓ 剪贴板</div>
+                        <div class="perm-tile off" data-i18n="scene2.p4">− 文件</div>
                       </div>
                       <div class="auth-remember">
                         <span class="auth-check">✓</span>
-                        <span>以后始终允许这台电脑（需管理员确认并核对指纹）</span>
+                        <span data-i18n="scene2.remember">以后始终允许这台电脑（需管理员确认并核对指纹）</span>
                       </div>
                       <div class="auth-btns">
-                        <div class="auth-btn reject">拒绝请求</div>
-                        <div class="auth-btn allow">允许本次连接</div>
+                        <div class="auth-btn reject" data-i18n="scene2.reject">拒绝请求</div>
+                        <div class="auth-btn allow" data-i18n="scene2.allow">允许本次连接</div>
                       </div>
                     </div>
                   </div>
@@ -295,9 +295,9 @@
             </div>
 
             <div class="theater-dots" role="tablist" aria-label="场景切换指示">
-              <button class="theater-dot active" type="button" data-jump="0">01 画面与声音</button>
-              <button class="theater-dot" type="button" data-jump="1">02 跨设备传文件</button>
-              <button class="theater-dot" type="button" data-jump="2">03 安全授权</button>
+              <button class="theater-dot active" type="button" data-jump="0" data-i18n="scene.dot0">01 画面与声音</button>
+              <button class="theater-dot" type="button" data-jump="1" data-i18n="scene.dot1">02 跨设备传文件</button>
+              <button class="theater-dot" type="button" data-jump="2" data-i18n="scene.dot2">03 安全授权</button>
             </div>
           </div>
 
@@ -307,32 +307,32 @@
               <div class="mobile-visual">
                 <div class="scenario-visual tone-indigo">
                   <div class="ui-canvas">
-                    <div class="ui-bar"><span>家里电脑 · 00:18:42</span><span class="ui-pill-live">● 控制中心</span></div>
+                    <div class="ui-bar"><span data-i18n="scene0.bar">家里电脑 · 00:18:42</span><span class="ui-pill-live" data-i18n="scene0.pill">● 控制中心</span></div>
                     <div class="session-stage">
                       <div class="session-doc">
-                        <div class="session-doc-title">远端工作区 · 显示器 1</div>
+                        <div class="session-doc-title" data-i18n="scene0.docTitle">远端工作区 · 显示器 1</div>
                         <div class="doc-line accent"></div><div class="doc-line"></div><div class="doc-line short"></div>
                         <div class="session-hud"><span class="hud-chip ok">18 ms</span><span class="hud-chip">60 FPS</span></div>
                       </div>
                       <div class="cc-menu">
-                        <div class="cc-item active"><span>显示设置</span><span>›</span></div>
-                        <div class="cc-item"><span>控制操作</span><span>›</span></div>
-                        <div class="cc-item"><span>质量监测</span><span>›</span></div>
+                        <div class="cc-item active"><span data-i18n="scene0.cc0">显示设置</span><span>›</span></div>
+                        <div class="cc-item"><span data-i18n="scene0.cc1">控制操作</span><span>›</span></div>
+                        <div class="cc-item"><span data-i18n="scene0.cc3">质量监测</span><span>›</span></div>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
               <div class="scenario-copy">
-                <div class="scenario-tag tag-indigo">同步画面与声音</div>
-                <h3>流畅操控，像坐在远端电脑前</h3>
+                <div class="scenario-tag tag-indigo" data-i18n="scene0.tag">同步画面与声音</div>
+                <h3 data-i18n="scene0.h3">流畅操控，像坐在远端电脑前</h3>
                 <ul class="check-list">
-                  <li><span class="check-icon">✓</span><span>右上角控制中心随时调整画质、真彩模式与多显示器切换</span></li>
-                  <li><span class="check-icon">✓</span><span>弱网连续拥塞时更早调整码率，减少画面积压与延迟</span></li>
-                  <li><span class="check-icon">✓</span><span>支持远端声音同步传输，也可切换为仅观看模式</span></li>
-                  <li><span class="check-icon">✓</span><span>内置显示质量监测，实时查看往返延迟、帧率与编码格式</span></li>
+                  <li><span class="check-icon">✓</span><span data-i18n="scene0.li1">右上角控制中心随时调整画质、真彩模式与多显示器切换</span></li>
+                  <li><span class="check-icon">✓</span><span data-i18n="scene0.li2">弱网连续拥塞时更早调整码率，减少画面积压与延迟</span></li>
+                  <li><span class="check-icon">✓</span><span data-i18n="scene0.li3">支持远端声音同步传输，也可切换为仅观看模式</span></li>
+                  <li><span class="check-icon">✓</span><span data-i18n="scene0.li4">内置显示质量监测，实时查看往返延迟、帧率与编码格式</span></li>
                 </ul>
-                <a class="more-link" href="guide.html#display">查看显示与声音设置 →</a>
+                <a class="more-link" href="guide.html#display" data-i18n="scene0.link">查看显示与声音设置 →</a>
               </div>
             </article>
 
@@ -340,24 +340,24 @@
               <div class="mobile-visual">
                 <div class="scenario-visual tone-mint">
                   <div class="ui-canvas">
-                    <div class="ui-bar"><span>文件传输 · 已授权</span><span class="ui-pill-live">双端直传</span></div>
+                    <div class="ui-bar"><span data-i18n="scene1.bar">文件传输 · 已授权</span><span class="ui-pill-live" data-i18n="scene1.pill">双端直传</span></div>
                     <div class="ft-progress-bar">
-                      <div class="ft-progress-meta"><span>正在发送 项目方案.zip</span><span>84% · 16.4 MB/s</span></div>
+                      <div class="ft-progress-meta"><span data-i18n="scene1.sending">正在发送 项目方案.zip</span><span>84% · 16.4 MB/s</span></div>
                       <div class="ft-track"><div class="ft-fill"></div></div>
                     </div>
                   </div>
                 </div>
               </div>
               <div class="scenario-copy">
-                <div class="scenario-tag tag-mint">跨设备传文件</div>
-                <h3>文档与素材，双端直观收发</h3>
+                <div class="scenario-tag tag-mint" data-i18n="scene1.tag">跨设备传文件</div>
+                <h3 data-i18n="scene1.h3">文档与素材，双端直观收发</h3>
                 <ul class="check-list">
-                  <li><span class="check-icon tone-mint-check">✓</span><span>独立文件传输窗口，左右清晰对照本机与远端目录</span></li>
-                  <li><span class="check-icon tone-mint-check">✓</span><span>先经对方明确授权再访问文件，保护个人隐私</span></li>
-                  <li><span class="check-icon tone-mint-check">✓</span><span>无需借助第三方网盘或聊天工具，大文件直达目标文件夹</span></li>
-                  <li><span class="check-icon tone-mint-check">✓</span><span>可从设备列表或连接菜单一键发起，与桌面会话互不干扰</span></li>
+                  <li><span class="check-icon tone-mint-check">✓</span><span data-i18n="scene1.li1">独立文件传输窗口，左右清晰对照本机与远端目录</span></li>
+                  <li><span class="check-icon tone-mint-check">✓</span><span data-i18n="scene1.li2">先经对方明确授权再访问文件，保护个人隐私</span></li>
+                  <li><span class="check-icon tone-mint-check">✓</span><span data-i18n="scene1.li3">无需借助第三方网盘或聊天工具，大文件直达目标文件夹</span></li>
+                  <li><span class="check-icon tone-mint-check">✓</span><span data-i18n="scene1.li4">可从设备列表或连接菜单一键发起，与桌面会话互不干扰</span></li>
                 </ul>
-                <a class="more-link" href="guide.html#files">查看文件传输步骤 →</a>
+                <a class="more-link" href="guide.html#files" data-i18n="scene1.link">查看文件传输步骤 →</a>
               </div>
             </article>
 
@@ -365,26 +365,26 @@
               <div class="mobile-visual">
                 <div class="scenario-visual tone-violet">
                   <div class="ui-canvas">
-                    <div class="ui-bar"><span>新的协助请求</span><span class="ui-pill-live">等待本机确认</span></div>
+                    <div class="ui-bar"><span data-i18n="scene2.bar">新的协助请求</span><span class="ui-pill-live" data-i18n="scene2.pill">等待本机确认</span></div>
                     <div class="auth-body">
                       <div class="auth-btns">
-                        <div class="auth-btn reject">拒绝请求</div>
-                        <div class="auth-btn allow">允许本次连接</div>
+                        <div class="auth-btn reject" data-i18n="scene2.reject">拒绝请求</div>
+                        <div class="auth-btn allow" data-i18n="scene2.allow">允许本次连接</div>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
               <div class="scenario-copy">
-                <div class="scenario-tag tag-violet">决定谁能连接</div>
-                <h3>临时协助或无人值守，都由你掌控</h3>
+                <div class="scenario-tag tag-violet" data-i18n="scene2.tag">决定谁能连接</div>
+                <h3 data-i18n="scene2.h3">临时协助或无人值守，都由你掌控</h3>
                 <ul class="check-list">
-                  <li><span class="check-icon tone-violet-check">✓</span><span>陌生电脑发起临时协助必须经过被控端手动点「允许本次连接」</span></li>
-                  <li><span class="check-icon tone-violet-check">✓</span><span>勾选始终允许时通过本地管理员确认并核对 16 位设备密钥指纹</span></li>
-                  <li><span class="check-icon tone-violet-check">✓</span><span>会话期间在被控端实时显示会话时长，单项权限随时开关</span></li>
-                  <li><span class="check-icon tone-violet-check">✓</span><span>可在「设置 → 安全 → 已授权电脑」随时撤销任意一台设备的访问权</span></li>
+                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li1">陌生电脑发起临时协助必须经过被控端手动点「允许本次连接」</span></li>
+                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li2">勾选始终允许时通过本地管理员确认并核对 16 位设备密钥指纹</span></li>
+                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li3">会话期间在被控端实时显示会话时长，单项权限随时开关</span></li>
+                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li4">可在「设置 → 安全 → 已授权电脑」随时撤销任意一台设备的访问权</span></li>
                 </ul>
-                <a class="more-link" href="guide.html#pair">查看配对与授权说明 →</a>
+                <a class="more-link" href="guide.html#pair" data-i18n="scene2.link">查看配对与授权说明 →</a>
               </div>
             </article>
           </div>
@@ -397,93 +397,93 @@
       <div class="container">
         <div class="dark-showcase reveal reveal-scale">
           <div class="dark-head">
-            <div class="eyebrow">核心特性</div>
-            <h2>功能强大，干净无广</h2>
-            <p>聚焦 Windows 远控高频场景，把网络恢复、快捷应用、网页直连和更新验签全部打磨到位。</p>
+            <div class="eyebrow" data-i18n="cap.eyebrow">核心特性</div>
+            <h2 data-i18n="cap.h2">功能强大，干净无广</h2>
+            <p data-i18n="cap.sub">聚焦 Windows 远控高频场景，把网络恢复、快捷应用、网页直连和更新验签全部打磨到位。</p>
           </div>
 
           <div class="dark-grid">
             <div class="cap-tabs" role="tablist" aria-label="核心特性切换">
               <button class="cap-tab active" type="button" data-panel="cap-network">
-                <span class="cap-tab-title">弱网拥塞响应与中继恢复</span>
-                <span class="cap-tab-desc">自动码率开启时更早感知队列积压并平滑降码率；直连因 10054 重置时突出「中继连接」一键换线。</span>
+                <span class="cap-tab-title" data-i18n="cap.t1">弱网拥塞响应与中继恢复</span>
+                <span class="cap-tab-desc" data-i18n="cap.d1">自动码率开启时更早感知队列积压并平滑降码率；直连因 10054 重置时突出「中继连接」一键换线。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-apps">
-                <span class="cap-tab-title">快捷启动远端常用应用</span>
-                <span class="cap-tab-desc">被控端管理员挑选本机固定硬盘上的 .exe 应用，控制端一键直达；匿名 ID 通信，严格不提权。</span>
+                <span class="cap-tab-title" data-i18n="cap.t2">快捷启动远端常用应用</span>
+                <span class="cap-tab-desc" data-i18n="cap.d2">被控端管理员挑选本机固定硬盘上的 .exe 应用，控制端一键直达；匿名 ID 通信，严格不提权。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-web">
-                <span class="cap-tab-title">浏览器网页控制（公测）</span>
-                <span class="cap-tab-desc">身边没有装客户端时，用 Chrome 或 Edge 即可通过公共测试线路发起经对方批准的远程控制。</span>
+                <span class="cap-tab-title" data-i18n="cap.t3">浏览器网页控制（公测）</span>
+                <span class="cap-tab-desc" data-i18n="cap.d3">身边没有装客户端时，用 Chrome 或 Edge 即可通过公共测试线路发起经对方批准的远程控制。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-windows">
-                <span class="cap-tab-title">顺手的 Windows 桌面细节</span>
-                <span class="cap-tab-desc">当前用户免提权登录自启、防止空闲休眠、简中/英/日三语安装引导，以及安全的自定义安装目录迁移。</span>
+                <span class="cap-tab-title" data-i18n="cap.t4">顺手的 Windows 桌面细节</span>
+                <span class="cap-tab-desc" data-i18n="cap.d4">当前用户免提权登录自启、防止空闲休眠、简中/英/日三语安装引导，以及安全的自定义安装目录迁移。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-update">
-                <span class="cap-tab-title">轻量安装包与离线签名更新</span>
-                <span class="cap-tab-desc">内置原生离线 Sigstore 验签器，安装包大幅瘦身；更新前自动确认无活跃会话，安全不中断工作。</span>
+                <span class="cap-tab-title" data-i18n="cap.t5">轻量安装包与离线签名更新</span>
+                <span class="cap-tab-desc" data-i18n="cap.d5">内置原生离线 Sigstore 验签器，安装包大幅瘦身；更新前自动确认无活跃会话，安全不中断工作。</span>
               </button>
             </div>
 
             <div class="cap-stage">
               <div class="cap-panel active" id="cap-network">
                 <div class="mock-card">
-                  <div class="mock-row"><span class="mock-k">当前线路状态</span><span class="mock-v mint">● 自动码率 · 拥塞保护已就绪</span></div>
-                  <div class="mock-row"><span class="mock-k">连续延迟积压</span><span class="mock-v">1 秒探针提前回落码率，快速排空队列</span></div>
-                  <div class="mock-row"><span class="mock-k">长距离高 RTT 启动</span><span class="mock-v">反馈超过 1 秒时自动转为保守升帧</span></div>
-                  <div class="mock-row"><span class="mock-k">直连 10054 中断处理</span><span class="mock-v purple">弹窗主按钮切换为「中继连接」</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.n.k1">当前线路状态</span><span class="mock-v mint" data-i18n="cap.n.v1">● 自动码率 · 拥塞保护已就绪</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.n.k2">连续延迟积压</span><span class="mock-v" data-i18n="cap.n.v2">1 秒探针提前回落码率，快速排空队列</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.n.k3">长距离高 RTT 启动</span><span class="mock-v" data-i18n="cap.n.v3">反馈超过 1 秒时自动转为保守升帧</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.n.k4">直连 10054 中断处理</span><span class="mock-v purple" data-i18n="cap.n.v4">弹窗主按钮切换为「中继连接」</span></div>
                 </div>
                 <div class="mock-pill-row">
-                  <span class="mock-pill highlight">中继连接</span>
-                  <span class="mock-pill">重试直连</span>
-                  <span class="mock-pill">质量监测面板</span>
+                  <span class="mock-pill highlight" data-i18n="cap.n.p1">中继连接</span>
+                  <span class="mock-pill" data-i18n="cap.n.p2">重试直连</span>
+                  <span class="mock-pill" data-i18n="cap.n.p3">质量监测面板</span>
                 </div>
               </div>
 
               <div class="cap-panel" id="cap-apps">
                 <div class="mock-card">
-                  <div class="mock-row"><span class="mock-k">共享方式</span><span class="mock-v">被控端管理员在「设置 → 安全」挑选本机应用</span></div>
-                  <div class="mock-row"><span class="mock-k">支持范围</span><span class="mock-v mint">本机固定硬盘 .exe（拦截网络路径、符号链接与临时目录）</span></div>
-                  <div class="mock-row"><span class="mock-k">隐私保护</span><span class="mock-v">仅传输随机 32 位 ID 与显示名，不暴露真实文件路径</span></div>
-                  <div class="mock-row"><span class="mock-k">权限边界</span><span class="mock-v purple">强制以交互登录用户权限启动，绝不提权</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k1">共享方式</span><span class="mock-v" data-i18n="cap.a.v1">被控端管理员在「设置 → 安全」挑选本机应用</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k2">支持范围</span><span class="mock-v mint" data-i18n="cap.a.v2">本机固定硬盘 .exe（拦截网络路径、符号链接与临时目录）</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k3">隐私保护</span><span class="mock-v" data-i18n="cap.a.v3">仅传输随机 32 位 ID 与显示名，不暴露真实文件路径</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k4">权限边界</span><span class="mock-v purple" data-i18n="cap.a.v4">强制以交互登录用户权限启动，绝不提权</span></div>
                 </div>
                 <div class="mock-pill-row">
                   <span class="mock-pill">VS Code</span>
-                  <span class="mock-pill">浏览器</span>
-                  <span class="mock-pill">记事本</span>
-                  <span class="mock-pill highlight">+ 添加应用</span>
+                  <span class="mock-pill" data-i18n="mock.browser">浏览器</span>
+                  <span class="mock-pill" data-i18n="mock.notepad">记事本</span>
+                  <span class="mock-pill highlight" data-i18n="cap.a.p4">+ 添加应用</span>
                 </div>
               </div>
 
               <div class="cap-panel" id="cap-web">
                 <div class="mock-card">
-                  <div class="mock-row"><span class="mock-k">运行环境</span><span class="mock-v">桌面端 Chrome / Edge（无需安装客户端）</span></div>
-                  <div class="mock-row"><span class="mock-k">授权方式</span><span class="mock-v mint">空密码发起请求，由 Windows 被控端人工点击允许</span></div>
-                  <div class="mock-row"><span class="mock-k">凭据驻留</span><span class="mock-v">登录令牌仅存于当前页面内存，刷新或关闭即清除</span></div>
-                  <div class="mock-row"><span class="mock-k">源码公开</span><span class="mock-v purple">基于 Ferry 协议核心，源码完整位于仓库 web/ 目录</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k1">运行环境</span><span class="mock-v" data-i18n="cap.w.v1">桌面端 Chrome / Edge（无需安装客户端）</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k2">授权方式</span><span class="mock-v mint" data-i18n="cap.w.v2">空密码发起请求，由 Windows 被控端人工点击允许</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k3">凭据驻留</span><span class="mock-v" data-i18n="cap.w.v3">登录令牌仅存于当前页面内存，刷新或关闭即清除</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k4">源码公开</span><span class="mock-v purple" data-i18n="cap.w.v4">基于 Ferry 协议核心，源码完整位于仓库 web/ 目录</span></div>
                 </div>
                 <div class="mock-pill-row">
-                  <a class="mock-pill highlight" href="web-demo/" style="color:#fff;">打开网页控制（公测）→</a>
-                  <a class="mock-pill" href="guide.html#web" style="color:#eef0fa;">查看使用步骤</a>
+                  <a class="mock-pill highlight" href="web-demo/" style="color:#fff;" data-i18n="cap.w.p1">打开网页控制（公测）→</a>
+                  <a class="mock-pill" href="guide.html#web" style="color:#eef0fa;" data-i18n="cap.w.p2">查看使用步骤</a>
                 </div>
               </div>
 
               <div class="cap-panel" id="cap-windows">
                 <div class="mock-card">
-                  <div class="mock-row"><span class="mock-k">登录时启动</span><span class="mock-v mint">按当前 Windows 账号独立保存，无需管理员权限</span></div>
-                  <div class="mock-row"><span class="mock-k">安装语言</span><span class="mock-v">简体中文 / English / 日本語，卸载沿用安装语言</span></div>
-                  <div class="mock-row"><span class="mock-k">自定义安装目录</span><span class="mock-v">支持选择本机 NTFS 目录并校验 ACL 防普通用户篡改</span></div>
-                  <div class="mock-row"><span class="mock-k">空闲防休眠</span><span class="mock-v purple">一键保持待机唤醒，随时接收无人值守连接</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.win.k1">登录时启动</span><span class="mock-v mint" data-i18n="cap.win.v1">按当前 Windows 账号独立保存，无需管理员权限</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.win.k2">安装语言</span><span class="mock-v" data-i18n="cap.win.v2">简体中文 / English / 日本語，卸载沿用安装语言</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.win.k3">自定义安装目录</span><span class="mock-v" data-i18n="cap.win.v3">支持选择本机 NTFS 目录并校验 ACL 防普通用户篡改</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.win.k4">空闲防休眠</span><span class="mock-v purple" data-i18n="cap.win.v4">一键保持待机唤醒，随时接收无人值守连接</span></div>
                 </div>
               </div>
 
               <div class="cap-panel" id="cap-update">
                 <div class="mock-card">
-                  <div class="mock-row"><span class="mock-k">发布渠道校验</span><span class="mock-v mint">离线验证 Sigstore Fulcio 证书链 + Rekor 日志签名</span></div>
-                  <div class="mock-row"><span class="mock-k">工作流身份绑定</span><span class="mock-v">仅接受官方仓库 main 分支 verify.yml 签发的版本</span></div>
-                  <div class="mock-row"><span class="mock-k">免限流检查</span><span class="mock-v">直连 Release 重定向，不消耗 GitHub API 匿名限额</span></div>
-                  <div class="mock-row"><span class="mock-k">升级前安全检查</span><span class="mock-v purple">确认无活跃远程会话后再启动升级安装程序</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.u.k1">发布渠道校验</span><span class="mock-v mint" data-i18n="cap.u.v1">离线验证 Sigstore Fulcio 证书链 + Rekor 日志签名</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.u.k2">工作流身份绑定</span><span class="mock-v" data-i18n="cap.u.v2">仅接受官方仓库 main 分支 verify.yml 签发的版本</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.u.k3">免限流检查</span><span class="mock-v" data-i18n="cap.u.v3">直连 Release 重定向，不消耗 GitHub API 匿名限额</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.u.k4">升级前安全检查</span><span class="mock-v purple" data-i18n="cap.u.v4">确认无活跃远程会话后再启动升级安装程序</span></div>
                 </div>
               </div>
             </div>
@@ -496,28 +496,28 @@
     <section class="section section-soft">
       <div class="container steps-layout">
         <div class="reveal">
-          <div class="eyebrow">连接指南</div>
-          <h2 class="section-title">两台电脑，<br>三步连上。</h2>
-          <p class="section-sub">发起连接的叫控制端，分享桌面的叫被控端。</p>
+          <div class="eyebrow" data-i18n="steps.eyebrow">连接指南</div>
+          <h2 class="section-title" data-i18n-html="steps.title">两台电脑，<br>三步连上。</h2>
+          <p class="section-sub" data-i18n="steps.sub">发起连接的叫控制端，分享桌面的叫被控端。</p>
           <div style="margin-top: 22px;">
-            <a class="more-link" href="guide.html">阅读完整指南 →</a>
+            <a class="more-link" href="guide.html" data-i18n="steps.more">阅读完整指南 →</a>
           </div>
         </div>
         <div class="steps-cards stagger">
           <div class="step-card">
             <div class="step-index">01</div>
-            <h3>两边安装同一个客户端</h3>
-            <p>在两台 Windows x64 电脑上安装并打开 Yori 远程，等待「开始协助」页面显示就绪。</p>
+            <h3 data-i18n="steps.s1.h3">两边安装同一个客户端</h3>
+            <p data-i18n="steps.s1.p">在两台 Windows x64 电脑上安装并打开 Yori 远程，等待「开始协助」页面显示就绪。</p>
           </div>
           <div class="step-card">
             <div class="step-index">02</div>
-            <h3>输入伙伴的设备码</h3>
-            <p>复制被控电脑的设备码，粘贴到控制端输入框后点击「连接」（也可打开网页控制公测版发起）。</p>
+            <h3 data-i18n="steps.s2.h3">输入伙伴的设备码</h3>
+            <p data-i18n="steps.s2.p">复制被控电脑的设备码，粘贴到控制端输入框后点击「连接」（也可打开网页控制公测版发起）。</p>
           </div>
           <div class="step-card">
             <div class="step-index">03</div>
-            <h3>对方允许，即可操作</h3>
-            <p>被控端核对请求并点击「允许本次连接」，立即开始画面、声音、键鼠与文件协作。</p>
+            <h3 data-i18n="steps.s3.h3">对方允许，即可操作</h3>
+            <p data-i18n="steps.s3.p">被控端核对请求并点击「允许本次连接」，立即开始画面、声音、键鼠与文件协作。</p>
           </div>
         </div>
       </div>
@@ -527,9 +527,9 @@
     <section class="section">
       <div class="container">
         <div class="section-head center reveal">
-          <div class="eyebrow">安全与透明</div>
-          <h2 class="section-title">开源可审计，安全有保障</h2>
-          <p class="section-sub">从设备配对、应用启动到在线更新，每一环都经过自动化测试与密码学校验。</p>
+          <div class="eyebrow" data-i18n="trust.eyebrow">安全与透明</div>
+          <h2 class="section-title" data-i18n="trust.title">开源可审计，安全有保障</h2>
+          <p class="section-sub" data-i18n="trust.sub">从设备配对、应用启动到在线更新，每一环都经过自动化测试与密码学校验。</p>
         </div>
 
         <div class="trust-grid stagger">
@@ -537,29 +537,29 @@
             <div class="trust-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
             </div>
-            <h3>离线 Sigstore 验签</h3>
-            <p>内置证书链与透明日志验证，不依赖外网校验服务即可确认安装包出自官方 CI。</p>
+            <h3 data-i18n="trust.c1.h3">离线 Sigstore 验签</h3>
+            <p data-i18n="trust.c1.p">内置证书链与透明日志验证，不依赖外网校验服务即可确认安装包出自官方 CI。</p>
           </article>
           <article class="trust-card">
             <div class="trust-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             </div>
-            <h3>独立 Ed25519 配对</h3>
-            <p>每台主机派生独立控制密钥防重放，配合 16 位指纹核对与管理员确认。</p>
+            <h3 data-i18n="trust.c2.h3">独立 Ed25519 配对</h3>
+            <p data-i18n="trust.c2.p">每台主机派生独立控制密钥防重放，配合 16 位指纹核对与管理员确认。</p>
           </article>
           <article class="trust-card">
             <div class="trust-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
             </div>
-            <h3>四模式安装验证</h3>
-            <p>每个版本均经全新安装、覆盖升级、自选目录、迁址与三语 UI 自动化测试。</p>
+            <h3 data-i18n="trust.c3.h3">四模式安装验证</h3>
+            <p data-i18n="trust.c3.p">每个版本均经全新安装、覆盖升级、自选目录、迁址与三语 UI 自动化测试。</p>
           </article>
           <article class="trust-card">
             <div class="trust-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 9l-3 3 3 3M16 9l3 3-3 3M14 5l-4 14"/></svg>
             </div>
-            <h3>GNU AGPL v3 开源</h3>
-            <p>基于 RustDesk 构建，全部补丁、模块与构建工作流公开在 GitHub 仓库。</p>
+            <h3 data-i18n="trust.c4.h3">GNU AGPL v3 开源</h3>
+            <p data-i18n="trust.c4.p">基于 RustDesk 构建，全部补丁、模块与构建工作流公开在 GitHub 仓库。</p>
           </article>
         </div>
       </div>
@@ -572,46 +572,52 @@
         <div>
           <div class="footer-brand">
             <img src="assets/icon.png" alt="Yori 远程">
-            <span>YoriDesk · Yori 远程</span>
+            <span data-i18n="brand.full">Yori 远程</span>
           </div>
-          <p class="footer-desc">
+          <p class="footer-desc" data-i18n="footer.desc">
             专注 Windows x64 桌面体验的开源远程协助软件，通过设备码与本机授权安全连接每一台电脑。
           </p>
         </div>
         <div class="footer-col">
-          <h4>产品</h4>
+          <h4 data-i18n="footer.col1">产品</h4>
           <ul>
-            <li><a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">Windows 下载</a></li>
-            <li><a href="web-demo/">网页控制（公测）</a></li>
-            <li><a href="releases.html">更新日志</a></li>
+            <li><a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe" data-i18n="hero.download">Windows 下载</a></li>
+            <li><a href="web-demo/" data-i18n="hero.webDemo">网页控制（公测）</a></li>
+            <li><a href="releases.html" data-i18n="nav.releases">更新日志</a></li>
           </ul>
         </div>
         <div class="footer-col">
-          <h4>使用与支持</h4>
+          <h4 data-i18n="footer.col2">使用与支持</h4>
           <ul>
-            <li><a href="guide.html">连接指南</a></li>
-            <li><a href="faq.html">常见问题</a></li>
-            <li><a href="https://github.com/RIKUASA318/ReachDesk/issues" target="_blank" rel="noopener">反馈问题</a></li>
+            <li><a href="guide.html" data-i18n="nav.guide">连接指南</a></li>
+            <li><a href="faq.html" data-i18n="nav.faq">常见问题</a></li>
+            <li><a href="https://github.com/RIKUASA318/ReachDesk/issues" target="_blank" rel="noopener" data-i18n="footer.feedback">反馈问题</a></li>
           </ul>
         </div>
         <div class="footer-col">
-          <h4>开源与项目</h4>
+          <h4 data-i18n="footer.col3">开源与项目</h4>
           <ul>
-            <li><a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener">GitHub 仓库</a></li>
-            <li><a href="https://github.com/rustdesk/rustdesk" target="_blank" rel="noopener">上游 RustDesk</a></li>
-            <li><a href="https://github.com/RIKUASA318/ReachDesk/blob/main/LICENCE" target="_blank" rel="noopener">GNU AGPL v3 许可</a></li>
+            <li><a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener" data-i18n="common.githubRepo">GitHub 仓库</a></li>
+            <li><a href="https://github.com/rustdesk/rustdesk" target="_blank" rel="noopener" data-i18n="footer.upstream">上游 RustDesk</a></li>
+            <li><a href="https://github.com/RIKUASA318/ReachDesk/blob/main/LICENCE" target="_blank" rel="noopener" data-i18n="footer.license">GNU AGPL v3 许可</a></li>
           </ul>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>YoriDesk · 基于 RustDesk 构建，默认兼容上游公共连接服务</span>
-        <span>由 GitHub Pages 自动部署 · 每次发版自动同步更新日志</span>
+        <span data-i18n="footer.bottomLeft">Yori 远程 · 基于 RustDesk 构建，默认兼容上游公共连接服务</span>
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <button type="button" class="lang-btn" data-set-lang="zh-cn">简体中文</button>
+          <button type="button" class="lang-btn" data-set-lang="ja">日本語</button>
+          <button type="button" class="lang-btn" data-set-lang="en">English</button>
+        </div>
       </div>
     </div>
   </footer>
 
   <button class="back-top" id="backTop" type="button" aria-label="回到顶部">↑</button>
 
+  <script src="i18n.js"></script>
   <script>
     (function () {
       var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

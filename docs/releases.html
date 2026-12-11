@@ -3,48 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>更新日志 · Yori 远程</title>
+  <title>更新日志 · YoriDesk</title>
   <meta name="description" content="YoriDesk Windows 客户端全部历史版本与更新日志。">
   <link rel="icon" href="assets/favicon.ico">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-page="releases">
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand" href="index.html">
         <img src="assets/icon.png" alt="Yori 远程">
-        <span>Yori 远程</span>
+        <span data-i18n="brand.name">Yori 远程</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="guide.html">连接指南</a>
-        <a href="faq.html">常见问题</a>
-        <a class="active" href="releases.html">更新日志</a>
+        <a href="guide.html" data-i18n="nav.guide">连接指南</a>
+        <a href="faq.html" data-i18n="nav.faq">常见问题</a>
+        <a class="active" href="releases.html" data-i18n="nav.releases">更新日志</a>
       </nav>
     </div>
   </header>
 
   <section class="doc-top">
     <div class="container">
-      <div class="breadcrumb"><a href="index.html">Yori 远程</a><span>/</span><span>更新日志</span></div>
-      <h1>更新日志</h1>
-      <p>共记录 25 个公开版本，由 GitHub Releases 自动同步生成。</p>
+      <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.releases">更新日志</span></div>
+      <h1 data-i18n="rel.h1">更新日志</h1>
+      <p data-release-count="25">共记录 25 个公开版本，由 GitHub Releases 自动同步生成。</p>
     </div>
   </section>
 
   <main class="container doc-body">
     <aside class="doc-toc" aria-label="发布记录">
-      <h2>近期版本</h2>
+      <h2 data-i18n="rel.tocTitle">近期版本</h2>
       <ul>
-        <li><a href="#preview-48">ReachDesk 1.6.9</a></li>
-        <li><a href="#preview-44">ReachDesk 1.6.8</a></li>
-        <li><a href="#preview-43">ReachDesk 1.6.7</a></li>
-        <li><a href="#preview-41">ReachDesk 1.6.6</a></li>
-        <li><a href="#preview-40">ReachDesk 1.6.5</a></li>
-        <li><a href="#preview-39">ReachDesk 1.6.4</a></li>
-        <li><a href="#preview-29">ReachDesk 1.6.3</a></li>
-        <li><a href="#preview-27">Reach 远程 1.6.2</a></li>
+        <li><a href="#preview-48">YoriDesk 1.6.9</a></li>
+        <li><a href="#preview-44">YoriDesk 1.6.8</a></li>
+        <li><a href="#preview-43">YoriDesk 1.6.7</a></li>
+        <li><a href="#preview-41">YoriDesk 1.6.6</a></li>
+        <li><a href="#preview-40">YoriDesk 1.6.5</a></li>
+        <li><a href="#preview-39">YoriDesk 1.6.4</a></li>
+        <li><a href="#preview-29">YoriDesk 1.6.3</a></li>
+        <li><a href="#preview-27">YoriDesk 1.6.2</a></li>
       </ul>
-      <p class="toc-note">
+      <p class="toc-note" data-i18n-html="rel.upgradeNote">
         <strong>如何升级客户端</strong><br>
         1.6.3 及以上版本可在「设置 → 关于」点击「检查更新」。<br>
         <a href="guide.html#update">查看升级说明 →</a>
@@ -55,137 +55,105 @@
       <article class="release-card" id="preview-48">
         <div class="release-head">
           <div class="release-title">
-            <h2>ReachDesk 1.6.9</h2>
-            <span class="tag tag-latest">最新正式版</span> <span class="tag">preview-48</span>
+            <h2>YoriDesk 1.6.9</h2>
+            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
           </div>
           <span class="release-date">2026-12-10</span>
         </div>
         <div class="release-body">
           <ul><li>在自动码率开启、画面持续变化时，遇到连续拥塞会更早降低视频码率，让积压的画面更快送达。线路反馈超过一秒时，启动阶段会更谨慎地提高帧率。</li><li>Windows 直连因 10054 中断后，提示会说明可以换一条线路，并突出「中继连接」按钮，也可以重试直连。</li><li>安全设置移除只读的「连接确认方式」。新设备发起临时协助时，仍需被控端允许。</li><li>登录自启动按当前 Windows 账号保存。开始协助时，伙伴设备码默认留空。设置卡片、图标和任务栏窗口标题也已调整。</li></ul>
-        <p>Windows x64 安装包为 ReachDesk.exe。已安装 1.6.8 的用户可在「设置 → 关于」检查更新。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-48/ReachDesk.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-48/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-48" target="_blank" rel="noopener">GitHub Release 详情</a>
+        <p>已安装 1.6.8 的用户可在「设置 → 关于」检查更新。</p>
         </div>
       </article>
       <article class="release-card" id="preview-44">
         <div class="release-head">
           <div class="release-title">
-            <h2>ReachDesk 1.6.8</h2>
-            <span class="tag">preview-44</span>
+            <h2>YoriDesk 1.6.8</h2>
           </div>
           <span class="release-date">2026-12-10</span>
         </div>
         <div class="release-body">
           <ul><li>远程协助开始后，被控端会显示控制设备、连接时长和断开按钮。两台电脑之间的圆点显示连接延迟。收起后可从侧栏查看会话，再点开详情。</li><li>控制中心收紧了菜单间距，底部可直接退出远控。</li><li>「全部设备」支持在网格和列表之间切换。连接记录上方移除了多余说明，操作菜单精简为连接、传输文件、收藏、重命名和移除记录。</li><li>设置页统一卡片宽度和右侧开关，支持在网络页直接设置代理，在键盘页查看和编辑快捷键。</li></ul>
-        <p>Windows x64 安装包为 ReachDesk.exe。已安装 1.6.7 的用户可在「设置 → 关于」检查更新。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-44/ReachDesk.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-44/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-44" target="_blank" rel="noopener">GitHub Release 详情</a>
+        <p>已安装 1.6.7 的用户可在「设置 → 关于」检查更新。</p>
         </div>
       </article>
       <article class="release-card" id="preview-43">
         <div class="release-head">
           <div class="release-title">
-            <h2>ReachDesk 1.6.7</h2>
-            <span class="tag">preview-43</span>
+            <h2>YoriDesk 1.6.7</h2>
           </div>
           <span class="release-date">2026-12-10</span>
         </div>
         <div class="release-body">
           <ul><li>新版授权弹窗将「拒绝」和「允许本次连接」固定在底部，窗口较矮时可以滚动查看来访设备和权限。支持配对的设备可勾选「始终允许这台电脑」。</li><li>远程会话标题栏新增直接断开按钮。宽窗口显示「会话控制」，窄窗口使用图标。</li></ul>
-        <p>Windows x64 安装包为 ReachDesk.exe。1.6.6 用户也可以在「设置 → 关于」检查更新。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-43/ReachDesk.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-43/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-43" target="_blank" rel="noopener">GitHub Release 详情</a>
+        <p>1.6.6 用户也可以在「设置 → 关于」检查更新。</p>
         </div>
       </article>
       <article class="release-card" id="preview-41">
         <div class="release-head">
           <div class="release-title">
-            <h2>ReachDesk 1.6.6</h2>
-            <span class="tag">preview-41</span>
+            <h2>YoriDesk 1.6.6</h2>
           </div>
           <span class="release-date">2026-12-10</span>
         </div>
         <div class="release-body">
-          <ul><li>移除会话录屏。手动录屏、录屏快捷键和自动录屏设置已移除。升级后，旧的自动录屏选项也会失效。</li><li>移除旧地址簿、地址簿同步和旧分组入口。自己的账号设备、连接历史和收藏仍可使用。</li><li>官网新增[网页控制（公测）](https://reach-remote.dicedclef4.chatgpt.site/web-demo/)。在电脑浏览器登录测试线路后输入设备码，对方允许后即可在网页操作。公共线路仅供测试和演示。</li></ul>
-        <p>Windows x64 安装包为 ReachDesk.exe。1.6.5 用户可以在「设置 → 关于」检查更新。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-41/ReachDesk.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-41/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-41" target="_blank" rel="noopener">GitHub Release 详情</a>
+          <ul><li>移除会话录屏。手动录屏、录屏快捷键和自动录屏设置已移除。升级后，旧的自动录屏选项也会失效。</li><li>移除旧地址簿、地址簿同步和旧分组入口。自己的账号设备、连接历史和收藏仍可使用。</li><li>官网新增<a href="web-demo/">网页控制（公测）</a>。在电脑浏览器登录测试线路后输入设备码，对方允许后即可在网页操作。公共线路仅供测试和演示。</li></ul>
+        <p>1.6.5 用户可以在「设置 → 关于」检查更新。</p>
         </div>
       </article>
       <article class="release-card" id="preview-40">
         <div class="release-head">
           <div class="release-title">
-            <h2>ReachDesk 1.6.5</h2>
-            <span class="tag">preview-40</span>
+            <h2>YoriDesk 1.6.5</h2>
           </div>
           <span class="release-date">2026-12-10</span>
         </div>
         <div class="release-body">
           <ul><li>升级到 RustDesk 1.5.5。被控端拒绝请求后，会给控制端留出接收拒绝结果的时间。</li><li>修复 Windows 仅传文件模式下的剪贴板行为，并加强便携服务的身份校验。</li><li>设备详情页与连接菜单同步遵循终端和端口映射的隐藏设置。</li></ul>
-        <p>Windows x64 安装包为 ReachDesk.exe。1.6.4 用户可在「设置 → 关于」检查更新，或下载后覆盖安装。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-40/ReachDesk.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-40/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-40" target="_blank" rel="noopener">GitHub Release 详情</a>
+        <p>1.6.4 用户可在「设置 → 关于」检查更新，或下载后覆盖安装。</p>
         </div>
       </article>
       <article class="release-card" id="preview-39">
         <div class="release-head">
           <div class="release-title">
-            <h2>ReachDesk 1.6.4</h2>
-            <span class="tag">preview-39</span>
+            <h2>YoriDesk 1.6.4</h2>
           </div>
           <span class="release-date">2026-12-09</span>
         </div>
         <div class="release-body">
           <ul><li>Windows 标题栏换用细线最小化、最大化和关闭图标，最大化后显示双框还原按钮。</li><li>设置页适配较矮的窗口。常规页可直接切换登录自启动、防止空闲休眠、主题和语言。</li><li>新增「画面」页，集中设置缩放和画质。网络页可直接选择代理，安全页可直接设置常用权限。</li><li>「卸载」窗口只保留确认问题和操作按钮，支持简体中文、日语和英语。</li></ul>
-        <p>Windows x64 安装包为 ReachDesk.exe。1.6.3 用户可在「设置 → 关于」检查更新，或下载覆盖安装。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-39/ReachDesk.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-39/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-39" target="_blank" rel="noopener">GitHub Release 详情</a>
+        <p>1.6.3 用户可在「设置 → 关于」检查更新，或下载覆盖安装。</p>
         </div>
       </article>
       <article class="release-card" id="preview-29">
         <div class="release-head">
           <div class="release-title">
-            <h2>ReachDesk 1.6.3</h2>
-            <span class="tag">preview-29</span>
+            <h2>YoriDesk 1.6.3</h2>
           </div>
           <span class="release-date">2026-12-09</span>
         </div>
         <div class="release-body">
-          <p>ReachDesk 1.6.3 · Windows x64</p>
-        <ul><li>安装包统一命名为 ReachDesk.exe。使用 1.6.2 或更早版本的用户请结束远程会话，手动运行新版安装包覆盖安装一次。</li><li>中文安装的桌面快捷方式显示「Reach 远程」，日语和英语显示「ReachDesk」。</li><li>Windows 启动应用的产品信息使用 ReachDesk。卸载界面沿用安装时选择的语言。</li></ul>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-29/ReachDesk.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-29/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-29" target="_blank" rel="noopener">GitHub Release 详情</a>
+          <p>YoriDesk 1.6.3 · Windows x64</p>
+        <ul><li>安装包统一命名为 YoriDesk 安装包。使用 1.6.2 或更早版本的用户请结束远程会话，手动运行新版安装包覆盖安装一次。</li><li>中文安装的桌面快捷方式显示「Yori 远程」，日语和英语显示「YoriDesk」。</li><li>Windows 启动应用的产品信息使用 YoriDesk。卸载界面沿用安装时选择的语言。</li></ul>
         </div>
       </article>
       <article class="release-card" id="preview-27">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.6.2</h2>
-            <span class="tag">preview-27</span>
+            <h2>YoriDesk 1.6.2</h2>
           </div>
           <span class="release-date">2026-12-09</span>
         </div>
         <div class="release-body">
           <p>Windows x64 客户端 1.6.2</p>
-        <p>1.6.1 及 1.6.2 测试版用户请下载本页的 ReachRemote-Setup.exe，结束远程会话后直接覆盖安装。正式版的「检查更新」已使用 ReachDesk 的发布签名。</p>
-        <ul><li>远程修改受限时，窗口会显示只读提示。原有会话权限继续生效。</li><li>安全设置可直接浏览。修改受保护的权限或管理已授权电脑时再验证本机权限。</li><li>语言选择在设置项旁展开，支持简体中文、日本語和 English。</li><li>顶部菜单缩小，菜单按钮与账户按钮使用相同的悬停样式。</li><li>「关于」保留手动检查和启动时检查。每次启动最多检查一次，下载和安装都需要确认。原先启用自动安装的设备改为启动提醒。</li><li>更新窗口采用 Reach 图标和支持 Windows 显示缩放的文字布局。</li></ul>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-27/ReachRemote-Setup.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-27/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-27" target="_blank" rel="noopener">GitHub Release 详情</a>
+        <p>1.6.1 及 1.6.2 测试版用户请下载本页的 YoriDesk 安装包，结束远程会话后直接覆盖安装。正式版的「检查更新」已使用 YoriDesk 的发布签名。</p>
+        <ul><li>远程修改受限时，窗口会显示只读提示。原有会话权限继续生效。</li><li>安全设置可直接浏览。修改受保护的权限或管理已授权电脑时再验证本机权限。</li><li>语言选择在设置项旁展开，支持简体中文、日本語和 English。</li><li>顶部菜单缩小，菜单按钮与账户按钮使用相同的悬停样式。</li><li>「关于」保留手动检查和启动时检查。每次启动最多检查一次，下载和安装都需要确认。原先启用自动安装的设备改为启动提醒。</li><li>更新窗口采用 YoriDesk 图标和支持 Windows 显示缩放的文字布局。</li></ul>
         </div>
       </article>
       <article class="release-card" id="preview-25">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.6.1</h2>
-            <span class="tag">preview-25</span>
+            <h2>YoriDesk 1.6.1</h2>
           </div>
           <span class="release-date">2026-12-09</span>
         </div>
@@ -193,15 +161,11 @@
           <p>Windows x64 客户端 1.6.1</p>
         <ul><li>设置里的语言选择器提供简体中文、日本語和 English，选中后同步到客户端窗口。</li><li>顶部菜单提供锁定本机 Windows、帮助与反馈、如何添加设备、关于和检查更新。</li><li>开始协助移到我的设备上方，侧栏和标题栏留白增加。连接历史与收藏增加内边距，支持卡片和列表视图，记住布局选择。</li><li>「设置 → 关于」新增可选的自动安装更新。开启时立即检查，随后在启动时和每六小时检查。更新器校验发布签名和安装包，检查远程会话状态后安装，保留 Windows 权限确认。</li></ul>
         </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-25/ReachRemote-Setup.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-25/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-25" target="_blank" rel="noopener">GitHub Release 详情</a>
-        </div>
       </article>
       <article class="release-card" id="preview-24">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.6.0</h2>
-            <span class="tag">preview-24</span>
+            <h2>YoriDesk 1.6.0</h2>
           </div>
           <span class="release-date">2026-12-09</span>
         </div>
@@ -209,38 +173,31 @@
           <p>Windows x64 客户端 1.6.0</p>
         <ul><li>「我的设备」读取当前账号目录确认归属的其他电脑。通过设备码协助过的伙伴保存在「全部设备 → 连接历史」。公共账号服务限制设备目录时仍可使用设备码。</li><li>窗口模式在标题栏显示屏幕、会话时长和「控制中心」。全屏可使用边缘工具栏。</li><li>自有设备详情提供桌面、观看、文件、终端和端口转发。快速启动需要两端升级并完成设备配对。被控端在「设置 → 安全 → 管理可快速启动的应用」选择已安装的程序，控制端可从设备详情添加和启动。</li></ul>
         </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-24/ReachRemote-Setup.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-24/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-24" target="_blank" rel="noopener">GitHub Release 详情</a>
-        </div>
       </article>
       <article class="release-card" id="preview-26">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.6.2 测试版</h2>
-            <span class="tag">preview-26</span> <span class="tag tag-pre">测试版</span>
+            <h2>YoriDesk 1.6.2 测试版</h2>
+            <span class="tag tag-pre" data-i18n="rel.preTag">测试版</span>
           </div>
           <span class="release-date">2026-12-09</span>
         </div>
         <div class="release-body">
-          <p>这是 1.6.2 的早期测试版。请直接安装 [1.6.2 正式版](https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-27)，以使用 ReachDesk 的在线更新渠道。</p>
+          <p>这是 1.6.2 的早期测试版。请直接安装 <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-27" target="_blank" rel="noopener">1.6.2 正式版</a>，以使用 YoriDesk 的在线更新渠道。</p>
         <p>Windows x64 客户端 1.6.2</p>
-        <ul><li>远程修改受限时，窗口会显示只读提示。原有会话权限继续生效。</li><li>安全设置可直接浏览。修改受保护的权限或管理已授权电脑时再验证本机权限。</li><li>语言选择在设置项旁展开，支持简体中文、日本語和 English。</li><li>顶部菜单缩小，菜单按钮与账户按钮使用相同的悬停样式。</li><li>「关于」保留手动检查和启动时检查。每次启动最多检查一次，下载和安装都需要确认。原先启用自动安装的设备改为启动提醒。</li><li>更新窗口采用 Reach 图标和支持 Windows 显示缩放的文字布局。</li></ul>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-26/ReachRemote-Setup.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-26/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-26" target="_blank" rel="noopener">GitHub Release 详情</a>
+        <ul><li>远程修改受限时，窗口会显示只读提示。原有会话权限继续生效。</li><li>安全设置可直接浏览。修改受保护的权限或管理已授权电脑时再验证本机权限。</li><li>语言选择在设置项旁展开，支持简体中文、日本語和 English。</li><li>顶部菜单缩小，菜单按钮与账户按钮使用相同的悬停样式。</li><li>「关于」保留手动检查和启动时检查。每次启动最多检查一次，下载和安装都需要确认。原先启用自动安装的设备改为启动提醒。</li><li>更新窗口采用 YoriDesk 图标和支持 Windows 显示缩放的文字布局。</li></ul>
         </div>
       </article>
       <article class="release-card" id="preview-23">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.5.16</h2>
-            <span class="tag">preview-23</span>
+            <h2>YoriDesk 1.5.16</h2>
           </div>
           <span class="release-date">2026-12-08</span>
         </div>
         <div class="release-body">
-          <p>Windows x64，Reach 远程 1.5.16。</p>
-        <ul><li>连接进度、等待对方允许和接收首帧使用 Reach 的新面板。被控端显示来访者、设备码、会话类型与权限。</li><li>画面积压时减少重复绘制，持续积压时提前降低发送帧率。支持自适应码率的被控端遇到连续严重拥塞时会更快降低码率。</li><li>会话「显示设置 → 显示质量监测」可查看直连或中继、网络往返、帧率与排队峰值。网络往返使用会话实际探测读数，静止画面也可以查看。</li></ul>
+          <p>Windows x64，Yori 远程 1.5.16。</p>
+        <ul><li>连接进度、等待对方允许和接收首帧使用 YoriDesk 的新面板。被控端显示来访者、设备码、会话类型与权限。</li><li>画面积压时减少重复绘制，持续积压时提前降低发送帧率。支持自适应码率的被控端遇到连续严重拥塞时会更快降低码率。</li><li>会话「显示设置 → 显示质量监测」可查看直连或中继、网络往返、帧率与排队峰值。网络往返使用会话实际探测读数，静止画面也可以查看。</li></ul>
         <p>建议两端都升级，再用相同分辨率和操作对比。跨网效果取决于实际线路、可用带宽和两端设备。</p>
         <p>弱网回归使用 20 组相同随机种子，模拟 30 FPS 动态画面、90 ms 基础往返，带宽从 8 Mbps 降低 60 秒后恢复。下表是每次模拟中帧通过共享链路的耗时 P95，再取 20 次的中位数。包含排队，不含采集、屏幕显示和输入耗时。</p>
         <p>| 降速后的带宽 | 1.5.15 | 1.5.16 |</p>
@@ -249,205 +206,154 @@
         <p>| 1.2 Mbps | 18,450 ms | 2,430 ms |</p>
         <p>这些是合成链路结果。真实上海、日本线路需在用户的两台电脑上复测。</p>
         </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-23/ReachRemote-Setup.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-23/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-23" target="_blank" rel="noopener">GitHub Release 详情</a>
-        </div>
       </article>
       <article class="release-card" id="preview-20">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.5.15</h2>
-            <span class="tag">preview-20</span>
+            <h2>YoriDesk 1.5.15</h2>
           </div>
           <span class="release-date">2026-12-08</span>
         </div>
         <div class="release-body">
           <p>Windows 安装向导新增「选择安装位置」。新安装和从旧版手动升级均可指定本机硬盘上的程序文件夹。在线更新沿用已安装目录。</p>
-        <p>欢迎页和完成页使用 Reach 的青紫色图标。双击 ReachRemote-Setup.exe 开始安装。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-20/ReachRemote-Setup.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-20/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-20" target="_blank" rel="noopener">GitHub Release 详情</a>
+        <p>欢迎页和完成页使用 YoriDesk 的青紫色图标。双击 YoriDesk 安装包 开始安装。</p>
         </div>
       </article>
       <article class="release-card" id="preview-18">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.5.14</h2>
-            <span class="tag">preview-18</span>
+            <h2>YoriDesk 1.5.14</h2>
           </div>
           <span class="release-date">2026-12-08</span>
         </div>
         <div class="release-body">
           <p>统一标题栏图标，简化连接菜单、设备列表和设置。安装向导支持简体中文、日本語和 English，客户端同步使用所选语言。</p>
         </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-18/ReachRemote-Setup.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-18/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-18" target="_blank" rel="noopener">GitHub Release 详情</a>
-        </div>
       </article>
       <article class="release-card" id="preview-15">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.5.13</h2>
-            <span class="tag">preview-15</span>
+            <h2>YoriDesk 1.5.13</h2>
           </div>
           <span class="release-date">2026-12-08</span>
         </div>
         <div class="release-body">
           <p>Windows x64。首次远程桌面请求可在被控端勾选「以后始终允许这台电脑」，核对指纹后授权。可在设置的安全页撤销。顶栏账户图标用于登录，常规设置可暂停或恢复接收连接。</p>
         </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-15/ReachRemote-Setup.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-15/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-15" target="_blank" rel="noopener">GitHub Release 详情</a>
-        </div>
       </article>
       <article class="release-card" id="preview-13">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.5.11</h2>
-            <span class="tag">preview-13</span>
+            <h2>YoriDesk 1.5.11</h2>
           </div>
           <span class="release-date">2026-12-08</span>
         </div>
         <div class="release-body">
-          <p>Windows x64 现只提供 ReachRemote-Setup.exe。1.5.10 及以前的版本请结束远程会话，然后手动运行 EXE 覆盖安装一次。此后在「设置 → 关于」检查更新。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-13/ReachRemote-Setup.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-13/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-13" target="_blank" rel="noopener">GitHub Release 详情</a>
+          <p>Windows x64 现只提供 YoriDesk 安装包。1.5.10 及以前的版本请结束远程会话，然后手动运行 EXE 覆盖安装一次。此后在「设置 → 关于」检查更新。</p>
         </div>
       </article>
       <article class="release-card" id="preview-12">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.5.10</h2>
-            <span class="tag">preview-12</span>
+            <h2>YoriDesk 1.5.10</h2>
           </div>
           <span class="release-date">2026-12-08</span>
         </div>
         <div class="release-body">
           <p>修复伙伴设备码的输入、粘贴、历史回填和本机误连提示。修复检查更新超时、下载停滞和取消下载的反馈。</p>
-        <p>Windows 安装包已改为 EXE。已安装此版本的用户，请手动运行一次 [ReachRemote-Setup.exe](https://github.com/RIKUASA318/ReachDesktop/releases/latest/download/ReachRemote-Setup.exe) 覆盖升级。之后可在「设置 → 关于」检查更新。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-12/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-12" target="_blank" rel="noopener">GitHub Release 详情</a>
+        <p>Windows 安装包已改为 EXE。已安装此版本的用户，请手动运行一次 <a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe" target="_blank" rel="noopener">YoriDesk 安装包</a> 覆盖升级。之后可在「设置 → 关于」检查更新。</p>
         </div>
       </article>
       <article class="release-card" id="preview-14">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.5.12</h2>
-            <span class="tag">preview-14</span> <span class="tag tag-pre">测试版</span>
+            <h2>YoriDesk 1.5.12</h2>
+            <span class="tag tag-pre" data-i18n="rel.preTag">测试版</span>
           </div>
           <span class="release-date">2026-12-08</span>
         </div>
         <div class="release-body">
           <p>Windows 客户端顶部新增账户入口，可登录、查看当前账户和退出登录。「设置 → 常规」现在显示本机接收远程连接的状态。</p>
         </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-14/ReachRemote-Setup.exe">下载 Windows 安装包</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-14/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-14" target="_blank" rel="noopener">GitHub Release 详情</a>
-        </div>
       </article>
       <article class="release-card" id="preview-9">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 1.5.9</h2>
-            <span class="tag">preview-9</span>
+            <h2>YoriDesk 1.5.9</h2>
           </div>
           <span class="release-date">2026-12-07</span>
         </div>
         <div class="release-body">
           <p>客户端版本统一为 1.5.9。「关于」保留版本和在线更新，精简打印和外围设置。顶部与设备导航使用同一底色，右侧内容独立显示。</p>
         </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-9/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-9" target="_blank" rel="noopener">GitHub Release 详情</a>
-        </div>
       </article>
       <article class="release-card" id="preview-8">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 · Windows 构建 8</h2>
-            <span class="tag">preview-8</span>
+            <h2>YoriDesk · Windows 构建 8</h2>
           </div>
           <span class="release-date">2026-12-07</span>
         </div>
         <div class="release-body">
-          <p>设置在主窗口右侧打开，保留侧栏。标题栏只显示一个 Reach 标志。「关于」集中展示客户端构建号、检查更新、启动时检查更新和开源许可。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-8/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-8" target="_blank" rel="noopener">GitHub Release 详情</a>
+          <p>设置在主窗口右侧打开，保留侧栏。标题栏只显示一个 YoriDesk 标志。「关于」集中展示客户端构建号、检查更新、启动时检查更新和开源许可。</p>
         </div>
       </article>
       <article class="release-card" id="preview-7">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 · Windows 构建 7</h2>
-            <span class="tag">preview-7</span>
+            <h2>YoriDesk · Windows 构建 7</h2>
           </div>
           <span class="release-date">2026-12-07</span>
         </div>
         <div class="release-body">
           <p>开始协助页集中显示本机设备码、复制按钮和伙伴设备连接入口。Windows 客户端、快捷方式和安装向导使用新的青紫色双向连接图标。</p>
         </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-7/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-7" target="_blank" rel="noopener">GitHub Release 详情</a>
-        </div>
       </article>
       <article class="release-card" id="preview-6">
         <div class="release-head">
           <div class="release-title">
-            <h2>ReachDesk · Windows 在线更新版 6</h2>
-            <span class="tag">preview-6</span>
+            <h2>YoriDesk · Windows 在线更新版 6</h2>
           </div>
           <span class="release-date">2026-12-07</span>
         </div>
         <div class="release-body">
-          <p>Windows x64 在线更新版本。安装后可在「设置 → 常规」检查 Reach 发布的新版。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-6/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-6" target="_blank" rel="noopener">GitHub Release 详情</a>
+          <p>Windows x64 在线更新版本。安装后可在「设置 → 常规」检查 YoriDesk 发布的新版。</p>
         </div>
       </article>
       <article class="release-card" id="preview-5">
         <div class="release-head">
           <div class="release-title">
-            <h2>Reach 远程 · Windows x64 构建 5</h2>
-            <span class="tag">preview-5</span> <span class="tag tag-pre">测试版</span>
+            <h2>YoriDesk · Windows x64 构建 5</h2>
+            <span class="tag tag-pre" data-i18n="rel.preTag">测试版</span>
           </div>
           <span class="release-date">2026-12-07</span>
         </div>
         <div class="release-body">
-          <p>Windows x64 在线更新版本。安装后可在「设置 → 常规」检查 Reach 发布的新版。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-5/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-5" target="_blank" rel="noopener">GitHub Release 详情</a>
+          <p>Windows x64 在线更新版本。安装后可在「设置 → 常规」检查 YoriDesk 发布的新版。</p>
         </div>
       </article>
       <article class="release-card" id="preview-4">
         <div class="release-head">
           <div class="release-title">
-            <h2>ReachDesk · Windows x64 预览版 4</h2>
-            <span class="tag">preview-4</span> <span class="tag tag-pre">测试版</span>
+            <h2>YoriDesk · Windows x64 预览版 4</h2>
+            <span class="tag tag-pre" data-i18n="rel.preTag">测试版</span>
           </div>
           <span class="release-date">2026-12-07</span>
         </div>
         <div class="release-body">
-          <p>此预览版的安装包已下架。两台 Windows x64 电脑可安装同一个[最新版 EXE](https://github.com/RIKUASA318/ReachDesktop/releases/latest/download/ReachRemote-Setup.exe)。打开 ReachRemote，输入另一台电脑的设备码，在被控端点击允许本次连接。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-4/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-4" target="_blank" rel="noopener">GitHub Release 详情</a>
+          <p>此预览版的安装包已下架。两台 Windows x64 电脑可安装同一个<a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe" target="_blank" rel="noopener">最新版 EXE</a>。打开 YoriDesk，输入另一台电脑的设备码，在被控端点击允许本次连接。</p>
         </div>
       </article>
       <article class="release-card" id="preview-2">
         <div class="release-head">
           <div class="release-title">
-            <h2>ReachDesk · Windows x64 预览版 2</h2>
-            <span class="tag">preview-2</span> <span class="tag tag-pre">测试版</span>
+            <h2>YoriDesk · Windows x64 预览版 2</h2>
+            <span class="tag tag-pre" data-i18n="rel.preTag">测试版</span>
           </div>
           <span class="release-date">2026-12-07</span>
         </div>
         <div class="release-body">
-          <p>此预览版的安装包已下架。两台 Windows x64 电脑可安装同一个[最新版 EXE](https://github.com/RIKUASA318/ReachDesktop/releases/latest/download/ReachRemote-Setup.exe)。打开 ReachRemote，输入另一台电脑的设备码，在被控端点击允许本次连接。</p>
-        </div>
-        <div class="release-links">
-          <a href="https://github.com/RIKUASA318/ReachDesk/releases/download/preview-2/SHA256SUMS.txt">SHA256 校验值</a> <a href="https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-2" target="_blank" rel="noopener">GitHub Release 详情</a>
+          <p>此预览版的安装包已下架。两台 Windows x64 电脑可安装同一个<a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe" target="_blank" rel="noopener">最新版 EXE</a>。打开 YoriDesk，输入另一台电脑的设备码，在被控端点击允许本次连接。</p>
         </div>
       </article>
     </div>
@@ -456,10 +362,16 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top: 0;">
-        <span>YoriDesk · <a href="index.html">返回首页</a> · <a href="guide.html">连接指南</a> · <a href="faq.html">常见问题</a></span>
-        <span><a href="https://github.com/RIKUASA318/ReachDesk/releases" target="_blank" rel="noopener">在 GitHub 查看全部发布</a></span>
+        <span><span data-i18n="brand.name">Yori 远程</span> · <a href="index.html" data-i18n="common.home">返回首页</a> · <a href="guide.html" data-i18n="nav.guide">连接指南</a> · <a href="faq.html" data-i18n="nav.faq">常见问题</a> · <a href="https://github.com/RIKUASA318/ReachDesk/releases" target="_blank" rel="noopener" data-i18n="common.allReleases">在 GitHub 查看全部发布</a></span>
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <button type="button" class="lang-btn" data-set-lang="zh-cn">简体中文</button>
+          <button type="button" class="lang-btn" data-set-lang="ja">日本語</button>
+          <button type="button" class="lang-btn" data-set-lang="en">English</button>
+        </div>
       </div>
     </div>
   </footer>
+  <script src="i18n.js"></script>
 </body>
 </html>
