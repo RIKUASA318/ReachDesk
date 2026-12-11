@@ -3,83 +3,138 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>连接指南 · ReachDesk</title>
-  <meta name="description" content="ReachDesk 安装、临时协助、无人值守配对、快捷应用与网络恢复使用指南。">
+  <title>连接指南 · Reach 远程</title>
+  <meta name="description" content="从首次协助到无人值守，用两台 Windows 电脑完成连接。">
   <link rel="icon" href="assets/favicon.ico">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div class="container nav">
+  <header class="site-header">
+    <div class="container nav-inner">
       <a class="brand" href="index.html">
-        <img src="assets/icon.png" alt="ReachDesk">
-        <span>ReachDesk · Reach 远程</span>
+        <img src="assets/icon.png" alt="Reach 远程">
+        <span>Reach 远程</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="index.html">首页</a>
+        <a class="hide-sm" href="index.html#features">产品功能</a>
+        <a href="web-demo/">网页控制（公测）</a>
         <a class="active" href="guide.html">连接指南</a>
-        <a href="releases.html">更新日志</a>
         <a href="faq.html">常见问题</a>
-        <a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener">GitHub</a>
+        <a href="releases.html">更新日志</a>
+        <a class="nav-dl hide-sm" href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">下载</a>
       </nav>
     </div>
   </header>
 
-  <main class="container">
-    <h1>连接与使用指南</h1>
-    <p class="lead">从安装到临时协助、无人值守配对与弱网恢复的完整说明。</p>
+  <section class="doc-top">
+    <div class="container">
+      <div class="breadcrumb"><a href="index.html">Reach 远程</a><span>/</span><span>连接指南</span></div>
+      <h1>连接指南</h1>
+      <p>从首次协助到无人值守，用两台 Windows 电脑完成连接。</p>
+    </div>
+  </section>
 
-    <div style="margin-top: 28px;">
-      <section class="prose-section">
-        <h2>1. 安装与选择目录</h2>
-        <p>下载 <code>ReachDesk.exe</code> 后双击运行，向导会自动识别系统语言（支持简体中文、English、日本語）。</p>
-        <ul>
-          <li>默认安装目录为 <code>C:\Program Files\ReachRemote</code>，也可以更改为本机固定 NTFS 硬盘上的任意新建或空文件夹（例如 <code>D:\ReachRemote</code>）。</li>
-          <li>为了防止后台服务程序被普通用户篡改，安装器会检查目录权限，禁止选择网络共享、符号链接或已有其他文件的目录。</li>
-          <li>后续升级会自动识别已注册的安装位置，并保留原有配置与授权记录。</li>
-        </ul>
-      </section>
+  <main class="container doc-body">
+    <aside class="doc-toc" aria-label="本页目录">
+      <h2>本页目录</h2>
+      <ul>
+        <li><a href="#connect">首次连接</a></li>
+        <li><a href="#web">从浏览器连接</a></li>
+        <li><a href="#assist">临时协助别人的电脑</a></li>
+        <li><a href="#pair">记住自己的控制电脑</a></li>
+        <li><a href="#files">在两台电脑之间传文件</a></li>
+        <li><a href="#display">切换屏幕、调整画质和声音</a></li>
+        <li><a href="#apps">快速启动常用应用</a></li>
+        <li><a href="#update">安装位置、语言和在线更新</a></li>
+      </ul>
+      <p class="toc-note">遇到连接或显示疑问？<br><a href="faq.html">查看常见问题 →</a></p>
+    </aside>
 
-      <section class="prose-section">
-        <h2>2. 临时协助（单次人工授权）</h2>
+    <div class="doc-content">
+      <section class="doc-card" id="connect">
+        <h2>首次连接</h2>
         <ol>
-          <li>被控端打开 ReachDesk，将「开始协助」中显示的<strong>设备码</strong>告知协助方。</li>
-          <li>控制端在伙伴设备码输入框粘贴设备码并点击<strong>连接</strong>。</li>
-          <li>被控端右侧会弹出授权卡片，显示对方设备信息与可切换的权限项（键鼠、剪贴板、音频、文件等），确认无误后点击<strong>允许本次连接</strong>即可开始。</li>
-          <li>会话过程中，被控端可随时查看会话时长、增减单项权限或一键断开连接。</li>
+          <li>在两台 Windows x64 电脑上安装同一个 Reach 客户端，打开「开始协助」，等待设备就绪。</li>
+          <li>请对方在「本机设备码」点击「复制设备码」。在你的「连接伙伴设备」中粘贴，点击「连接」。公共服务提示登录时，在发起端顶部的账户入口完成登录。</li>
+          <li>请对方核对来访电脑并点击「允许本次连接」。在远端打开记事本，输入几个字，试一次鼠标右键。结束后任意一方都可以断开。</li>
         </ol>
       </section>
 
-      <section class="prose-section">
-        <h2>3. 无人值守配对（自己的电脑）</h2>
-        <ul>
-          <li>当你连接自己的另一台电脑时，可在被控端确认窗口勾选<strong>「以后始终允许这台电脑」</strong>。</li>
-          <li>系统会请求本地 Windows 管理员确认，并展示 16 位<strong>设备密钥指纹</strong>供两端核对，核对一致后写入受保护的本机注册表授权列表。</li>
-          <li>随时可在<strong>「设置 → 安全 → 已授权电脑」</strong>中查看并撤销任意单台电脑的无人值守授权。</li>
-        </ul>
+      <section class="doc-card" id="web">
+        <h2>从浏览器连接（公测）</h2>
+        <ol>
+          <li>在被控 Windows 电脑上打开 ReachDesk，找到「开始协助」中的本机设备码。</li>
+          <li>在控制电脑上用 Chrome 或 Edge 打开 <a href="web-demo/">ReachDesk 网页控制</a>。按提示通过 GitHub 登录 RustDesk 公共测试线路，再回到 ReachDesk 页面。</li>
+          <li>输入设备码并点击「请求连接」。对方核对请求、点击允许后，你就能在当前网页中操作远端桌面。使用完毕后点「断开」。</li>
+        </ol>
+        <p>这条公共线路仅供测试和演示。</p>
       </section>
 
-      <section class="prose-section">
-        <h2>4. 快捷启动远端应用</h2>
-        <p>在被控端的<strong>「设置 → 安全」</strong>中管理允许共享的本机应用程序（支持本机固定硬盘上的 <code>.exe</code> 程序）。配对完成后，控制端设备卡片中即可一键启动这些应用，无需暴露真实路径，且启动时严格以当前交互用户权限运行。</p>
+      <section class="doc-card" id="assist">
+        <h2>临时协助别人的电脑</h2>
+        <ol>
+          <li>让对方分享设备码，并在对方能够看到屏幕时发起请求。</li>
+          <li>对方只需选择「允许本次连接」。协助结束后断开，下次协助可以从「全部设备 → 连接历史」再次发起。</li>
+        </ol>
       </section>
 
-      <section class="prose-section">
-        <h2>5. 直连中断与中继切换</h2>
-        <p>当两端 NAT 或运营商线路导致直连被重置（例如 Windows 错误 <code>10054</code>）时，弹窗会直接突出显示<strong>「中继连接」</strong>按钮，点击即可改走中继服务器重连。也可以在设备码后附加 <code>/r</code> 强制通过中继发起连接。</p>
+      <section class="doc-card" id="pair">
+        <h2>记住自己的控制电脑</h2>
+        <ol>
+          <li>两端使用 1.5.13 或更高版本，首次配对时让被控端有人在场。</li>
+          <li>被控端勾选「以后始终允许这台电脑」，点「允许并记住」，完成 Windows 管理员确认，核对两边显示的设备密钥指纹。</li>
+          <li>断开后用同一台电脑重连。家中电脑要保持开机、联网、唤醒并运行接收服务。要取消授权，在被控端打开「设置 → 安全 → 管理已授权电脑」。</li>
+        </ol>
       </section>
 
-      <section class="prose-section">
-        <h2>6. 开机托盘自启与电源管理</h2>
-        <p>在<strong>「设置 → 常规」</strong>中可以按当前 Windows 账号独立开关「登录时启动」（无需管理员权限），并可开启「防止空闲休眠」，避免电脑长时间待机休眠后无法接收远程连接。</p>
+      <section class="doc-card" id="files">
+        <h2>在两台电脑之间传文件</h2>
+        <ol>
+          <li>在设备列表选中对方的电脑，从可用操作打开「文件传输」。也可以从连接按钮旁的菜单选择文件传输。</li>
+          <li>取得对方授权，在文件窗口里确认来源和目标电脑，选好文件与目标文件夹，再发起传输。先用一个小文件测试，在目标目录打开它确认传输完成。</li>
+        </ol>
       </section>
+
+      <section class="doc-card" id="display">
+        <h2>切换屏幕、调整画质和声音</h2>
+        <ol>
+          <li>连接成功后打开远控窗口右上角的「控制中心」。远端接了多块显示器时，在显示选项里选择要看的屏幕。</li>
+          <li>播放一段带声音的视频，检查被控端允许传输声音，并在会话中启用音频。</li>
+          <li>画面赶不上操作时，先试「速度最优化」。打开「显示设置 → 显示质量监测」，对比切换前后的网络往返时间、帧率和排队情况。</li>
+        </ol>
+      </section>
+
+      <section class="doc-card" id="apps">
+        <h2>快速启动常用应用</h2>
+        <ol>
+          <li>两台电脑升级到 1.6.0，使用支持设备目录的账号，先完成设备配对。</li>
+          <li>在被控端打开「设置 → 安全 → 管理可快速启动的应用」，添加要共享的本机程序（支持本机固定硬盘上的 <code>.exe</code>）。</li>
+          <li>在控制端打开自己的设备详情，选择「快速启动 → 添加应用」。以后点击该应用即可启动。被控端需要进入已解锁的 Windows 桌面。</li>
+        </ol>
+      </section>
+
+      <section class="doc-card" id="update">
+        <h2>安装位置、语言和在线更新</h2>
+        <ol>
+          <li>手动安装时可以选择简体中文、日本語或 English。选择中文时桌面快捷方式叫「Reach 远程」，选择日语或英语时叫「ReachDesk」。卸载时沿用安装语言。1.5.15 起，全新安装或手动升级到更高版本时可选本机程序目录。</li>
+          <li>从 1.6.2 或更早版本升级时，请先结束远程会话，<a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">下载 Windows 正式版</a>并覆盖安装。</li>
+          <li>从 1.6.3 开始，可以在「设置 → 关于」点「检查更新」，也可以开启「启动时检查更新」。安装前会询问。</li>
+        </ol>
+      </section>
+
+      <div class="doc-footer-cta">
+        <span>遇到问题或想查错误码？</span>
+        <a class="more-link" href="faq.html">查看常见问题 →</a>
+      </div>
     </div>
   </main>
 
-  <footer>
-    <div class="container footer-inner">
-      <span>ReachDesk · <a href="index.html">返回首页</a> · <a href="faq.html">常见问题</a></span>
-      <span><a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener">GitHub 仓库</a></span>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="padding-top: 0;">
+        <span>ReachDesk · <a href="index.html">返回首页</a> · <a href="releases.html">更新日志</a> · <a href="faq.html">常见问题</a></span>
+        <span><a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener">GitHub 仓库</a> · <a href="https://github.com/RIKUASA318/ReachDesk/blob/main/LICENCE" target="_blank" rel="noopener">GNU AGPL v3</a></span>
+      </div>
     </div>
   </footer>
 </body>
