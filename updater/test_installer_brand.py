@@ -14,27 +14,21 @@ shortcut, caption, remove, success = {
     "zh-cn": ("Yori 远程", "卸载", "卸载", "卸载完成"),
     "ja": ("YoriDesk", "アンインストール", "アンインストール", "アンインストールが完了しました"),
 }[lang]
-app = Application(backend="win32").start(str(Path("ReachDesk.exe").resolve()))
-dialog = app.window(class_name="#32770")
-dialog.wait("visible", timeout=30)
-combo = dialog.child_window(class_name="ComboBox").wrapper_object()
-labels = combo.item_texts()
-aliases = {"en": ("English",), "zh-cn": ("简体", "简体中文", "簡體", "Simp", "中文"), "ja": ("日本", "Japanese")}
-combo.select(next(s for s in labels if any(key in s for key in aliases[lang])))
-dialog.child_window(control_id=1).click()
-wizard = app.window(title_re=".*YoriDesk.*", class_name="#32770")
+app = Application(backend="uia").start(str(Path("ReachDesk.exe").resolve()))
+wizard = app.window(title="YoriDesk Setup")
 wizard.wait("visible", timeout=30)
-next_label = {"en": "Next", "zh-cn": "下一步", "ja": "次へ"}[lang]
-def welcome_ready():
-    button = wizard.child_window(control_id=1).wrapper_object()
-    return button.is_visible() and button.is_enabled() and next_label in button.window_text()
-wait_until(30, .25, welcome_ready)
-wizard.child_window(control_id=1).click_input()
-wizard.child_window(control_id=1019).wait("visible", timeout=20)
-wizard.child_window(control_id=1).click()  # install in the default directory
-done = {"en": "Finish", "zh-cn": "完成", "ja": "完了"}[lang]
-wait_until(160, .5, lambda: done in wizard.child_window(control_id=1).window_text())
-wizard.child_window(control_id=1).click()
+combo = wizard.child_window(auto_id="LanguageCombo", control_type="ComboBox").wrapper_object()
+combo.expand()
+wait_until(10, .2, lambda: len(combo.descendants(control_type="ListItem")) == 3)
+aliases = {"en": ("English",), "zh-cn": ("简体", "中文"), "ja": ("日本", "Japanese")}
+items = combo.descendants(control_type="ListItem")
+next(i for i in items if any(key in i.window_text() for key in aliases[lang])).click_input()
+install_btn = wizard.child_window(auto_id="InstallButton", control_type="Button")
+install_btn.wait("visible enabled", timeout=15)
+install_btn.wrapper_object().click_input()
+finish_btn = wizard.child_window(auto_id="FinishButton", control_type="Button")
+finish_btn.wait("visible enabled", timeout=180)
+finish_btn.wrapper_object().click_input()
 app.wait_for_process_exit(timeout=20)
 desktop = Path(os.environ["PUBLIC"]) / "Desktop"
 assert (desktop / (shortcut + ".lnk")).is_file(), list(desktop.glob("*.lnk"))

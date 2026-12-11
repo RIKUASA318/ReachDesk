@@ -8,25 +8,31 @@ from test_settings_ui import app as client, activate, find_label
 from pathlib import Path
 from pywinauto import Application
 
-app = Application(backend="win32").start(str(Path("ReachDesk.exe").resolve()))
-dialog = app.window(class_name="#32770")
-dialog.wait("visible", timeout=30)
-combo = dialog.child_window(class_name="ComboBox").wrapper_object()
-names = combo.item_texts()
-selected = names[combo.selected_index()]
-assert len(names) == 3, names
+from pywinauto.timings import wait_until
+
+app = Application(backend="uia").start(str(Path("ReachDesk.exe").resolve()))
+wizard = app.window(title="YoriDesk Setup")
+wizard.wait("visible", timeout=30)
+combo = wizard.child_window(auto_id="LanguageCombo", control_type="ComboBox").wrapper_object()
+selected = combo.selected_text()
 primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3ff
 if primary not in (4, 17):
     assert "English" in selected, repr(selected)
-jp = next(s for s in names if "日本" in s or "Japanese" in s)
-combo.select(jp)
-dialog.child_window(control_id=1).click()
-from pywinauto.timings import wait_until
-wait_until(20, .25, lambda: any(any(word in w.window_text() for word in ("次へ", "インストール"))
-    for w in app.top_window().descendants(class_name="Button")))
-app.top_window().child_window(control_id=1).click()
-wait_until(120, .5, lambda: "完了" in app.top_window().child_window(control_id=1).window_text())
-app.top_window().child_window(control_id=1).click()
+combo.expand()
+wait_until(10, .2, lambda: len(combo.descendants(control_type="ListItem")) == 3)
+items = combo.descendants(control_type="ListItem")
+names = [i.window_text() for i in items]
+assert len(names) == 3, names
+jp = next(i for i in items if "日本" in i.window_text() or "Japanese" in i.window_text())
+jp.click_input()
+install_btn = wizard.child_window(auto_id="InstallButton", control_type="Button")
+wait_until(15, .25, lambda: "インストール" in install_btn.window_text())
+install_btn.wrapper_object().click_input()
+finish_btn = wizard.child_window(auto_id="FinishButton", control_type="Button")
+finish_btn.wait("visible enabled", timeout=180)
+assert "完了" in finish_btn.window_text(), finish_btn.window_text()
+finish_btn.wrapper_object().click_input()
+app.wait_for_process_exit(timeout=20)
 subprocess.Popen([str(client)])
 home = find_label("サポートを開始", embedded=True).top_level_parent()
 activate("設定")
