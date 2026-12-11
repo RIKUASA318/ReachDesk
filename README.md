@@ -12,9 +12,9 @@ Yori 远程是一款 Windows x64 远程桌面客户端。你可以在另一台�
 
 ## 仓库结构
 
-- [`patches/`](patches/)：按领域拆分的 4 份互斥补丁（`rust-core` / `flutter-ui` / `i18n` / `msi`），由 [`updater/integrate.py`](updater/integrate.py) 统一注入固定版本的上游源码。
+- [`patches/`](patches/)：按领域拆分的 3 份互斥补丁（`rust-core` / `flutter-ui` / `i18n`），由 [`updater/integrate.py`](updater/integrate.py) 统一注入固定版本的上游源码。
 - [`pairing/`](pairing/)、[`devices/`](devices/)、[`session/`](session/)、[`settings/`](settings/)：配对证明、快捷应用、弱网拥塞控制与桌面设置模块。
-- [`installer/`](installer/)、[`updater/`](updater/)：三语 Windows 安装引导与离线 Sigstore 验签在线更新器。
+- [`installer/`](installer/)、[`updater/`](updater/)：纯单层三语现代 WPF 安装/卸载一体器与离线 Sigstore 验签在线更新器。
 - [`web/`](web/)：独立浏览器网页控制端与测试环境（详见 [`web/README.md`](web/README.md)）。
 - [`docs/`](docs/)：官网、指南、FAQ 与自动同步 GitHub Releases 的更新日志（由 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) 部署至 GitHub Pages）。
 

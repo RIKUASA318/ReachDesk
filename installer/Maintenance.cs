@@ -13,6 +13,14 @@ internal static class Maintenance {
                 if (state == null) throw new IOException();
                 var language = state.GetValue("SetupLanguage") as string;
                 if (!String.IsNullOrEmpty(language)) Language.Set(language);
+                var installLoc = state.GetValue("InstallLocation") as string;
+                if (!String.IsNullOrEmpty(installLoc)) {
+                    var uninstaller = Path.Combine(installLoc.Trim().TrimEnd('\\'), "ReachUninstall.exe");
+                    if (File.Exists(uninstaller)) {
+                        Process.Start(new ProcessStartInfo(uninstaller, "--uninstall") { UseShellExecute = false });
+                        return 0;
+                    }
+                }
                 Guid id;
                 if (Guid.TryParse(state.GetValue("BundleId") as string, out id)) {
                     var key = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + id.ToString("B");

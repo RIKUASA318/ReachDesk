@@ -155,7 +155,7 @@ jobs:
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
         "internal static class SetupBuild { internal const string Version = `"$reachVersion`"; }" | Set-Content SetupVersionCheck.cs -Encoding utf8BOM
-        & "$fw\csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /reference:"$fw\WPF\PresentationFramework.dll" /reference:"$fw\WPF\PresentationCore.dll" /reference:"$fw\WPF\WindowsBase.dll" /reference:"$fw\System.Xaml.dll" /reference:"$fw\System.Core.dll" /reference:"$fw\System.IO.Compression.dll" /reference:"$fw\System.IO.Compression.FileSystem.dll" /reference:"$fw\System.Windows.Forms.dll" /out:ReachSetupCheck.exe .\reach-source\installer\ReachSetup.cs SetupVersionCheck.cs
+        & "$fw\csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /reference:"$fw\WPF\PresentationFramework.dll" /reference:"$fw\WPF\PresentationCore.dll" /reference:"$fw\WPF\WindowsBase.dll" /reference:"$fw\System.Xaml.dll" /reference:"$fw\System.Core.dll" /reference:"$fw\System.IO.Compression.dll" /reference:"$fw\System.IO.Compression.FileSystem.dll" /reference:"$fw\System.Windows.Forms.dll" /out:ReachSetupCheck.exe .\reach-source\installer\ReachSetup.cs .\reach-source\installer\SetupEngine.cs .\reach-source\installer\InstallFolder.cs SetupVersionCheck.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         Remove-Item ReachSetupCheck.exe, SetupVersionCheck.cs -Force
     - name: Restore bridge files
@@ -309,53 +309,15 @@ jobs:
         } catch {
             Write-Host "Ingore the printer driver error."
         }
-    - name: Add MSBuild to PATH
-      uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce
-      with:
-        msbuild-architecture: ${{ matrix.job.arch == 'aarch64' && 'arm64' || 'x86' }}
     - name: Package YoriDesk
       run: |-
         Rename-Item rustdesk/rustdesk.exe ReachRemote.exe
         Copy-Item reach-source/LICENCE rustdesk/LICENCE.txt
         Move-Item ReachPairing.exe rustdesk/ReachPairing.exe
         Move-Item ReachUpdate.exe rustdesk/ReachUpdate.exe
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /out:reach-source\installer\ReachFolder.exe .\reach-source\installer\InstallFolder.cs
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        Copy-Item reach-source/installer/ReachFolder.exe res/msi/Package/Resources/ReachFolder.exe
-        Set-Location res/msi
-        python preprocess.py --arp -d ../../rustdesk --app-name ReachRemote --manufacturer YoriDesk
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        nuget restore msi.sln
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        msbuild msi.sln -p:Configuration=Release -p:Platform=x64 /p:TargetVersion=Windows10
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        $packages = @(Get-ChildItem Package/bin -Recurse -Filter Package.msi)
-        if ($packages.Count -ne 1) { throw 'Expected one MSI' }
-        Set-Location ../../reach-source/installer
-        Copy-Item $packages[0].FullName ReachRemote-x64.msi
+        Set-Location reach-source/installer
         $version = (Get-Content ../VERSION -Raw).Trim()
-        nuget install WixToolset.BalUtil -Version 4.0.5 -OutputDirectory packages -NonInteractive
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        msbuild ReachWindow.vcxproj -p:Configuration=Release -p:Platform=x64
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        Copy-Item x64/Release/ReachWindow.dll .
-        foreach ($lang in 'en','zh-cn','ja') {
-          dotnet build ReachEngine.wixproj -t:Rebuild -c Release "-p:ReachVersion=$version" "-p:ReachLanguage=$lang" -o "../../burn-$lang"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Copy-Item "../../burn-$lang/ReachEngine.exe" "ReachEngine-$lang.exe"
-        }
         New-Item -ItemType Directory -Force ../../setup-output | Out-Null
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $payloadPath = Join-Path (Get-Location) 'payload.zip'
-        if (Test-Path $payloadPath) { Remove-Item $payloadPath -Force }
-        $zip = [System.IO.Compression.ZipFile]::Open($payloadPath, 'Create')
-        try {
-          foreach ($f in 'ReachRemote-x64.msi','ReachEngine-en.exe','ReachEngine-zh-cn.exe','ReachEngine-ja.exe','ReachFolder.exe') {
-            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path (Get-Location) $f), $f, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
-          }
-        } finally {
-          $zip.Dispose()
-        }
         @(
           'using System.Reflection;'
           '[assembly: AssemblyTitle("YoriDesk Installer")]'
@@ -368,21 +330,44 @@ jobs:
           "internal static class SetupBuild { internal const string Version = `"$version`"; }"
         ) -join "`n" | Set-Content SetupVersion.cs -Encoding utf8BOM
         $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+        $refs = @(
+          "/reference:$fw\WPF\PresentationFramework.dll"
+          "/reference:$fw\WPF\PresentationCore.dll"
+          "/reference:$fw\WPF\WindowsBase.dll"
+          "/reference:$fw\System.Xaml.dll"
+          "/reference:$fw\System.Core.dll"
+          "/reference:$fw\System.IO.Compression.dll"
+          "/reference:$fw\System.IO.Compression.FileSystem.dll"
+          "/reference:$fw\System.Windows.Forms.dll"
+        )
+        # 1. Compile lightweight modern WPF uninstaller directly into the app directory.
         & "$fw\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 `
           /win32icon:..\branding\ReachLink.ico `
           /win32manifest:ReachSetup.manifest `
-          /reference:"$fw\WPF\PresentationFramework.dll" `
-          /reference:"$fw\WPF\PresentationCore.dll" `
-          /reference:"$fw\WPF\WindowsBase.dll" `
-          /reference:"$fw\System.Xaml.dll" `
-          /reference:"$fw\System.Core.dll" `
-          /reference:"$fw\System.IO.Compression.dll" `
-          /reference:"$fw\System.IO.Compression.FileSystem.dll" `
-          /reference:"$fw\System.Windows.Forms.dll" `
-          /resource:payload.zip,payload.zip `
+          @refs `
+          /resource:..\branding\ReachLink.png,icon.png `
+          /out:..\..\rustdesk\ReachUninstall.exe `
+          ReachSetup.cs SetupEngine.cs InstallFolder.cs SetupVersion.cs
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        # 2. Compress application directory directly into app.zip (no MSI / Burn layers).
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $appZip = Join-Path (Get-Location) 'app.zip'
+        if (Test-Path $appZip) { Remove-Item $appZip -Force }
+        [System.IO.Compression.ZipFile]::CreateFromDirectory(
+          (Resolve-Path '../../rustdesk').Path,
+          $appZip,
+          [System.IO.Compression.CompressionLevel]::Optimal,
+          $false
+        )
+        # 3. Compile single-layer self-extracting modern WPF installer.
+        & "$fw\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 `
+          /win32icon:..\branding\ReachLink.ico `
+          /win32manifest:ReachSetup.manifest `
+          @refs `
+          /resource:app.zip,app.zip `
           /resource:..\branding\ReachLink.png,icon.png `
           /out:..\..\setup-output\ReachDesk.exe `
-          ReachSetup.cs SetupVersion.cs
+          ReachSetup.cs SetupEngine.cs InstallFolder.cs SetupVersion.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
