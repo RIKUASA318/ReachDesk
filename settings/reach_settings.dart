@@ -12,14 +12,14 @@ class _SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     return Card(
       semanticContainer: false,
-      color:
-          theme.brightness == Brightness.light ? Colors.white : theme.cardColor,
+      color: dark ? theme.cardColor : Colors.white,
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 6),
+      margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: theme.dividerColor)),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
@@ -45,7 +45,9 @@ class _SettingRow extends StatelessWidget {
       Expanded(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(translate(title), style: theme.textTheme.titleMedium),
+        Text(translate(title),
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w500)),
         if (detail != null) ...[
           const SizedBox(height: 3),
           Text(translate(detail!), style: theme.textTheme.bodySmall),
@@ -103,28 +105,29 @@ Widget _settingChoice(String title, String current, Map<String, String> choices,
             tooltip: translate(title),
             position: PopupMenuPosition.under,
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(12),
                 side: BorderSide(color: theme.dividerColor)),
-            elevation: 3,
+            elevation: 2,
             onSelected: change,
             itemBuilder: (_) => [
               for (final e in choices.entries)
                 PopupMenuItem(
                     value: e.key,
-                    height: 34,
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: Semantics(
                         selected: e.key == current,
                         child: Container(
-                            constraints: const BoxConstraints(minHeight: 30),
+                            constraints: const BoxConstraints(minHeight: 32),
                             decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(4),
-                                color:
-                                    e.key == current ? theme.hoverColor : null),
+                                borderRadius: BorderRadius.circular(8),
+                                color: e.key == current
+                                    ? accent.withOpacity(0.10)
+                                    : null),
                             child: Row(children: [
                               Container(
                                   width: 3,
-                                  height: 17,
+                                  height: 16,
                                   decoration: BoxDecoration(
                                       color: e.key == current ? accent : null,
                                       borderRadius: BorderRadius.circular(2))),
@@ -133,13 +136,16 @@ Widget _settingChoice(String title, String current, Map<String, String> choices,
                             ])))),
             ],
             child: Container(
-                width: 144,
+                width: 148,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
+                    color: theme.brightness == Brightness.dark
+                        ? const Color(0xFF2B2A40)
+                        : const Color(0xFFF6F7FC),
                     border: Border.all(
-                        color: theme.colorScheme.onSurface.withOpacity(.18)),
-                    borderRadius: BorderRadius.circular(4)),
+                        color: theme.dividerColor),
+                    borderRadius: BorderRadius.circular(8)),
                 child: Row(children: [
                   Expanded(
                       child: Text(translate(choices[current] ?? current),

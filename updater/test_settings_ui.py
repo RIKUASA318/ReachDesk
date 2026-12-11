@@ -62,7 +62,9 @@ def verify_window_colors(window):
         return max(region.getcolors(region.width * region.height))[1]
     shell = dominant(header)
     pair = (shell, dominant(body))
-    palettes = {((239, 244, 247), (249, 251, 252)),
+    palettes = {((239, 241, 248), (248, 249, 253)),
+                ((28, 27, 42), (21, 21, 33)),
+                ((239, 244, 247), (249, 251, 252)),
                 ((32, 39, 46), (22, 28, 34))}
     assert shell == dominant(sidebar) and pair in palettes, (shell, dominant(sidebar), dominant(body))
     print("Matched title, sidebar and content pixels:", pair)

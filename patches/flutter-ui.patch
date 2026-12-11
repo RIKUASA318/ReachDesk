@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
-index ec7ab98..dc2a092 100644
+index ec7ab98..0df34ee 100644
 --- a/flutter/lib/common.dart
 +++ b/flutter/lib/common.dart
 @@ -1,4 +1,6 @@
@@ -9,7 +9,555 @@ index ec7ab98..dc2a092 100644
  import 'dart:convert';
  import 'dart:math';
  
-@@ -888,8 +890,19 @@ class OverlayDialogManager {
+@@ -167,31 +169,31 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
+   final Color? divider;
+ 
+   static final light = ColorThemeExtension(
+-    border: Color(0xFFCCCCCC),
+-    border2: Color(0xFFBBBBBB),
+-    border3: Colors.black26,
+-    highlight: Color(0xFFE5E5E5),
+-    drag_indicator: Colors.grey[800],
+-    shadow: Colors.black,
++    border: Color(0xFFE5E4F0),
++    border2: Color(0xFFD5D3E6),
++    border3: Color(0x1F141322),
++    highlight: Color(0xFFEEEDF8),
++    drag_indicator: Color(0xFF6C6880),
++    shadow: Color(0x14141322),
+     errorBannerBg: Color(0xFFFDEEEB),
+-    me: Colors.green,
+-    toastBg: Colors.black.withOpacity(0.6),
++    me: Color(0xFF08B49C),
++    toastBg: Color(0xCC141322),
+     toastText: Colors.white,
+-    divider: Colors.black38,
++    divider: Color(0xFFE8E7F2),
+   );
+ 
+   static final dark = ColorThemeExtension(
+-    border: Color(0xFF555555),
+-    border2: Color(0xFFE5E5E5),
+-    border3: Colors.white24,
+-    highlight: Color(0xFF3F3F3F),
+-    drag_indicator: Colors.grey,
+-    shadow: Colors.grey,
+-    errorBannerBg: Color(0xFF470F2D),
+-    me: Colors.greenAccent,
+-    toastBg: Colors.white.withOpacity(0.6),
+-    toastText: Colors.black,
+-    divider: Colors.white38,
++    border: Color(0xFF323148),
++    border2: Color(0xFF454361),
++    border3: Color(0x24FFFFFF),
++    highlight: Color(0xFF2B2A40),
++    drag_indicator: Color(0xFFA1A0B5),
++    shadow: Color(0x33000000),
++    errorBannerBg: Color(0xFF47182B),
++    me: Color(0xFF2AD4B8),
++    toastBg: Color(0xE6232234),
++    toastText: Colors.white,
++    divider: Color(0xFF2E2D42),
+   );
+ 
+   @override
+@@ -236,11 +238,11 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
+       highlight: Color.lerp(highlight, other.highlight, t),
+       drag_indicator: Color.lerp(drag_indicator, other.drag_indicator, t),
+       shadow: Color.lerp(shadow, other.shadow, t),
+-      errorBannerBg: Color.lerp(shadow, other.errorBannerBg, t),
+-      me: Color.lerp(shadow, other.me, t),
+-      toastBg: Color.lerp(shadow, other.toastBg, t),
+-      toastText: Color.lerp(shadow, other.toastText, t),
+-      divider: Color.lerp(shadow, other.divider, t),
++      errorBannerBg: Color.lerp(errorBannerBg, other.errorBannerBg, t),
++      me: Color.lerp(me, other.me, t),
++      toastBg: Color.lerp(toastBg, other.toastBg, t),
++      toastText: Color.lerp(toastText, other.toastText, t),
++      divider: Color.lerp(divider, other.divider, t),
+     );
+   }
+ }
+@@ -248,47 +250,70 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
+ class MyTheme {
+   MyTheme._();
+ 
+-  static const Color grayBg = Color(0xFFEFEFF2);
+-  static const Color accent = Color(0xFF0071FF);
+-  static const Color accent50 = Color(0x770071FF);
+-  static const Color accent80 = Color(0xAA0071FF);
+-  static const Color canvasColor = Color(0xFF212121);
+-  static const Color border = Color(0xFFCCCCCC);
+-  static const Color idColor = Color(0xFF00B6F0);
+-  static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
+-  static const Color cmIdColor = Color(0xFF21790B);
+-  static const Color dark = Colors.black87;
+-  static const Color button = Color(0xFF2C8CFF);
+-  static const Color hoverBorder = Color(0xFF999999);
++  static const Color grayBg = Color(0xFFF3F4FA);
++  static const Color accent = Color(0xFF5B3FD1);
++  static const Color accent50 = Color(0x775B3FD1);
++  static const Color accent80 = Color(0xCC5B3FD1);
++  static const Color canvasColor = Color(0xFF191826);
++  static const Color border = Color(0xFFE5E4F0);
++  static const Color idColor = Color(0xFF5B3FD1);
++  static const Color darkGray = Color(0xFF6C6880);
++  static const Color cmIdColor = Color(0xFF087D74);
++  static const Color dark = Color(0xFF141322);
++  static const Color button = Color(0xFF5B3FD1);
++  static const Color hoverBorder = Color(0xFFC5C2DC);
+ 
+   // ListTile
+   static const ListTileThemeData listTileTheme = ListTileThemeData(
+     shape: RoundedRectangleBorder(
+       borderRadius: BorderRadius.all(
+-        Radius.circular(5),
++        Radius.circular(10),
+       ),
+     ),
+   );
+ 
+-  static SwitchThemeData switchTheme() {
++  static SwitchThemeData switchTheme({bool dark = false}) {
++    final active = dark ? const Color(0xFF8B74FF) : accent;
+     return SwitchThemeData(
+-        splashRadius: (isDesktop || isWebDesktop) ? 0 : kRadialReactionRadius);
++      splashRadius: (isDesktop || isWebDesktop) ? 0 : kRadialReactionRadius,
++      thumbColor: MaterialStateProperty.resolveWith((states) {
++        if (states.contains(MaterialState.selected)) return Colors.white;
++        return dark ? const Color(0xFFC9C7DC) : Colors.white;
++      }),
++      trackColor: MaterialStateProperty.resolveWith((states) {
++        if (states.contains(MaterialState.selected)) return active;
++        return dark ? const Color(0xFF393752) : const Color(0xFFD5D4E3);
++      }),
++    );
+   }
+ 
+-  static RadioThemeData radioTheme() {
++  static RadioThemeData radioTheme({bool dark = false}) {
++    final active = dark ? const Color(0xFF8B74FF) : accent;
+     return RadioThemeData(
+-        splashRadius: (isDesktop || isWebDesktop) ? 0 : kRadialReactionRadius);
++      splashRadius: (isDesktop || isWebDesktop) ? 0 : kRadialReactionRadius,
++      fillColor: MaterialStateProperty.resolveWith((states) =>
++          states.contains(MaterialState.selected) ? active : null),
++    );
+   }
+ 
+   // Checkbox
+-  static const CheckboxThemeData checkboxTheme = CheckboxThemeData(
+-    splashRadius: 0,
+-    shape: RoundedRectangleBorder(
+-      borderRadius: BorderRadius.all(
+-        Radius.circular(5),
++  static CheckboxThemeData checkboxThemeData({bool dark = false}) {
++    final active = dark ? const Color(0xFF8B74FF) : accent;
++    return CheckboxThemeData(
++      splashRadius: 0,
++      fillColor: MaterialStateProperty.resolveWith((states) =>
++          states.contains(MaterialState.selected) ? active : null),
++      checkColor: const MaterialStatePropertyAll(Colors.white),
++      side: BorderSide(
++          color: dark ? const Color(0xFF555274) : const Color(0xFFC2C0D6),
++          width: 1.5),
++      shape: const RoundedRectangleBorder(
++        borderRadius: BorderRadius.all(
++          Radius.circular(5),
++        ),
+       ),
+-    ),
+-  );
++    );
++  }
+ 
+   // TextButton
+   // Value is used to calculate "dialog.actionsPadding"
+@@ -300,7 +325,7 @@ class MyTheme {
+     style: TextButton.styleFrom(
+       padding: EdgeInsets.symmetric(horizontal: mobileTextButtonPaddingLR),
+       shape: RoundedRectangleBorder(
+-        borderRadius: BorderRadius.circular(8.0),
++        borderRadius: BorderRadius.circular(10.0),
+       ),
+     ),
+   );
+@@ -309,6 +334,11 @@ class MyTheme {
+   static TooltipThemeData tooltipTheme() {
+     return TooltipThemeData(
+       waitDuration: Duration(seconds: 1, milliseconds: 500),
++      decoration: BoxDecoration(
++        color: const Color(0xE6141322),
++        borderRadius: BorderRadius.circular(8),
++      ),
++      textStyle: const TextStyle(color: Colors.white, fontSize: 12),
+     );
+   }
+ 
+@@ -345,13 +375,14 @@ class MyTheme {
+ 
+   static ScrollbarThemeData scrollbarTheme = ScrollbarThemeData(
+     thickness: MaterialStateProperty.all(6),
++    radius: const Radius.circular(6),
+     thumbColor: MaterialStateProperty.resolveWith<Color?>((states) {
+       if (states.contains(MaterialState.dragged)) {
+-        return Colors.grey[900];
++        return const Color(0xFF7B7794);
+       } else if (states.contains(MaterialState.hovered)) {
+-        return Colors.grey[700];
++        return const Color(0xFFA29EB8);
+       } else {
+-        return Colors.grey[500];
++        return const Color(0xFFCAC7DA);
+       }
+     }),
+     crossAxisMargin: 4,
+@@ -360,11 +391,11 @@ class MyTheme {
+   static ScrollbarThemeData scrollbarThemeDark = scrollbarTheme.copyWith(
+     thumbColor: MaterialStateProperty.resolveWith<Color?>((states) {
+       if (states.contains(MaterialState.dragged)) {
+-        return Colors.grey[100];
++        return const Color(0xFF9C98B8);
+       } else if (states.contains(MaterialState.hovered)) {
+-        return Colors.grey[300];
++        return const Color(0xFF6B6884);
+       } else {
+-        return Colors.grey[500];
++        return const Color(0xFF47455E);
+       }
+     }),
+   );
+@@ -373,45 +404,60 @@ class MyTheme {
+     // https://stackoverflow.com/questions/77537315/after-upgrading-to-flutter-3-16-the-app-bar-background-color-button-size-and
+     useMaterial3: false,
+     brightness: Brightness.light,
+-    hoverColor: Color.fromARGB(255, 224, 224, 224),
+-    scaffoldBackgroundColor: Colors.white,
++    hoverColor: const Color(0xFFF0EFFA),
++    dividerColor: const Color(0xFFE8E7F2),
++    scaffoldBackgroundColor: const Color(0xFFF8F9FD),
+     dialogBackgroundColor: Colors.white,
+-    appBarTheme: AppBarTheme(
++    appBarTheme: const AppBarTheme(
+       shadowColor: Colors.transparent,
++      elevation: 0,
+     ),
+     dialogTheme: DialogTheme(
+-      elevation: 15,
++      elevation: 2,
++      shadowColor: const Color(0x18141322),
++      backgroundColor: Colors.white,
+       shape: RoundedRectangleBorder(
+         borderRadius: BorderRadius.circular(18.0),
+-        side: BorderSide(
++        side: const BorderSide(
+           width: 1,
+-          color: grayBg,
++          color: Color(0xFFE6E5F0),
+         ),
+       ),
+     ),
+     scrollbarTheme: scrollbarTheme,
+     inputDecorationTheme: isDesktop
+         ? InputDecorationTheme(
+-            fillColor: grayBg,
++            fillColor: const Color(0xFFF5F6FB),
+             filled: true,
+             isDense: true,
+             border: OutlineInputBorder(
+-              borderRadius: BorderRadius.circular(8),
++              borderRadius: BorderRadius.circular(10),
++              borderSide: const BorderSide(color: Color(0xFFE2E1EE)),
++            ),
++            enabledBorder: OutlineInputBorder(
++              borderRadius: BorderRadius.circular(10),
++              borderSide: const BorderSide(color: Color(0xFFE2E1EE)),
++            ),
++            focusedBorder: OutlineInputBorder(
++              borderRadius: BorderRadius.circular(10),
++              borderSide: const BorderSide(color: MyTheme.accent, width: 1.5),
+             ),
+           )
+         : null,
+     textTheme: const TextTheme(
+-        titleLarge: TextStyle(fontSize: 19, color: Colors.black87),
+-        titleSmall: TextStyle(fontSize: 14, color: Colors.black87),
+-        bodySmall: TextStyle(fontSize: 12, color: Colors.black87, height: 1.25),
++        titleLarge: TextStyle(fontSize: 19, color: Color(0xFF141322)),
++        titleSmall: TextStyle(fontSize: 14, color: Color(0xFF141322)),
++        bodySmall: TextStyle(fontSize: 12, color: Color(0xFF6C6880), height: 1.3),
+         bodyMedium:
+-            TextStyle(fontSize: 14, color: Colors.black87, height: 1.25),
+-        labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
+-    cardColor: grayBg,
+-    hintColor: Color(0xFFAAAAAA),
++            TextStyle(fontSize: 14, color: Color(0xFF141322), height: 1.3),
++        labelLarge: TextStyle(fontSize: 15.0, color: MyTheme.accent)),
++    cardColor: const Color(0xFFF6F7FC),
++    hintColor: const Color(0xFF9A96AE),
+     visualDensity: VisualDensity.adaptivePlatformDensity,
+     tabBarTheme: const TabBarTheme(
+-      labelColor: Colors.black87,
++      labelColor: Color(0xFF141322),
++      unselectedLabelColor: Color(0xFF6C6880),
++      indicatorColor: MyTheme.accent,
+     ),
+     tooltipTheme: tooltipTheme(),
+     splashColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
+@@ -420,47 +466,65 @@ class MyTheme {
+     textButtonTheme: (isDesktop || isWebDesktop)
+         ? TextButtonThemeData(
+             style: TextButton.styleFrom(
++              foregroundColor: MyTheme.accent,
+               splashFactory: NoSplash.splashFactory,
+               shape: RoundedRectangleBorder(
+-                borderRadius: BorderRadius.circular(18.0),
++                borderRadius: BorderRadius.circular(10.0),
+               ),
+             ),
+           )
+         : mobileTextButtonTheme,
+     elevatedButtonTheme: ElevatedButtonThemeData(
+       style: ElevatedButton.styleFrom(
++        elevation: 0,
++        shadowColor: Colors.transparent,
+         backgroundColor: MyTheme.accent,
++        foregroundColor: Colors.white,
++        disabledBackgroundColor: const Color(0xFFE6E5F0),
++        disabledForegroundColor: const Color(0xFF9A96AE),
+         shape: RoundedRectangleBorder(
+-          borderRadius: BorderRadius.circular(8.0),
++          borderRadius: BorderRadius.circular(10.0),
+         ),
+       ),
+     ),
+     outlinedButtonTheme: OutlinedButtonThemeData(
+       style: OutlinedButton.styleFrom(
+-        backgroundColor: grayBg,
+-        foregroundColor: Colors.black87,
++        elevation: 0,
++        backgroundColor: const Color(0xFFF5F6FB),
++        foregroundColor: const Color(0xFF141322),
++        side: const BorderSide(color: Color(0xFFE2E1EE)),
+         shape: RoundedRectangleBorder(
+-          borderRadius: BorderRadius.circular(8.0),
++          borderRadius: BorderRadius.circular(10.0),
+         ),
+       ),
+     ),
+-    switchTheme: switchTheme(),
+-    radioTheme: radioTheme(),
+-    checkboxTheme: checkboxTheme,
++    switchTheme: switchTheme(dark: false),
++    radioTheme: radioTheme(dark: false),
++    checkboxTheme: checkboxThemeData(dark: false),
+     listTileTheme: listTileTheme,
+-    menuBarTheme: MenuBarThemeData(
++    menuBarTheme: const MenuBarThemeData(
+         style:
+             MenuStyle(backgroundColor: MaterialStatePropertyAll(Colors.white))),
+-    colorScheme: ColorScheme.light(
+-        primary: Colors.blue, secondary: accent, background: grayBg),
++    colorScheme: const ColorScheme.light(
++      primary: MyTheme.accent,
++      secondary: Color(0xFF08B49C),
++      primaryContainer: Color(0xFFEEEBFC),
++      onPrimaryContainer: Color(0xFF3E26A6),
++      surface: Colors.white,
++      background: Color(0xFFF3F4FA),
++      onSurface: Color(0xFF141322),
++      onSurfaceVariant: Color(0xFF6C6880),
++    ),
+     popupMenuTheme: PopupMenuThemeData(
+         color: Colors.white,
++        elevation: 3,
++        shadowColor: const Color(0x1A141322),
+         shape: RoundedRectangleBorder(
+           side: BorderSide(
+               color: (isDesktop || isWebDesktop)
+-                  ? Color(0xFFECECEC)
++                  ? const Color(0xFFE6E5F0)
+                   : Colors.transparent),
+-          borderRadius: BorderRadius.all(Radius.circular(8.0)),
++          borderRadius: const BorderRadius.all(Radius.circular(12.0)),
+         )),
+   ).copyWith(
+     extensions: <ThemeExtension<dynamic>>[
+@@ -471,48 +535,64 @@ class MyTheme {
+   static ThemeData darkTheme = ThemeData(
+     useMaterial3: false,
+     brightness: Brightness.dark,
+-    hoverColor: Color.fromARGB(255, 45, 46, 53),
+-    scaffoldBackgroundColor: Color(0xFF18191E),
+-    dialogBackgroundColor: Color(0xFF18191E),
+-    appBarTheme: AppBarTheme(
++    hoverColor: const Color(0xFF2B2A40),
++    dividerColor: const Color(0xFF2E2D42),
++    scaffoldBackgroundColor: const Color(0xFF151521),
++    dialogBackgroundColor: const Color(0xFF201F30),
++    appBarTheme: const AppBarTheme(
+       shadowColor: Colors.transparent,
++      elevation: 0,
+     ),
+     dialogTheme: DialogTheme(
+-      elevation: 15,
++      elevation: 2,
++      shadowColor: const Color(0x40000000),
++      backgroundColor: const Color(0xFF201F30),
+       shape: RoundedRectangleBorder(
+         borderRadius: BorderRadius.circular(18.0),
+-        side: BorderSide(
++        side: const BorderSide(
+           width: 1,
+-          color: Color(0xFF24252B),
++          color: Color(0xFF323148),
+         ),
+       ),
+     ),
+     scrollbarTheme: scrollbarThemeDark,
+     inputDecorationTheme: (isDesktop || isWebDesktop)
+         ? InputDecorationTheme(
+-            fillColor: Color(0xFF24252B),
++            fillColor: const Color(0xFF232234),
+             filled: true,
+             isDense: true,
+             border: OutlineInputBorder(
+-              borderRadius: BorderRadius.circular(8),
++              borderRadius: BorderRadius.circular(10),
++              borderSide: const BorderSide(color: Color(0xFF323148)),
++            ),
++            enabledBorder: OutlineInputBorder(
++              borderRadius: BorderRadius.circular(10),
++              borderSide: const BorderSide(color: Color(0xFF323148)),
++            ),
++            focusedBorder: OutlineInputBorder(
++              borderRadius: BorderRadius.circular(10),
++              borderSide: const BorderSide(color: Color(0xFF8B74FF), width: 1.5),
+             ),
+           )
+         : null,
+     textTheme: const TextTheme(
+-      titleLarge: TextStyle(fontSize: 19),
+-      titleSmall: TextStyle(fontSize: 14),
+-      bodySmall: TextStyle(fontSize: 12, height: 1.25),
+-      bodyMedium: TextStyle(fontSize: 14, height: 1.25),
++      titleLarge: TextStyle(fontSize: 19, color: Color(0xFFF3F4F8)),
++      titleSmall: TextStyle(fontSize: 14, color: Color(0xFFF3F4F8)),
++      bodySmall: TextStyle(fontSize: 12, color: Color(0xFFA1A0B5), height: 1.3),
++      bodyMedium: TextStyle(fontSize: 14, color: Color(0xFFF3F4F8), height: 1.3),
+       labelLarge: TextStyle(
+-        fontSize: 16.0,
+-        fontWeight: FontWeight.bold,
+-        color: accent80,
++        fontSize: 15.0,
++        fontWeight: FontWeight.w600,
++        color: Color(0xFF9E8BFF),
+       ),
+     ),
+-    cardColor: Color(0xFF24252B),
++    cardColor: const Color(0xFF232234),
++    hintColor: const Color(0xFF777490),
+     visualDensity: VisualDensity.adaptivePlatformDensity,
+     tabBarTheme: const TabBarTheme(
+-      labelColor: Colors.white70,
++      labelColor: Color(0xFFF3F4F8),
++      unselectedLabelColor: Color(0xFFA1A0B5),
++      indicatorColor: Color(0xFF8B74FF),
+     ),
+     tooltipTheme: tooltipTheme(),
+     splashColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
+@@ -522,53 +602,64 @@ class MyTheme {
+         ? TextButtonThemeData(
+             style: TextButton.styleFrom(
+               splashFactory: NoSplash.splashFactory,
+-              disabledForegroundColor: Colors.white70,
+-              foregroundColor: Colors.white70,
++              disabledForegroundColor: Colors.white54,
++              foregroundColor: const Color(0xFFA998FF),
+               shape: RoundedRectangleBorder(
+-                borderRadius: BorderRadius.circular(18.0),
++                borderRadius: BorderRadius.circular(10.0),
+               ),
+             ),
+           )
+         : mobileTextButtonTheme,
+     elevatedButtonTheme: ElevatedButtonThemeData(
+       style: ElevatedButton.styleFrom(
+-        backgroundColor: MyTheme.accent,
++        elevation: 0,
++        shadowColor: Colors.transparent,
++        backgroundColor: const Color(0xFF7C56EC),
+         foregroundColor: Colors.white,
+-        disabledForegroundColor: Colors.white70,
+-        disabledBackgroundColor: Colors.white10,
++        disabledForegroundColor: Colors.white38,
++        disabledBackgroundColor: const Color(0xFF2B2A40),
+         shape: RoundedRectangleBorder(
+-          borderRadius: BorderRadius.circular(8.0),
++          borderRadius: BorderRadius.circular(10.0),
+         ),
+       ),
+     ),
+     outlinedButtonTheme: OutlinedButtonThemeData(
+       style: OutlinedButton.styleFrom(
+-        backgroundColor: Color(0xFF24252B),
+-        side: BorderSide(color: Colors.white12, width: 0.5),
+-        disabledForegroundColor: Colors.white70,
+-        foregroundColor: Colors.white70,
++        elevation: 0,
++        backgroundColor: const Color(0xFF232234),
++        side: const BorderSide(color: Color(0xFF35344A), width: 1),
++        disabledForegroundColor: Colors.white38,
++        foregroundColor: const Color(0xFFF3F4F8),
+         shape: RoundedRectangleBorder(
+-          borderRadius: BorderRadius.circular(8.0),
++          borderRadius: BorderRadius.circular(10.0),
+         ),
+       ),
+     ),
+-    switchTheme: switchTheme(),
+-    radioTheme: radioTheme(),
+-    checkboxTheme: checkboxTheme,
++    switchTheme: switchTheme(dark: true),
++    radioTheme: radioTheme(dark: true),
++    checkboxTheme: checkboxThemeData(dark: true),
+     listTileTheme: listTileTheme,
+-    menuBarTheme: MenuBarThemeData(
+-        style: MenuStyle(
+-            backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
+-    colorScheme: ColorScheme.dark(
+-      primary: Colors.blue,
+-      secondary: accent,
+-      background: Color(0xFF24252B),
++    menuBarTheme: const MenuBarThemeData(
++        style:
++            MenuStyle(backgroundColor: MaterialStatePropertyAll(Color(0xFF1C1B2A)))),
++    colorScheme: const ColorScheme.dark(
++      primary: Color(0xFF8B74FF),
++      secondary: Color(0xFF2AD4B8),
++      primaryContainer: Color(0xFF2D274A),
++      onPrimaryContainer: Color(0xFFE7E2FF),
++      surface: Color(0xFF232234),
++      background: Color(0xFF191826),
++      onSurface: Color(0xFFF3F4F8),
++      onSurfaceVariant: Color(0xFFA1A0B5),
+     ),
+-    popupMenuTheme: PopupMenuThemeData(
++    popupMenuTheme: const PopupMenuThemeData(
++        color: Color(0xFF232234),
++        elevation: 3,
++        shadowColor: Color(0x40000000),
+         shape: RoundedRectangleBorder(
+-      side: BorderSide(color: Colors.white24),
+-      borderRadius: BorderRadius.all(Radius.circular(8.0)),
+-    )),
++          side: BorderSide(color: Color(0xFF35344A)),
++          borderRadius: BorderRadius.all(Radius.circular(12.0)),
++        )),
+   ).copyWith(
+     extensions: <ThemeExtension<dynamic>>[
+       ColorThemeExtension.dark,
+@@ -888,8 +979,19 @@ class OverlayDialogManager {
      return dialog.completer.future;
    }
  
@@ -30,7 +578,7 @@ index ec7ab98..dc2a092 100644
        bool showCancel = true,
        VoidCallback? onCancel,
        String? tag}) {
-@@ -905,6 +918,9 @@ class OverlayDialogManager {
+@@ -905,6 +1007,9 @@ class OverlayDialogManager {
          }
        }
  
@@ -40,7 +588,7 @@ index ec7ab98..dc2a092 100644
        return CustomAlertDialog(
          content: Container(
              constraints: const BoxConstraints(maxWidth: 240),
-@@ -2547,7 +2563,8 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
+@@ -2547,7 +2652,8 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
  }
  
  connectMainDesktop(String id,
@@ -50,7 +598,7 @@ index ec7ab98..dc2a092 100644
      required bool isViewCamera,
      required bool isTerminal,
      required bool isTcpTunneling,
-@@ -2587,6 +2604,7 @@ connectMainDesktop(String id,
+@@ -2587,6 +2693,7 @@ connectMainDesktop(String id,
          forceRelay: forceRelay);
    } else {
      await rustDeskWinManager.newRemoteDesktop(id,
@@ -58,7 +606,7 @@ index ec7ab98..dc2a092 100644
          loginMethod: loginMethod,
          password: password,
          isSharedPassword: isSharedPassword,
-@@ -2600,7 +2618,8 @@ connectMainDesktop(String id,
+@@ -2600,7 +2707,8 @@ connectMainDesktop(String id,
  /// If [isTcpTunneling], starts a session only for tcp tunneling.
  /// If [isRDP], starts a session only for rdp.
  connect(BuildContext context, String id,
@@ -68,7 +616,7 @@ index ec7ab98..dc2a092 100644
      bool isViewCamera = false,
      bool isTerminal = false,
      bool isTcpTunneling = false,
-@@ -2611,6 +2630,11 @@ connect(BuildContext context, String id,
+@@ -2611,6 +2719,11 @@ connect(BuildContext context, String id,
      bool? isSharedPassword,
      String loginMethod = ''}) async {
    if (id == '') return;
@@ -80,7 +628,7 @@ index ec7ab98..dc2a092 100644
    if (!isDesktop || desktopType == DesktopType.main) {
      try {
        if (Get.isRegistered<IDTextEditingController>()) {
-@@ -2634,6 +2658,7 @@ connect(BuildContext context, String id,
+@@ -2634,6 +2747,7 @@ connect(BuildContext context, String id,
      if (desktopType == DesktopType.main) {
        await connectMainDesktop(
          id,
@@ -88,7 +636,7 @@ index ec7ab98..dc2a092 100644
          loginMethod: loginMethod,
          isFileTransfer: isFileTransfer,
          isViewCamera: isViewCamera,
-@@ -3061,7 +3086,7 @@ int versionCmp(String v1, String v2) {
+@@ -3061,7 +3175,7 @@ int versionCmp(String v1, String v2) {
  }
  
  String getWindowName({WindowType? overrideType}) {
@@ -97,7 +645,7 @@ index ec7ab98..dc2a092 100644
    switch (overrideType ?? kWindowType) {
      case WindowType.Main:
        return name;
-@@ -3217,6 +3242,23 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
+@@ -3217,6 +3331,23 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
  }
  
  typedef WhetherUseRemoteBlock = Future<bool> Function();
@@ -121,7 +669,7 @@ index ec7ab98..dc2a092 100644
  Widget buildRemoteBlock(
      {required Widget child,
      required RxBool block,
-@@ -3231,7 +3273,9 @@ Widget buildRemoteBlock(
+@@ -3231,7 +3362,9 @@ Widget buildRemoteBlock(
            // scope block tab
            preventMouseKeyBuilder(child: child, block: block.value),
            // mask block click, cm not block click and still use check_click_time to avoid block local click
@@ -132,6 +680,15 @@ index ec7ab98..dc2a092 100644
              Offstage(
                  offstage: !block.value,
                  child: Container(
+@@ -3778,7 +3911,7 @@ Widget loadPowered(BuildContext context) {
+     cursor: SystemMouseCursors.click,
+     child: GestureDetector(
+       onTap: () {
+-        launchUrl(Uri.parse('https://rustdesk.com'));
++        launchUrl(Uri.parse('https://rikuasa318.github.io/ReachDesk/'));
+       },
+       child: Opacity(
+           opacity: 0.5,
 diff --git a/flutter/lib/common/formatter/id_formatter.dart b/flutter/lib/common/formatter/id_formatter.dart
 index 79c4bc6..4a67eb3 100644
 --- a/flutter/lib/common/formatter/id_formatter.dart
@@ -422,9 +979,18 @@ index fc21ef8..32af7bd 100644
                          _row("Transport",
                              qualityMonitorModel.webrtcTransport!),
 diff --git a/flutter/lib/common/widgets/peer_card.dart b/flutter/lib/common/widgets/peer_card.dart
-index c1e9883..7d21f81 100644
+index c1e9883..1f2c247 100644
 --- a/flutter/lib/common/widgets/peer_card.dart
 +++ b/flutter/lib/common/widgets/peer_card.dart
+@@ -529,7 +529,7 @@ class _PeerCardState extends State<_PeerCard>
+       context: context,
+       position: _menuPos,
+       items: await super.widget.popupMenuEntryBuilder(context),
+-      elevation: 8,
++      elevation: 3,
+     );
+   }
+ 
 @@ -899,11 +899,13 @@ abstract class BasePeerCard extends StatelessWidget {
  
    @protected
@@ -645,8 +1211,32 @@ index 179d9ee..6769847 100644
          actionId: kShortcutActionToggleTrueColor,
          onChanged: (value) async {
            if (value == null) return;
+diff --git a/flutter/lib/consts.dart b/flutter/lib/consts.dart
+index 3064a91..830e822 100644
+--- a/flutter/lib/consts.dart
++++ b/flutter/lib/consts.dart
+@@ -302,7 +302,7 @@ const int kDesktopDefaultDisplayHeight = 720;
+ const int kMobileMaxDisplaySize = 1280;
+ const int kDesktopMaxDisplaySize = 3840;
+ 
+-const double kDesktopFileTransferRowHeight = 30.0;
++const double kDesktopFileTransferRowHeight = 42.0;
+ const double kDesktopFileTransferHeaderHeight = 25.0;
+ 
+ const double kMinFps = 5;
+@@ -377,8 +377,8 @@ extension StringExtension on String {
+   String get nonBreaking => replaceAll(' ', String.fromCharCode($nbsp));
+ }
+ 
+-const Size kConnectionManagerWindowSizeClosedChat = Size(300, 490);
+-const Size kConnectionManagerWindowSizeOpenChat = Size(700, 490);
++const Size kConnectionManagerWindowSizeClosedChat = Size(468, 430);
++const Size kConnectionManagerWindowSizeOpenChat = Size(860, 430);
+ // Tabbar transition duration, now we remove the duration
+ const Duration kTabTransitionDuration = Duration.zero;
+ const double kEmptyMarginTop = 50;
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index d5facfa..6cb3472 100644
+index d5facfa..002c063 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
 @@ -1,10 +1,19 @@
@@ -669,6 +1259,15 @@ index d5facfa..6cb3472 100644
  import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
  import 'package:flutter_hbb/consts.dart';
  import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
+@@ -41,7 +50,7 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
+   double? get height => bind.isIncomingOnly() ? null : em * 3;
+ 
+   void onUsePublicServerGuide() {
+-    const url = "https://rustdesk.com/pricing";
++    const url = "https://rikuasa318.github.io/ReachDesk/guide.html";
+     canLaunchUrlString(url).then((can) {
+       if (can) {
+         launchUrlString(url);
 @@ -133,7 +142,7 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
              if (!isIncomingOnly) startServiceWidget(),
              // ready && public
@@ -754,7 +1353,7 @@ index d5facfa..6cb3472 100644
      _idController.dispose();
      windowManager.removeListener(this);
      _allPeersLoader.clear();
-@@ -303,6 +349,243 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -303,6 +349,297 @@ class _ConnectionPageState extends State<ConnectionPage>
  
    @override
    Widget build(BuildContext context) {
@@ -791,21 +1390,39 @@ index d5facfa..6cb3472 100644
 +    }
 +    return LayoutBuilder(builder: (context, limits) {
 +      final compact = limits.maxWidth < 700;
++      final dark = theme.brightness == Brightness.dark;
 +      Widget item(String label, IconData icon, bool active, VoidCallback tap) {
 +        return Padding(
-+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
++          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
 +          child: Tooltip(message: compact ? label : '', child: Material(
-+            color: active ? theme.colorScheme.primary.withOpacity(.12) : Colors.transparent,
-+            borderRadius: BorderRadius.circular(9),
++            color: active
++                ? (dark ? const Color(0xFF2B2A40) : Colors.white)
++                : Colors.transparent,
++            shape: RoundedRectangleBorder(
++              borderRadius: BorderRadius.circular(10),
++              side: active
++                  ? BorderSide(color: theme.dividerColor)
++                  : BorderSide.none,
++            ),
 +            child: InkWell(
-+              borderRadius: BorderRadius.circular(9), onTap: tap,
++              borderRadius: BorderRadius.circular(10), onTap: tap,
 +              child: Semantics(selected: active, button: true, label: compact ? label : null,
-+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
++                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
 +                  child: Row(children: [
-+                    Icon(icon, size: 20, color: active ? theme.colorScheme.primary : null),
++                    Icon(icon, size: 19,
++                        color: active
++                            ? theme.colorScheme.primary
++                            : theme.colorScheme.onSurfaceVariant),
 +                    if (!compact) ...[
 +                      const SizedBox(width: 12),
-+                      Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
++                      Expanded(child: Text(label,
++                          overflow: TextOverflow.ellipsis,
++                          style: TextStyle(
++                            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
++                            color: active
++                                ? theme.colorScheme.onSurface
++                                : theme.colorScheme.onSurfaceVariant,
++                          ))),
 +                    ],
 +                  ]),
 +                )),
@@ -815,7 +1432,10 @@ index d5facfa..6cb3472 100644
 +      }
 +      Widget group(String name) => compact ? const Divider() : Padding(
 +          padding: const EdgeInsets.fromLTRB(18, 16, 12, 6),
-+          child: Text(name, style: theme.textTheme.labelMedium));
++          child: Text(name, style: theme.textTheme.labelMedium?.copyWith(
++            color: theme.colorScheme.onSurfaceVariant,
++            fontWeight: FontWeight.w600,
++          )));
 +      final home = Row(children: [
 +        Container(
 +          width: compact ? 64 : (limits.maxWidth >= 1000 ? 244 : 196),
@@ -837,16 +1457,19 @@ index d5facfa..6cb3472 100644
 +              item(translate('All devices'), Icons.grid_view, section == null && panel == 'all',
 +                  () => navigate('all')),
 +            ])),
-+            const Divider(height: 1),
-+            item(translate('Settings'), Icons.settings_outlined, section != null,
-+                () => DesktopTabPage.onAddSetting(initialPage: section ?? SettingsTabKey.general)),
++            Divider(height: 1, color: theme.dividerColor),
++            Padding(
++              padding: const EdgeInsets.symmetric(vertical: 6),
++              child: item(translate('Settings'), Icons.settings_outlined, section != null,
++                  () => DesktopTabPage.onAddSetting(initialPage: section ?? SettingsTabKey.general)),
++            ),
 +          ]),
 +        ),
 +        Expanded(child: Material(
 +          color: DesktopTabPage.panelColor(theme),
 +          shape: RoundedRectangleBorder(
-+            borderRadius: const BorderRadius.only(topLeft: Radius.circular(14)),
-+            side: BorderSide(color: theme.dividerColor.withOpacity(.15)),
++            borderRadius: const BorderRadius.only(topLeft: Radius.circular(16)),
++            side: BorderSide(color: theme.dividerColor),
 +          ),
 +          clipBehavior: Clip.antiAlias,
 +          child: section != null
@@ -900,23 +1523,32 @@ index d5facfa..6cb3472 100644
 +
 +  Widget buildReachAssistance(BuildContext context, bool compact) {
 +    final theme = Theme.of(context);
++    final dark = theme.brightness == Brightness.dark;
 +    Widget card(Widget child) => Container(
-+      padding: EdgeInsets.all(compact ? 16 : 22),
-+      decoration: BoxDecoration(color: theme.colorScheme.surface,
-+        borderRadius: BorderRadius.circular(14),
-+        border: Border.all(color: theme.dividerColor)),
++      padding: EdgeInsets.all(compact ? 18 : 24),
++      decoration: BoxDecoration(
++        color: dark ? const Color(0xFF232234) : Colors.white,
++        borderRadius: BorderRadius.circular(16),
++        border: Border.all(color: theme.dividerColor),
++      ),
 +      child: child,
 +    );
 +    return Column(children: [
-+      Expanded(child: ListView(padding: EdgeInsets.all(compact ? 14 : 28), children: [
-+        Text(translate('Start assistance'), style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
++      Expanded(child: ListView(padding: EdgeInsets.all(compact ? 16 : 28), children: [
++        Text(translate('Start assistance'),
++            style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
 +        const SizedBox(height: 20),
 +        if (!bind.isOutgoingOnly()) ...[
 +          card(widget.localPane!(context)),
 +          const SizedBox(height: 16),
 +        ],
 +        card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-+          Text(translate('Connect to a device'), style: theme.textTheme.titleMedium),
++          Row(children: [
++            Icon(Icons.connected_tv_rounded, size: 18, color: theme.colorScheme.primary),
++            const SizedBox(width: 8),
++            Text(translate('Connect to a device'),
++                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
++          ]),
 +          const SizedBox(height: 14),
 +          _buildRemoteIDTextField(context),
 +        ])),
@@ -927,6 +1559,7 @@ index d5facfa..6cb3472 100644
 +
 +  Widget devicePanel(Peer peer) {
 +    final theme = Theme.of(context);
++    final dark = theme.brightness == Brightness.dark;
 +    final id = peer.id;
 +    Future<void> open({bool? watch, bool files = false, bool terminal = false,
 +        bool tunnel = false}) async {
@@ -934,40 +1567,60 @@ index d5facfa..6cb3472 100644
 +      await connect(context, id, viewOnly: watch, isFileTransfer: files,
 +          isTerminal: terminal, isTcpTunneling: tunnel);
 +    }
-+    return ListView(padding: const EdgeInsets.all(24), children: [
-+      Text(deviceName(peer), style: theme.textTheme.headlineMedium),
++    return ListView(padding: const EdgeInsets.all(28), children: [
++      Text(deviceName(peer),
++          style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
 +      const SizedBox(height: 6),
-+      SelectableText("${translate('Device ID')}   ${formatID(id)}"),
++      SelectableText("${translate('Device ID')}   ${formatID(id)}",
++          style: theme.textTheme.bodyMedium?.copyWith(
++              color: theme.colorScheme.onSurfaceVariant)),
 +      const SizedBox(height: 20),
-+      Card(clipBehavior: Clip.antiAlias, child: Column(children: [
-+        Material(
-+          color: theme.colorScheme.primaryContainer,
-+          child: InkWell(onTap: () => open(watch: false), child: Container(
-+            width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 38),
-+            child: Column(children: [
-+              Icon(Icons.desktop_windows_outlined, size: 42,
-+                  color: theme.colorScheme.onPrimaryContainer),
-+              const SizedBox(height: 10),
-+              Text(translate('Open desktop →'), style: theme.textTheme.titleLarge),
-+            ]),
-+          )),
++      Container(
++        decoration: BoxDecoration(
++          color: dark ? const Color(0xFF232234) : Colors.white,
++          borderRadius: BorderRadius.circular(16),
++          border: Border.all(color: theme.dividerColor),
 +        ),
-+        Padding(padding: const EdgeInsets.all(8), child: Wrap(spacing: 6, children: [
-+          TextButton.icon(icon: const Icon(Icons.folder_open), label: Text(translate('File transfer')),
++        clipBehavior: Clip.antiAlias,
++        child: Column(children: [
++        Material(
++          color: Colors.transparent,
++          child: Ink(
++            decoration: const BoxDecoration(
++              gradient: LinearGradient(
++                begin: Alignment.topLeft,
++                end: Alignment.bottomRight,
++                colors: [Color(0xFF5B3FD1), Color(0xFF7C56EC)],
++              ),
++            ),
++            child: InkWell(onTap: () => open(watch: false), child: Container(
++              width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 38),
++              child: Column(children: [
++                const Icon(Icons.desktop_windows_rounded, size: 42, color: Colors.white),
++                const SizedBox(height: 10),
++                Text(translate('Open desktop →'),
++                    style: theme.textTheme.titleLarge?.copyWith(
++                        color: Colors.white, fontWeight: FontWeight.w700)),
++              ]),
++            )),
++          ),
++        ),
++        Padding(padding: const EdgeInsets.all(10), child: Wrap(spacing: 8, runSpacing: 6, children: [
++          TextButton.icon(icon: const Icon(Icons.folder_open_rounded, size: 18), label: Text(translate('File transfer')),
 +              onPressed: () => open(files: true)),
-+          TextButton.icon(icon: const Icon(Icons.visibility_outlined), label: Text(translate('View only')),
++          TextButton.icon(icon: const Icon(Icons.visibility_outlined, size: 18), label: Text(translate('View only')),
 +              onPressed: () => open(watch: true)),
 +          if (!isTerminalMenuHidden() && bind.mainGetBuildinOption(key: kOptionHideToolbarTerminal) != 'Y')
-+            TextButton.icon(icon: const Icon(Icons.terminal), label: Text(translate('Terminal')),
++            TextButton.icon(icon: const Icon(Icons.terminal_rounded, size: 18), label: Text(translate('Terminal')),
 +                onPressed: () => open(terminal: true)),
 +          if (!isTcpTunnelingMenuHidden() && bind.mainGetBuildinOption(key: kOptionHideToolbarTcpTunneling) != 'Y')
-+            TextButton.icon(icon: const Icon(Icons.lan_outlined), label: Text(translate('TCP tunneling')),
++            TextButton.icon(icon: const Icon(Icons.lan_outlined, size: 18), label: Text(translate('TCP tunneling')),
 +                onPressed: () => open(tunnel: true)),
 +          FutureBuilder<bool>(
 +            key: ValueKey(id),
 +            future: bind.mainPeerHasPassword(id: id),
 +            builder: (context, password) => PopupMenuButton<String>(
-+              tooltip: translate('More'), icon: const Icon(Icons.more_horiz),
++              tooltip: translate('More'), icon: const Icon(Icons.more_horiz_rounded),
 +              onSelected: (action) async {
 +                if (action == 'copy') {
 +                  await Clipboard.setData(ClipboardData(text: id));
@@ -998,7 +1651,7 @@ index d5facfa..6cb3472 100644
      final isOutgoingOnly = bind.isOutgoingOnly();
      return Column(
        children: [
-@@ -340,54 +623,19 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -340,54 +677,19 @@ class _ConnectionPageState extends State<ConnectionPage>
          isTcpTunneling: isTcpTunneling);
    }
  
@@ -1056,7 +1709,7 @@ index d5facfa..6cb3472 100644
              Row(
                children: [
                  Expanded(
-@@ -473,6 +721,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -473,6 +775,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                            controller: fieldTextEditingController,
                            inputFormatters: [IDTextInputFormatter()],
                            onChanged: (v) {
@@ -1064,7 +1717,7 @@ index d5facfa..6cb3472 100644
                              _idController.id = v;
                            },
                            onSubmitted: (_) {
-@@ -482,6 +731,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -482,6 +785,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                    },
                    onSelected: (option) {
                      setState(() {
@@ -1072,25 +1725,104 @@ index d5facfa..6cb3472 100644
                        _idController.id = option.id;
                        FocusScope.of(context).unfocus();
                      });
-@@ -555,11 +805,12 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -504,18 +808,21 @@ class _ConnectionPageState extends State<ConnectionPage>
+                       alignment: Alignment.topLeft,
+                       child: Container(
+                           decoration: BoxDecoration(
++                            borderRadius: BorderRadius.circular(12),
++                            border: Border.all(color: Theme.of(context).dividerColor),
+                             boxShadow: [
+                               BoxShadow(
+-                                color: Colors.black.withOpacity(0.3),
+-                                blurRadius: 5,
+-                                spreadRadius: 1,
++                                color: Colors.black.withOpacity(0.08),
++                                blurRadius: 16,
++                                offset: const Offset(0, 6),
+                               ),
+                             ],
+                           ),
+                           child: ClipRRect(
+-                              borderRadius: BorderRadius.circular(5),
++                              borderRadius: BorderRadius.circular(12),
+                               child: Material(
+-                                elevation: 4,
++                                elevation: 0,
++                                color: Theme.of(context).colorScheme.surface,
+                                 child: ConstrainedBox(
+                                   constraints: BoxConstraints(
+                                     maxHeight: maxHeight,
+@@ -551,36 +858,53 @@ class _ConnectionPageState extends State<ConnectionPage>
+               ],
+             ),
+             Padding(
+-              padding: const EdgeInsets.only(top: 13.0),
++              padding: const EdgeInsets.only(top: 14.0),
                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                  SizedBox(
-                   height: 28.0,
+-                  height: 28.0,
 -                  child: ElevatedButton(
 -                    onPressed: () {
 -                      onConnect();
 -                    },
 -                    child: Text(translate("Connect")),
++                  height: 40.0,
 +                  child: ValueListenableBuilder<TextEditingValue>(
 +                    valueListenable: _idController,
 +                    builder: (_, value, __) => ElevatedButton(
++                      style: ElevatedButton.styleFrom(
++                        padding: const EdgeInsets.symmetric(horizontal: 24),
++                        shape: RoundedRectangleBorder(
++                            borderRadius: BorderRadius.circular(10)),
++                      ),
 +                      onPressed: trimID(value.text).isEmpty ? null : () => onConnect(),
-+                      child: Text(translate("Connect")),
++                      child: Text(translate("Connect"),
++                          style: const TextStyle(fontWeight: FontWeight.w600)),
 +                    ),
                    ),
                  ),
                  const SizedBox(width: 8),
-@@ -629,10 +880,6 @@ class _ConnectionPageState extends State<ConnectionPage>
+                 Container(
+-                  height: 28.0,
+-                  width: 28.0,
++                  height: 40.0,
++                  width: 40.0,
+                   decoration: BoxDecoration(
++                    color: Theme.of(context).brightness == Brightness.dark
++                        ? const Color(0xFF2B2A40)
++                        : const Color(0xFFF5F6FB),
+                     border: Border.all(color: Theme.of(context).dividerColor),
+-                    borderRadius: BorderRadius.circular(8),
++                    borderRadius: BorderRadius.circular(10),
+                   ),
+                   child: Center(
+                     child: StatefulBuilder(
+                       builder: (context, setState) {
+                         var offset = Offset(0, 0);
+                         return Obx(() => InkWell(
+-                              child: _menuOpen.value
+-                                  ? Transform.rotate(
+-                                      angle: pi,
+-                                      child: Icon(IconFont.more, size: 14),
+-                                    )
+-                                  : Icon(IconFont.more, size: 14),
++                              borderRadius: BorderRadius.circular(10),
++                              child: SizedBox(
++                                width: 40,
++                                height: 40,
++                                child: Center(
++                                  child: _menuOpen.value
++                                      ? Transform.rotate(
++                                          angle: pi,
++                                          child: const Icon(Icons.more_horiz_rounded, size: 18),
++                                        )
++                                      : const Icon(Icons.more_horiz_rounded, size: 18),
++                                ),
++                              ),
+                               onTapDown: (e) {
+                                 offset = e.globalPosition;
+                               },
+@@ -629,10 +953,6 @@ class _ConnectionPageState extends State<ConnectionPage>
                                                      kDesktopMenuPadding.left),
                                              dismissOnClicked: true,
                                            ))
@@ -1102,7 +1834,7 @@ index d5facfa..6cb3472 100644
                                            context,
                                            const MenuConfig(
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3ede..0a2fd6a 100644
+index 71e3ede..6cb1776 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -59,6 +59,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
@@ -1115,28 +1847,45 @@ index 71e3ede..0a2fd6a 100644
      return _buildBlock(
          child: Row(
        crossAxisAlignment: CrossAxisAlignment.start,
-@@ -75,6 +78,39 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -75,6 +78,56 @@ class _DesktopHomePageState extends State<DesktopHomePage>
          block: _block, mask: true, use: canBeBlocked, child: child);
    }
  
 +  Widget buildAssistedDevice(BuildContext context) {
 +    final theme = Theme.of(context);
++    final dark = theme.brightness == Brightness.dark;
 +    return ValueListenableBuilder<TextEditingValue>(
 +      valueListenable: gFFI.serverModel.serverId,
 +      builder: (context, value, _) {
 +        final id = value.text.replaceAll(RegExp(r'\s'), '');
 +        final ready = id.isNotEmpty && value.text != translate('Generating ...');
 +        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-+          Text(translate('This device ID'), style: theme.textTheme.titleMedium),
-+          const SizedBox(height: 8),
-+          Wrap(spacing: 18, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center,
++          Row(children: [
++            Icon(Icons.shield_outlined, size: 18, color: theme.colorScheme.secondary),
++            const SizedBox(width: 8),
++            Text(translate('This device ID'),
++                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
++          ]),
++          const SizedBox(height: 12),
++          Wrap(spacing: 16, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center,
 +              children: [
 +            SelectableText(ready ? value.text : translate('Generating ...'),
 +                style: theme.textTheme.headlineMedium?.copyWith(
-+                  fontWeight: FontWeight.w700, letterSpacing: 1.6)),
++                  fontWeight: FontWeight.w700,
++                  letterSpacing: 1.8,
++                  color: theme.colorScheme.onSurface,
++                )),
 +            OutlinedButton.icon(
-+              icon: const Icon(Icons.copy_outlined, size: 16),
-+              label: Text(translate('Copy device ID')),
++              style: OutlinedButton.styleFrom(
++                backgroundColor: dark ? const Color(0xFF2B2A40) : const Color(0xFFF3F2FC),
++                foregroundColor: theme.colorScheme.primary,
++                side: BorderSide(color: theme.colorScheme.primary.withOpacity(.24)),
++                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
++                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
++              ),
++              icon: const Icon(Icons.copy_rounded, size: 15),
++              label: Text(translate('Copy device ID'),
++                  style: const TextStyle(fontWeight: FontWeight.w600)),
 +              onPressed: ready ? () async {
 +                await Clipboard.setData(ClipboardData(text: id));
 +                showToast(translate('Copied'));
@@ -1145,7 +1894,7 @@ index 71e3ede..0a2fd6a 100644
 +          ]),
 +          const SizedBox(height: 10),
 +          Text(translate('Share this ID, then approve the incoming request on this computer.'),
-+              style: theme.textTheme.bodyMedium),
++              style: theme.textTheme.bodySmall?.copyWith(fontSize: 13)),
 +          buildHelpCards(''),
 +        ]);
 +      },
@@ -1155,7 +1904,7 @@ index 71e3ede..0a2fd6a 100644
    Widget buildLeftPane(BuildContext context) {
      final isIncomingOnly = bind.isIncomingOnly();
      final isOutgoingOnly = bind.isOutgoingOnly();
-@@ -401,7 +437,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -401,7 +454,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                  Align(
                    alignment: Alignment.centerLeft,
                    child: Text(
@@ -1165,7 +1914,7 @@ index 71e3ede..0a2fd6a 100644
                    ),
                  ),
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 77d445f..80eab33 100644
+index 77d445f..64dffcf 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -16,7 +16,6 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
@@ -1328,7 +2077,7 @@ index 77d445f..80eab33 100644
            Container(
              color: Colors.black.withOpacity(0.5),
            )
-@@ -276,6 +301,36 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -276,6 +301,52 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -1344,12 +2093,28 @@ index 77d445f..80eab33 100644
 +            SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
 +              for (final tab in _settingTabs())
 +                Semantics(selected: tab.key == widget.initialTabkey, child: InkWell(
++                  borderRadius: BorderRadius.circular(9),
 +                  onTap: () => DesktopTabPage.onAddSetting(initialPage: tab.key),
 +                  child: Container(
-+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3,
-+                      color: tab.key == widget.initialTabkey ? theme.colorScheme.primary : Colors.transparent))),
-+                    child: Text(translate(tab.label)),
++                    margin: const EdgeInsets.only(right: 4),
++                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
++                    decoration: BoxDecoration(
++                      color: tab.key == widget.initialTabkey
++                          ? theme.colorScheme.primary.withOpacity(.11)
++                          : Colors.transparent,
++                      borderRadius: BorderRadius.circular(9),
++                    ),
++                    child: Text(
++                      translate(tab.label),
++                      style: TextStyle(
++                        fontWeight: tab.key == widget.initialTabkey
++                            ? FontWeight.w600
++                            : FontWeight.w500,
++                        color: tab.key == widget.initialTabkey
++                            ? theme.colorScheme.primary
++                            : theme.colorScheme.onSurfaceVariant,
++                      ),
++                    ),
 +                  ))),
 +            ])),
 +            const SizedBox(height: 16),
@@ -1365,7 +2130,7 @@ index 77d445f..80eab33 100644
      return Scaffold(
        backgroundColor: Theme.of(context).colorScheme.background,
        body: _buildBlock(
-@@ -396,14 +451,76 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -396,14 +467,76 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
  
  //#region pages
  
@@ -1444,7 +2209,7 @@ index 77d445f..80eab33 100644
    final RxBool serviceStop =
        isWeb ? RxBool(false) : Get.find<RxBool>(tag: 'stop-service');
    RxBool serviceBtnEnabled = true.obs;
-@@ -411,21 +528,55 @@ class _GeneralState extends State<_General> {
+@@ -411,21 +544,55 @@ class _GeneralState extends State<_General> {
  
    @override
    Widget build(BuildContext context) {
@@ -1508,7 +2273,7 @@ index 77d445f..80eab33 100644
    }
  
    Widget keyboardShortcuts() {
-@@ -474,6 +625,12 @@ class _GeneralState extends State<_General> {
+@@ -474,6 +641,12 @@ class _GeneralState extends State<_General> {
      }
  
      final isOptFixed = isOptionFixed(kCommConfKeyTheme);
@@ -1521,7 +2286,7 @@ index 77d445f..80eab33 100644
      return _Card(title: 'Theme', children: [
        _Radio<String>(context,
            value: 'light',
-@@ -506,16 +663,17 @@ class _GeneralState extends State<_General> {
+@@ -506,16 +679,17 @@ class _GeneralState extends State<_General> {
          return const Offstage();
        }
  
@@ -1548,7 +2313,7 @@ index 77d445f..80eab33 100644
          }, enabled: serviceBtnEnabled.value)
        ]);
      });
-@@ -559,7 +717,7 @@ class _GeneralState extends State<_General> {
+@@ -559,7 +733,7 @@ class _GeneralState extends State<_General> {
            kOptionOpenNewConnInTabs,
            isServer: false,
          ),
@@ -1557,7 +2322,7 @@ index 77d445f..80eab33 100644
            message: translate('port-forward-mux-tip'),
            child: _OptionCheckBox(
              context,
-@@ -601,14 +759,14 @@ class _GeneralState extends State<_General> {
+@@ -601,14 +775,14 @@ class _GeneralState extends State<_General> {
              ),
            ),
        ],
@@ -1574,7 +2339,7 @@ index 77d445f..80eab33 100644
          _OptionCheckBox(
            context,
            'Auto update',
-@@ -664,7 +822,7 @@ class _GeneralState extends State<_General> {
+@@ -664,7 +838,7 @@ class _GeneralState extends State<_General> {
        ));
      }
  
@@ -1583,7 +2348,7 @@ index 77d445f..80eab33 100644
        children.add(_OptionCheckBox(
          context,
          'note-at-conn-end-tip',
-@@ -720,7 +878,7 @@ class _GeneralState extends State<_General> {
+@@ -720,7 +894,7 @@ class _GeneralState extends State<_General> {
          ).marginOnly(left: _kCheckBoxLeftMargin * 3),
        ));
      }
@@ -1592,7 +2357,7 @@ index 77d445f..80eab33 100644
    }
  
    Widget wallpaper() {
-@@ -762,26 +920,6 @@ class _GeneralState extends State<_General> {
+@@ -762,26 +936,6 @@ class _GeneralState extends State<_General> {
      });
    }
  
@@ -1619,7 +2384,7 @@ index 77d445f..80eab33 100644
    Widget audio(BuildContext context) {
      if (bind.isOutgoingOnly()) {
        return const Offstage();
-@@ -797,139 +935,49 @@ class _GeneralState extends State<_General> {
+@@ -797,139 +951,49 @@ class _GeneralState extends State<_General> {
            setState(() {});
          },
        ).marginOnly(left: _kContentHMargin);
@@ -1796,7 +2561,7 @@ index 77d445f..80eab33 100644
    }
  
    // How long an already-connected relay is held back to give the direct WebRTC
-@@ -1012,6 +1060,26 @@ class _GeneralState extends State<_General> {
+@@ -1012,6 +1076,26 @@ class _GeneralState extends State<_General> {
    }
  }
  
@@ -1823,7 +2588,7 @@ index 77d445f..80eab33 100644
  enum _AccessMode {
    custom,
    full,
-@@ -1031,30 +1099,140 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1031,30 +1115,140 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
    bool locked = bind.mainIsInstalled();
    final scrollController = ScrollController();
  
@@ -1985,7 +2750,7 @@ index 77d445f..80eab33 100644
    }
  
    Widget tfa() {
-@@ -1178,7 +1356,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1178,7 +1372,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
        return Column(
          children: [
            tfa,
@@ -1994,7 +2759,7 @@ index 77d445f..80eab33 100644
            trust,
            if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
              trustedDeviceExpiration(
-@@ -1259,10 +1437,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1259,10 +1453,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable keyboard/mouse', kOptionEnableKeyboard,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2005,7 +2770,7 @@ index 77d445f..80eab33 100644
              _OptionCheckBox(context, 'Enable clipboard', kOptionEnableClipboard,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(
-@@ -1270,6 +1444,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1270,6 +1460,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable audio', kOptionEnableAudio,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2013,7 +2778,7 @@ index 77d445f..80eab33 100644
              _OptionCheckBox(context, 'Enable camera', kOptionEnableCamera,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable terminal', kOptionEnableTerminal,
-@@ -1280,9 +1455,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1280,9 +1471,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable remote restart', kOptionEnableRemoteRestart,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2023,7 +2788,7 @@ index 77d445f..80eab33 100644
              if (isWindows)
                _OptionCheckBox(context, 'Enable blocking user input',
                    kOptionEnableBlockInput,
-@@ -1294,6 +1466,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1294,6 +1482,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(context, 'Enable remote configuration modification',
                  kOptionAllowRemoteConfigModification,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2031,7 +2796,7 @@ index 77d445f..80eab33 100644
            ],
          ),
        ]);
-@@ -1476,7 +1649,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1476,7 +1665,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
          _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
              'allow-only-conn-window-open',
              reverse: false, enabled: enabled),
@@ -2040,7 +2805,7 @@ index 77d445f..80eab33 100644
      ]);
    }
  
-@@ -1823,6 +1996,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1823,6 +2012,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -2060,7 +2825,7 @@ index 77d445f..80eab33 100644
      return ListView(controller: scrollController, children: [
        _lock(locked, 'Unlock Network Settings', () {
          locked = false;
-@@ -1933,19 +2119,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1933,19 +2135,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
            child: Column(
              crossAxisAlignment: CrossAxisAlignment.start,
              children: [
@@ -2083,7 +2848,7 @@ index 77d445f..80eab33 100644
                if (!hideWebSocket && (!hideServer || !hideProxy)) divider,
                if (!hideWebSocket)
                  switchWidget(
-@@ -1997,6 +2179,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1997,6 +2195,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
                      }
                    },
                  ),
@@ -2091,7 +2856,7 @@ index 77d445f..80eab33 100644
              ],
            ),
          ),
-@@ -2022,6 +2205,49 @@ bool shouldShowKeyboardModeSetting() {
+@@ -2022,6 +2221,49 @@ bool shouldShowKeyboardModeSetting() {
    }
  }
  
@@ -2141,7 +2906,7 @@ index 77d445f..80eab33 100644
  class _Display extends StatefulWidget {
    const _Display({Key? key}) : super(key: key);
  
-@@ -2029,11 +2255,19 @@ class _Display extends StatefulWidget {
+@@ -2029,11 +2271,19 @@ class _Display extends StatefulWidget {
    State<_Display> createState() => _DisplayState();
  }
  
@@ -2164,7 +2929,7 @@ index 77d445f..80eab33 100644
        viewStyle(context),
        scrollStyle(context),
        imageQuality(context),
-@@ -2042,7 +2276,7 @@ class _DisplayState extends State<_Display> {
+@@ -2042,7 +2292,7 @@ class _DisplayState extends State<_Display> {
        if (shouldShowKeyboardModeSetting()) keyboardMode(),
        if (!isWeb) privacyModeImpl(context),
        other(context),
@@ -2173,7 +2938,7 @@ index 77d445f..80eab33 100644
    }
  
    Widget viewStyle(BuildContext context) {
-@@ -2053,6 +2287,12 @@ class _DisplayState extends State<_Display> {
+@@ -2053,6 +2303,12 @@ class _DisplayState extends State<_Display> {
      }
  
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
@@ -2186,7 +2951,7 @@ index 77d445f..80eab33 100644
      return _Card(title: 'Default View Style', children: [
        _Radio(context,
            value: kRemoteViewStyleOriginal,
-@@ -2123,6 +2363,16 @@ class _DisplayState extends State<_Display> {
+@@ -2123,6 +2379,16 @@ class _DisplayState extends State<_Display> {
  
      final isOptFixed = isOptionFixed(kOptionImageQuality);
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
@@ -2203,7 +2968,7 @@ index 77d445f..80eab33 100644
      return _Card(title: 'Default Image Quality', children: [
        _Radio(context,
            value: kRemoteImageQualityBest,
-@@ -2151,46 +2401,6 @@ class _DisplayState extends State<_Display> {
+@@ -2151,46 +2417,6 @@ class _DisplayState extends State<_Display> {
      ]);
    }
  
@@ -2250,7 +3015,7 @@ index 77d445f..80eab33 100644
    Widget codec(BuildContext context) {
      onChanged(String value) async {
        await bind.mainSetUserDefaultOption(
-@@ -2461,153 +2671,6 @@ class _CheckboxState extends State<_Checkbox> {
+@@ -2461,153 +2687,6 @@ class _CheckboxState extends State<_Checkbox> {
    }
  }
  
@@ -2404,7 +3169,7 @@ index 77d445f..80eab33 100644
  class _About extends StatefulWidget {
    const _About({Key? key}) : super(key: key);
  
-@@ -2720,17 +2783,24 @@ class _AboutState extends State<_About> {
+@@ -2720,17 +2799,24 @@ class _AboutState extends State<_About> {
  Widget _Card(
      {required String title,
      required List<Widget> children,
@@ -2431,7 +3196,7 @@ index 77d445f..80eab33 100644
                      Expanded(
                          child: Text(
                        translate(title),
-@@ -2746,7 +2816,7 @@ Widget _Card(
+@@ -2746,7 +2832,7 @@ Widget _Card(
                      .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
                ],
              ).marginOnly(bottom: 10),
@@ -2440,7 +3205,7 @@ index 77d445f..80eab33 100644
          ),
        ),
      ],
-@@ -2799,6 +2869,21 @@ Widget _OptionCheckBox(
+@@ -2799,6 +2885,21 @@ Widget _OptionCheckBox(
      enabled = false;
    }
  
@@ -2462,7 +3227,7 @@ index 77d445f..80eab33 100644
    return GestureDetector(
      child: Obx(
        () => Row(
-@@ -3095,6 +3180,15 @@ Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
+@@ -3095,6 +3196,15 @@ Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
    ).marginOnly(left: _kContentHSubMargin);
  }
  
@@ -2478,7 +3243,7 @@ index 77d445f..80eab33 100644
  Widget _lock(
    bool locked,
    String label,
-@@ -3106,7 +3200,7 @@ Widget _lock(
+@@ -3106,7 +3216,7 @@ Widget _lock(
          children: [
            Flexible(
              child: SizedBox(
@@ -2487,7 +3252,7 @@ index 77d445f..80eab33 100644
                child: Card(
                  child: ElevatedButton(
                    child: SizedBox(
-@@ -3121,15 +3215,7 @@ Widget _lock(
+@@ -3121,15 +3231,7 @@ Widget _lock(
                              Text(translate(label)).marginOnly(left: 5),
                            ]).marginSymmetric(vertical: 2)),
                    onPressed: () async {
@@ -2504,7 +3269,7 @@ index 77d445f..80eab33 100644
                    },
                  ).marginSymmetric(horizontal: 2, vertical: 4),
                ).marginOnly(left: _kCardLeftMargin),
-@@ -3282,7 +3368,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
+@@ -3282,7 +3384,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
  
  //#region dialogs
  
@@ -2513,7 +3278,7 @@ index 77d445f..80eab33 100644
    var socks = await bind.mainGetSocks();
  
    String proxy = '';
-@@ -3305,7 +3391,7 @@ void changeSocks5Proxy() async {
+@@ -3305,7 +3407,7 @@ void changeSocks5Proxy() async {
    final isOptFixed = isOptionFixed(optionProxyUrl);
  
    var isInProgress = false;
@@ -2523,7 +3288,7 @@ index 77d445f..80eab33 100644
        setState(() {
          proxyMsg = '';
 diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
-index 6440e55..c954c0f 100644
+index 6440e55..3ebd91c 100644
 --- a/flutter/lib/desktop/pages/desktop_tab_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
 @@ -1,4 +1,6 @@
@@ -2547,9 +3312,9 @@ index 6440e55..c954c0f 100644
  
 +  static bool get usesSidebarSettings => isWindows && !bind.isIncomingOnly();
 +  static Color shellColor(ThemeData theme) => theme.brightness == Brightness.dark
-+      ? const Color(0xFF20272E) : const Color(0xFFEFF4F7);
++      ? const Color(0xFF1C1B2A) : const Color(0xFFEFF1F8);
 +  static Color panelColor(ThemeData theme) => theme.brightness == Brightness.dark
-+      ? const Color(0xFF161C22) : const Color(0xFFF9FBFC);
++      ? const Color(0xFF151521) : const Color(0xFFF8F9FD);
 +  static final settingsSection = ValueNotifier<SettingsTabKey?>(null);
 +
    static void onAddSetting(
@@ -2681,8 +3446,1123 @@ index 6440e55..c954c0f 100644
              )));
      return isMacOS || kUseCompatibleUiMode
          ? tabWidget
+diff --git a/flutter/lib/desktop/pages/file_manager_page.dart b/flutter/lib/desktop/pages/file_manager_page.dart
+index 9491d9f..0127e57 100644
+--- a/flutter/lib/desktop/pages/file_manager_page.dart
++++ b/flutter/lib/desktop/pages/file_manager_page.dart
+@@ -23,6 +23,7 @@ import 'package:flutter_hbb/web/dummy.dart'
+ import '../../consts.dart';
+ import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
+ import '../../common.dart';
++import '../../common/formatter/id_formatter.dart';
+ import '../../models/model.dart';
+ import '../../models/platform_model.dart';
+ import '../widgets/popup_menu.dart';
+@@ -86,6 +87,7 @@ class _FileManagerPageState extends State<FileManagerPage>
+   final _mouseFocusScope = Rx<MouseFocusScope>(MouseFocusScope.none);
+ 
+   final _dropMaskVisible = false.obs; // TODO impl drop mask
++  final _queueExpanded = false.obs;
+   final _overlayKeyState = OverlayKeyState();
+   final _uniqueKey = UniqueKey();
+ 
+@@ -163,29 +165,120 @@ class _FileManagerPageState extends State<FileManagerPage>
+   @override
+   Widget build(BuildContext context) {
+     super.build(context);
++    final theme = Theme.of(context);
++    final dark = theme.brightness == Brightness.dark;
++    final surface = dark ? const Color(0xFF1E1D2D) : Colors.white;
+     return Overlay(key: _overlayKeyState.key, initialEntries: [
+       OverlayEntry(builder: (_) {
+         return willPopScope(Scaffold(
+-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+-          body: Row(
+-            children: [
+-              if (!isWeb)
+-                Flexible(
+-                    flex: 3,
+-                    child: dropArea(FileManagerView(
+-                        model.localController, _ffi, _mouseFocusScope))),
+-              Flexible(
+-                  flex: 3,
+-                  child: dropArea(FileManagerView(
+-                      model.remoteController, _ffi, _mouseFocusScope))),
+-              Flexible(flex: 2, child: statusList())
+-            ],
++          backgroundColor: theme.scaffoldBackgroundColor,
++          body: Padding(
++            padding: const EdgeInsets.all(14.0),
++            child: Container(
++              decoration: BoxDecoration(
++                color: surface,
++                borderRadius: BorderRadius.circular(16),
++                border: Border.all(color: theme.dividerColor),
++              ),
++              clipBehavior: Clip.antiAlias,
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.stretch,
++                children: [
++                  _buildTopHeader(context),
++                  Divider(height: 1, color: theme.dividerColor),
++                  Expanded(
++                    child: Row(
++                      crossAxisAlignment: CrossAxisAlignment.stretch,
++                      children: [
++                        if (!isWeb)
++                          Expanded(
++                            child: dropArea(FileManagerView(
++                                model.localController, _ffi, _mouseFocusScope)),
++                          ),
++                        if (!isWeb)
++                          VerticalDivider(width: 1, color: theme.dividerColor),
++                        Expanded(
++                          child: dropArea(FileManagerView(
++                              model.remoteController, _ffi, _mouseFocusScope)),
++                        ),
++                      ],
++                    ),
++                  ),
++                  statusList(),
++                ],
++              ),
++            ),
+           ),
+         ));
+       })
+     ]);
+   }
+ 
++  Widget _buildTopHeader(BuildContext context) {
++    final theme = Theme.of(context);
++    final dark = theme.brightness == Brightness.dark;
++    final mintBg = dark ? const Color(0xFF173632) : const Color(0xFFE7FBF4);
++    final mintFg = dark ? const Color(0xFF2AD4B8) : const Color(0xFF087D74);
++    final muted = dark ? const Color(0xFFA1A0B5) : const Color(0xFF6C6880);
++    return Container(
++      height: 50,
++      padding: const EdgeInsets.symmetric(horizontal: 18),
++      child: Row(
++        children: [
++          Image.asset('assets/icon.png', width: 20, height: 20),
++          const SizedBox(width: 10),
++          Text(
++            translate('Transfer file'),
++            style: theme.textTheme.titleSmall?.copyWith(
++              fontWeight: FontWeight.w700,
++              fontSize: 15,
++            ),
++          ),
++          const SizedBox(width: 8),
++          Text(
++            '·',
++            style: TextStyle(color: muted, fontWeight: FontWeight.w700),
++          ),
++          const SizedBox(width: 8),
++          Flexible(
++            child: Text(
++              formatID(widget.id),
++              maxLines: 1,
++              overflow: TextOverflow.ellipsis,
++              style: theme.textTheme.bodySmall?.copyWith(
++                color: muted,
++                fontSize: 13,
++              ),
++            ),
++          ),
++          const Spacer(),
++          Container(
++            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
++            decoration: BoxDecoration(
++              color: mintBg,
++              borderRadius: BorderRadius.circular(999),
++            ),
++            child: Row(
++              mainAxisSize: MainAxisSize.min,
++              children: [
++                Icon(Icons.swap_horiz_rounded, size: 14, color: mintFg),
++                const SizedBox(width: 5),
++                Text(
++                  translate('Direct'),
++                  style: TextStyle(
++                    fontSize: 12,
++                    fontWeight: FontWeight.w600,
++                    color: mintFg,
++                  ),
++                ),
++              ],
++            ),
++          ),
++        ],
++      ),
++    );
++  }
++
+   Widget dropArea(FileManagerView fileView) {
+     return DropTarget(
+         onDragDone: (detail) =>
+@@ -203,203 +296,275 @@ class _FileManagerPageState extends State<FileManagerPage>
+     return Container(
+       decoration: BoxDecoration(
+         color: Theme.of(context).cardColor,
+-        borderRadius: BorderRadius.all(
+-          Radius.circular(15.0),
++        borderRadius: const BorderRadius.all(
++          Radius.circular(12.0),
+         ),
+       ),
+       child: child,
+     );
+   }
+ 
+-  /// transfer status list
+-  /// watch transfer status
++  /// Bottom transfer progress bar with optional expandable multi-job queue.
+   Widget statusList() {
+-    Widget getIcon(JobProgress job) {
+-      final color = Theme.of(context).tabBarTheme.labelColor;
+-      switch (job.type) {
+-        case JobType.deleteDir:
+-        case JobType.deleteFile:
+-          return Icon(Icons.delete_outline, color: color);
+-        default:
+-          return Transform.rotate(
+-            angle: isWeb
+-                ? job.isRemoteToLocal
+-                    ? pi / 2
+-                    : pi / 2 * 3
+-                : job.isRemoteToLocal
+-                    ? pi
+-                    : 0,
+-            child: Icon(Icons.arrow_forward_ios, color: color),
+-          );
++    final theme = Theme.of(context);
++    final dark = theme.brightness == Brightness.dark;
++    final muted = dark ? const Color(0xFFA1A0B5) : const Color(0xFF6C6880);
++    final trackColor = dark ? const Color(0xFF2E2D42) : const Color(0xFFE8E7F2);
++
++    Widget directionBadge(JobProgress job) {
++      if (job.type == JobType.deleteDir || job.type == JobType.deleteFile) {
++        return Icon(Icons.delete_outline_rounded, size: 16, color: muted);
+       }
++      return Icon(
++        job.isRemoteToLocal
++            ? Icons.south_west_rounded
++            : Icons.north_east_rounded,
++        size: 16,
++        color: dark ? const Color(0xFF2AD4B8) : const Color(0xFF089E89),
++      );
+     }
+ 
+-    statusListView(List<JobProgress> jobs) => ListView.builder(
+-          controller: ScrollController(),
+-          itemBuilder: (BuildContext context, int index) {
+-            final item = jobs[index];
+-            final status = item.getStatus();
+-            return Padding(
+-              padding: const EdgeInsets.only(bottom: 5),
+-              child: generateCard(
+-                Column(
+-                  mainAxisSize: MainAxisSize.min,
+-                  children: [
+-                    Row(
+-                      crossAxisAlignment: CrossAxisAlignment.center,
+-                      children: [
+-                        getIcon(item)
+-                            .marginSymmetric(horizontal: 10, vertical: 12),
+-                        Expanded(
+-                          child: Column(
+-                            mainAxisSize: MainAxisSize.min,
+-                            crossAxisAlignment: CrossAxisAlignment.start,
+-                            children: [
+-                              Tooltip(
+-                                waitDuration: Duration(milliseconds: 500),
+-                                message: item.jobName,
+-                                child: ExtendedText(
+-                                  item.jobName,
+-                                  maxLines: 1,
+-                                  overflow: TextOverflow.ellipsis,
+-                                  overflowWidget: TextOverflowWidget(
+-                                      child: Text("..."),
+-                                      position: TextOverflowPosition.start),
+-                                ),
+-                              ),
+-                              Tooltip(
+-                                waitDuration: Duration(milliseconds: 500),
+-                                message: status,
+-                                child: Text(status,
+-                                    style: TextStyle(
+-                                      fontSize: 12,
+-                                      color: MyTheme.darkGray,
+-                                    )).marginOnly(top: 6),
+-                              ),
+-                              Offstage(
+-                                offstage: item.type != JobType.transfer ||
+-                                    item.state != JobState.inProgress,
+-                                child: LinearPercentIndicator(
+-                                  animateFromLastPercent: true,
+-                                  center: SizedBox.expand(
+-                                    child: ShaderMask(
+-                                      blendMode: BlendMode.srcATop,
+-                                      shaderCallback: (bounds) =>
+-                                          LinearGradient(
+-                                        colors: [
+-                                          Colors.white,
+-                                          Colors.transparent,
+-                                        ],
+-                                        stops: [item.percent, item.percent],
+-                                      ).createShader(bounds),
+-                                      child: FittedBox(
+-                                        fit: BoxFit.scaleDown,
+-                                        child: Text.rich(
+-                                          TextSpan(
+-                                            text: item.percentText,
+-                                            children: [
+-                                              if (item.recvJobRes)
+-                                                TextSpan(
+-                                                  text:
+-                                                      ' ${readableFileSize(item.speed)}/s',
+-                                                  style: TextStyle(
+-                                                    fontSize: 12,
+-                                                    fontWeight: FontWeight.w300,
+-                                                    color: MyTheme.darkGray,
+-                                                  ),
+-                                                ),
+-                                            ],
+-                                          ),
+-                                        ),
+-                                      ),
+-                                    ),
+-                                  ),
+-                                  barRadius: Radius.circular(15),
+-                                  percent: item.percent,
+-                                  progressColor: MyTheme.accent,
+-                                  backgroundColor: Theme.of(context).hoverColor,
+-                                  lineHeight: kDesktopFileTransferRowHeight,
+-                                ).paddingSymmetric(vertical: 8),
+-                              ),
+-                            ],
+-                          ),
+-                        ),
+-                        Row(
+-                          mainAxisAlignment: MainAxisAlignment.end,
+-                          children: [
+-                            Offstage(
+-                              offstage: item.state != JobState.paused,
+-                              child: MenuButton(
+-                                tooltip: translate("Resume"),
+-                                onPressed: () {
+-                                  jobController.resumeJob(item.id);
+-                                },
+-                                child: SvgPicture.asset(
+-                                  "assets/refresh.svg",
+-                                  colorFilter: svgColor(Colors.white),
+-                                ),
+-                                color: MyTheme.accent,
+-                                hoverColor: MyTheme.accent80,
+-                              ),
+-                            ),
+-                            MenuButton(
+-                              tooltip: translate("Delete"),
+-                              child: SvgPicture.asset(
+-                                "assets/close.svg",
+-                                colorFilter: svgColor(Colors.white),
+-                              ),
+-                              onPressed: () {
+-                                jobController.jobTable.removeAt(index);
+-                                jobController.cancelJob(item.id);
+-                              },
+-                              color: MyTheme.accent,
+-                              hoverColor: MyTheme.accent80,
+-                            ),
+-                          ],
+-                        ).marginAll(12),
+-                      ],
+-                    ),
+-                  ],
++    Widget gradientBar(double percent) {
++      final clamped = percent.clamp(0.0, 1.0);
++      return ClipRRect(
++        borderRadius: BorderRadius.circular(999),
++        child: Container(
++          height: 6,
++          color: trackColor,
++          alignment: Alignment.centerLeft,
++          child: FractionallySizedBox(
++            widthFactor: clamped > 0 ? clamped : 0.0,
++            child: Container(
++              height: 6,
++              decoration: BoxDecoration(
++                borderRadius: BorderRadius.circular(999),
++                gradient: const LinearGradient(
++                  colors: [Color(0xFF08B49C), Color(0xFF5B3FD1)],
+                 ),
+               ),
+-            );
+-          },
+-          itemCount: jobController.jobTable.length,
++            ),
++          ),
++        ),
++      );
++    }
++
++    Widget queueRow(JobProgress item, int index) {
++      final status = item.getStatus();
++      return Container(
++        margin: const EdgeInsets.only(bottom: 6),
++        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
++        decoration: BoxDecoration(
++          color: dark ? const Color(0xFF262538) : const Color(0xFFF6F7FC),
++          borderRadius: BorderRadius.circular(10),
++          border: Border.all(color: theme.dividerColor),
++        ),
++        child: Row(
++          children: [
++            directionBadge(item),
++            const SizedBox(width: 10),
++            Expanded(
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.start,
++                mainAxisSize: MainAxisSize.min,
++                children: [
++                  Text(
++                    item.jobName,
++                    maxLines: 1,
++                    overflow: TextOverflow.ellipsis,
++                    style: theme.textTheme.bodySmall?.copyWith(
++                      color: theme.colorScheme.onSurface,
++                      fontWeight: FontWeight.w600,
++                    ),
++                  ),
++                  const SizedBox(height: 2),
++                  Text(
++                    item.type == JobType.transfer &&
++                            item.state == JobState.inProgress
++                        ? '${item.percentText}${item.recvJobRes ? ' · ${readableFileSize(item.speed)}/s' : ''}'
++                        : status,
++                    maxLines: 1,
++                    overflow: TextOverflow.ellipsis,
++                    style: TextStyle(fontSize: 11.5, color: muted),
++                  ),
++                ],
++              ),
++            ),
++            if (item.state == JobState.paused)
++              IconButton(
++                tooltip: translate('Resume'),
++                icon: const Icon(Icons.play_arrow_rounded, size: 18),
++                visualDensity: VisualDensity.compact,
++                onPressed: () => jobController.resumeJob(item.id),
++              ),
++            IconButton(
++              tooltip: translate('Delete'),
++              icon: Icon(Icons.close_rounded, size: 16, color: muted),
++              visualDensity: VisualDensity.compact,
++              onPressed: () {
++                jobController.jobTable.removeAt(index);
++                jobController.cancelJob(item.id);
++              },
++            ),
++          ],
++        ),
++      );
++    }
++
++    return Obx(() {
++      final jobs = jobController.jobTable;
++      if (jobs.isEmpty) {
++        return Container(
++          decoration: BoxDecoration(
++            border: Border(top: BorderSide(color: theme.dividerColor)),
++            color: dark ? const Color(0xFF1A1928) : const Color(0xFFFAFBFD),
++          ),
++          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
++          child: Row(
++            children: [
++              Icon(Icons.check_circle_outline_rounded,
++                  size: 15,
++                  color:
++                      dark ? const Color(0xFF2AD4B8) : const Color(0xFF08B49C)),
++              const SizedBox(width: 8),
++              Text(
++                translate('No transfers in progress'),
++                style: TextStyle(fontSize: 12.5, color: muted),
++              ),
++            ],
++          ),
+         );
++      }
+ 
+-    return PreferredSize(
+-      preferredSize: const Size(200, double.infinity),
+-      child: Container(
+-          margin: const EdgeInsets.only(top: 16.0, bottom: 16.0, right: 16.0),
+-          padding: const EdgeInsets.all(8.0),
+-          child: Obx(
+-            () => jobController.jobTable.isEmpty
+-                ? generateCard(
+-                    Center(
+-                      child: Column(
+-                        mainAxisAlignment: MainAxisAlignment.center,
++      final activeIndex = jobs.indexWhere(
++          (j) => j.type == JobType.transfer && j.state == JobState.inProgress);
++      final featuredIndex = activeIndex >= 0 ? activeIndex : jobs.length - 1;
++      final featured = jobs[featuredIndex];
++      final isTransferring = featured.type == JobType.transfer &&
++          featured.state == JobState.inProgress;
++      final speedText = isTransferring && featured.recvJobRes
++          ? ' · ${readableFileSize(featured.speed)}/s'
++          : '';
++      final rightLabel = isTransferring
++          ? '${featured.percentText}$speedText'
++          : featured.getStatus();
++
++      return Container(
++        decoration: BoxDecoration(
++          border: Border(top: BorderSide(color: theme.dividerColor)),
++          color: dark ? const Color(0xFF1A1928) : Colors.white,
++        ),
++        padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
++        child: Column(
++          mainAxisSize: MainAxisSize.min,
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: [
++            if (_queueExpanded.value && jobs.length > 1)
++              ConstrainedBox(
++                constraints: const BoxConstraints(maxHeight: 150),
++                child: ListView.builder(
++                  shrinkWrap: true,
++                  itemCount: jobs.length,
++                  itemBuilder: (ctx, i) => queueRow(jobs[i], i),
++                ),
++              ),
++            Row(
++              children: [
++                directionBadge(featured),
++                const SizedBox(width: 8),
++                Expanded(
++                  child: Tooltip(
++                    waitDuration: const Duration(milliseconds: 500),
++                    message: featured.jobName,
++                    child: ExtendedText(
++                      featured.jobName,
++                      maxLines: 1,
++                      overflow: TextOverflow.ellipsis,
++                      style: theme.textTheme.bodyMedium?.copyWith(
++                        fontWeight: FontWeight.w600,
++                        fontSize: 13,
++                      ),
++                      overflowWidget: const TextOverflowWidget(
++                        child: Text('...'),
++                        position: TextOverflowPosition.start,
++                      ),
++                    ),
++                  ),
++                ),
++                const SizedBox(width: 12),
++                Text(
++                  rightLabel,
++                  style: theme.textTheme.bodySmall?.copyWith(
++                    fontWeight: FontWeight.w600,
++                    fontSize: 12.5,
++                    color: theme.colorScheme.onSurface,
++                  ),
++                ),
++                if (featured.state == JobState.paused) ...[
++                  const SizedBox(width: 4),
++                  IconButton(
++                    tooltip: translate('Resume'),
++                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
++                    visualDensity: VisualDensity.compact,
++                    onPressed: () => jobController.resumeJob(featured.id),
++                  ),
++                ],
++                const SizedBox(width: 4),
++                IconButton(
++                  tooltip: translate('Delete'),
++                  icon: Icon(Icons.close_rounded, size: 16, color: muted),
++                  visualDensity: VisualDensity.compact,
++                  onPressed: () {
++                    jobController.jobTable.removeAt(featuredIndex);
++                    jobController.cancelJob(featured.id);
++                  },
++                ),
++                if (jobs.length > 1) ...[
++                  const SizedBox(width: 4),
++                  InkWell(
++                    borderRadius: BorderRadius.circular(8),
++                    onTap: () => _queueExpanded.value = !_queueExpanded.value,
++                    child: Container(
++                      padding: const EdgeInsets.symmetric(
++                          horizontal: 8, vertical: 3),
++                      decoration: BoxDecoration(
++                        color: dark
++                            ? const Color(0xFF2B2A40)
++                            : const Color(0xFFF3F4FA),
++                        borderRadius: BorderRadius.circular(8),
++                      ),
++                      child: Row(
++                        mainAxisSize: MainAxisSize.min,
+                         children: [
+-                          SvgPicture.asset(
+-                            "assets/transfer.svg",
+-                            colorFilter: svgColor(
+-                                Theme.of(context).tabBarTheme.labelColor),
+-                            height: 40,
+-                          ).paddingOnly(bottom: 10),
+                           Text(
+-                            translate("No transfers in progress"),
+-                            textAlign: TextAlign.center,
+-                            textScaler: TextScaler.linear(1.20),
++                            '${jobs.length}',
+                             style: TextStyle(
+-                                color:
+-                                    Theme.of(context).tabBarTheme.labelColor),
++                              fontSize: 11.5,
++                              fontWeight: FontWeight.w600,
++                              color: muted,
++                            ),
++                          ),
++                          Icon(
++                            _queueExpanded.value
++                                ? Icons.keyboard_arrow_down_rounded
++                                : Icons.keyboard_arrow_up_rounded,
++                            size: 16,
++                            color: muted,
+                           ),
+                         ],
+                       ),
+                     ),
+-                  )
+-                : statusListView(jobController.jobTable),
+-          )),
+-    );
++                  ),
++                ],
++              ],
++            ),
++            const SizedBox(height: 8),
++            gradientBar(isTransferring
++                ? featured.percent
++                : (featured.state == JobState.done ? 1.0 : 0.0)),
++          ],
++        ),
++      );
++    });
+   }
+ 
+   void handleDragDone(DropDoneDetails details, bool isLocal) {
+@@ -480,8 +645,7 @@ class _FileManagerViewState extends State<FileManagerView> {
+   Widget build(BuildContext context) {
+     _handleColumnPorportions();
+     return Container(
+-      margin: const EdgeInsets.all(16.0),
+-      padding: const EdgeInsets.all(8.0),
++      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+       child: Column(
+         crossAxisAlignment: CrossAxisAlignment.start,
+         children: [
+@@ -519,11 +683,10 @@ class _FileManagerViewState extends State<FileManagerView> {
+     final windowWidthNow = MediaQuery.of(context).size.width;
+     if (_windowWidthPrev == null) {
+       _windowWidthPrev = windowWidthNow;
+-      final defaultColumnWidth = windowWidthNow * 0.115;
+-      _fileTransferMinimumWidth = defaultColumnWidth / 3;
+-      _nameColWidth.value = defaultColumnWidth;
+-      _modifiedColWidth.value = defaultColumnWidth;
+-      _sizeColWidth.value = defaultColumnWidth;
++      _fileTransferMinimumWidth = windowWidthNow * 0.06;
++      _nameColWidth.value = windowWidthNow * 0.21;
++      _modifiedColWidth.value = windowWidthNow * 0.13;
++      _sizeColWidth.value = windowWidthNow * 0.08;
+     }
+ 
+     if (_windowWidthPrev != windowWidthNow) {
+@@ -552,46 +715,56 @@ class _FileManagerViewState extends State<FileManagerView> {
+     var uploadButtonTapPosition = RelativeRect.fill;
+     RxBool isUploadFolder =
+         (bind.mainGetLocalOption(key: 'upload-folder-button') == 'Y').obs;
++    final theme = Theme.of(context);
++    final dark = theme.brightness == Brightness.dark;
++    final paneAccent = isLocal
++        ? (dark ? const Color(0xFF8B74FF) : MyTheme.accent)
++        : (dark ? const Color(0xFF2AD4B8) : const Color(0xFF089E89));
++    final muted = dark ? const Color(0xFFA1A0B5) : const Color(0xFF6C6880);
+     return Container(
+       child: Column(
+         children: [
+-          // symbols
+-          PreferredSize(
+-                  child: Row(
+-                    crossAxisAlignment: CrossAxisAlignment.center,
+-                    children: [
+-                      Container(
+-                          width: 50,
+-                          height: 50,
+-                          decoration: BoxDecoration(
+-                            borderRadius: BorderRadius.all(Radius.circular(8)),
+-                            color: MyTheme.accent,
+-                          ),
+-                          padding: EdgeInsets.all(8.0),
+-                          child: FutureBuilder<String>(
+-                              future: bind.sessionGetPlatform(
+-                                  sessionId: _ffi.sessionId,
+-                                  isRemote: !isLocal),
+-                              builder: (context, snapshot) {
+-                                if (snapshot.hasData &&
+-                                    snapshot.data!.isNotEmpty) {
+-                                  return getPlatformImage('${snapshot.data}');
+-                                } else {
+-                                  return CircularProgressIndicator(
+-                                    color: Theme.of(context)
+-                                        .tabBarTheme
+-                                        .labelColor,
+-                                  );
+-                                }
+-                              })),
+-                      Text(isLocal
+-                              ? translate("Local Computer")
+-                              : translate("Remote Computer"))
+-                          .marginOnly(left: 8.0)
+-                    ],
++          // Clean single-line pane header matching website design
++          Padding(
++            padding: const EdgeInsets.only(bottom: 10),
++            child: Row(
++              crossAxisAlignment: CrossAxisAlignment.center,
++              children: [
++                Icon(
++                  isLocal ? Icons.laptop_windows_rounded : Icons.desktop_windows_rounded,
++                  size: 18,
++                  color: paneAccent,
++                ),
++                const SizedBox(width: 8),
++                Text(
++                  isLocal
++                      ? translate("Local Computer")
++                      : translate("Remote Computer"),
++                  style: theme.textTheme.titleSmall?.copyWith(
++                    fontWeight: FontWeight.w700,
++                    fontSize: 14.5,
+                   ),
+-                  preferredSize: Size(double.infinity, 70))
+-              .paddingOnly(bottom: 15),
++                ),
++                const SizedBox(width: 12),
++                Expanded(
++                  child: Obx(() {
++                    final path = controller.directory.value.path;
++                    return Text(
++                      path,
++                      maxLines: 1,
++                      overflow: TextOverflow.ellipsis,
++                      textAlign: TextAlign.right,
++                      style: TextStyle(
++                        fontSize: 12.5,
++                        color: muted,
++                        fontWeight: FontWeight.w500,
++                      ),
++                    );
++                  }),
++                ),
++              ],
++            ),
++          ),
+           // buttons
+           Row(
+             children: [
+@@ -934,79 +1107,51 @@ class _FileManagerViewState extends State<FileManagerView> {
+                         ),
+                       ).marginOnly(left: 8),
+                     )).marginOnly(left: 16),
+-              Obx(() => ElevatedButton.icon(
+-                    style: ButtonStyle(
+-                      padding: MaterialStateProperty.all<EdgeInsetsGeometry>(
+-                          isLocal
+-                              ? EdgeInsets.only(left: 10)
+-                              : EdgeInsets.only(right: 10)),
+-                      backgroundColor: MaterialStateProperty.all(
+-                        selectedItems.items.isEmpty
+-                            ? MyTheme.accent80
+-                            : MyTheme.accent,
+-                      ),
+-                    ),
+-                    onPressed: SelectedItems.valid(selectedItems.items)
+-                        ? () {
+-                            final otherSideData =
+-                                controller.getOtherSideDirectoryData();
+-                            controller.sendFiles(selectedItems, otherSideData);
+-                            selectedItems.clear();
+-                          }
+-                        : null,
+-                    icon: isLocal
+-                        ? Text(
+-                            translate('Send'),
+-                            textAlign: TextAlign.right,
+-                            style: TextStyle(
+-                              color: selectedItems.items.isEmpty
+-                                  ? Theme.of(context).brightness ==
+-                                          Brightness.light
+-                                      ? MyTheme.grayBg
+-                                      : MyTheme.darkGray
+-                                  : Colors.white,
+-                            ),
+-                          )
+-                        : isWeb
+-                            ? Offstage()
+-                            : RotatedBox(
+-                                quarterTurns: 2,
+-                                child: SvgPicture.asset(
+-                                  "assets/arrow.svg",
+-                                  colorFilter: svgColor(
+-                                      selectedItems.items.isEmpty
+-                                          ? Theme.of(context).brightness ==
+-                                                  Brightness.light
+-                                              ? MyTheme.grayBg
+-                                              : MyTheme.darkGray
+-                                          : Colors.white),
+-                                  alignment: Alignment.bottomRight,
+-                                ),
+-                              ),
+-                    label: isLocal
+-                        ? SvgPicture.asset(
+-                            "assets/arrow.svg",
+-                            colorFilter: svgColor(selectedItems.items.isEmpty
+-                                ? Theme.of(context).brightness ==
+-                                        Brightness.light
+-                                    ? MyTheme.grayBg
+-                                    : MyTheme.darkGray
+-                                : Colors.white),
+-                          )
+-                        : Text(
+-                            translate(isWeb ? 'Download' : 'Receive'),
+-                            style: TextStyle(
+-                              color: selectedItems.items.isEmpty
+-                                  ? Theme.of(context).brightness ==
+-                                          Brightness.light
+-                                      ? MyTheme.grayBg
+-                                      : MyTheme.darkGray
+-                                  : Colors.white,
+-                            ),
+-                          ),
+-                  )),
++              Obx(() {
++                final hasSel = SelectedItems.valid(selectedItems.items);
++                final bg = hasSel
++                    ? const Color(0xFF089E89)
++                    : (dark ? const Color(0xFF2B2A40) : const Color(0xFFEAE9F4));
++                final fg = hasSel
++                    ? Colors.white
++                    : (dark ? const Color(0xFF7B7894) : const Color(0xFF9A96AE));
++                return ElevatedButton.icon(
++                  style: ElevatedButton.styleFrom(
++                    elevation: 0,
++                    backgroundColor: bg,
++                    disabledBackgroundColor: bg,
++                    foregroundColor: fg,
++                    disabledForegroundColor: fg,
++                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
++                    shape: RoundedRectangleBorder(
++                        borderRadius: BorderRadius.circular(10)),
++                  ),
++                  onPressed: hasSel
++                      ? () {
++                          final otherSideData =
++                              controller.getOtherSideDirectoryData();
++                          controller.sendFiles(selectedItems, otherSideData);
++                          selectedItems.clear();
++                        }
++                      : null,
++                  icon: isLocal
++                      ? Text(
++                          translate('Send'),
++                          style: TextStyle(color: fg, fontWeight: FontWeight.w600),
++                        )
++                      : isWeb
++                          ? const Offstage()
++                          : Icon(Icons.arrow_back_rounded, size: 15, color: fg),
++                  label: isLocal
++                      ? Icon(Icons.arrow_forward_rounded, size: 15, color: fg)
++                      : Text(
++                          translate(isWeb ? 'Download' : 'Receive'),
++                          style: TextStyle(color: fg, fontWeight: FontWeight.w600),
++                        ),
++                );
++              }),
+             ],
+-          ).marginOnly(top: 8.0)
++          ).marginOnly(top: 8.0, bottom: 6.0)
+         ],
+       ),
+     );
+@@ -1191,132 +1336,151 @@ class _FileManagerViewState extends State<FileManagerView> {
+           }
+ 
+           return Padding(
+-            padding: EdgeInsets.symmetric(vertical: 1),
+-            child: Obx(() => Container(
++            padding: const EdgeInsets.symmetric(vertical: 3),
++            child: Obx(() {
++              final theme = Theme.of(context);
++              final dark = theme.brightness == Brightness.dark;
++              final isSelected = selectedItems.items.contains(entry);
++              final isContext = rightClickEntry.value == entry;
++              final rowBg = isSelected
++                  ? (dark ? const Color(0xFF173632) : const Color(0xFFE7FBF4))
++                  : (dark ? const Color(0xFF262538) : const Color(0xFFF6F7FC));
++              final rowBorder = isSelected || isContext
++                  ? Border.all(
++                      color: dark
++                          ? const Color(0xFF265D55)
++                          : const Color(0xFFB2EEE0),
++                      width: 1.0,
++                    )
++                  : Border.all(
++                      color: dark
++                          ? const Color(0xFF2F2E44)
++                          : const Color(0xFFEEEFF7),
++                      width: 1.0,
++                    );
++              final nameColor = isSelected
++                  ? (dark ? const Color(0xFF5AE3C8) : const Color(0xFF087D74))
++                  : theme.colorScheme.onSurface;
++              final metaColor = isSelected
++                  ? (dark ? const Color(0xFF7BEBD6) : const Color(0xFF0E8F85))
++                  : MyTheme.darkGray;
++              return Container(
+                 decoration: BoxDecoration(
+-                  color: selectedItems.items.contains(entry)
+-                      ? MyTheme.button
+-                      : Theme.of(context).cardColor,
+-                  borderRadius: BorderRadius.all(
+-                    Radius.circular(5.0),
++                  color: rowBg,
++                  borderRadius: const BorderRadius.all(
++                    Radius.circular(10.0),
+                   ),
+-                  border: rightClickEntry.value == entry
+-                      ? Border.all(
+-                          color: MyTheme.button,
+-                          width: 1.0,
+-                        )
+-                      : null,
++                  border: rowBorder,
+                 ),
+                 key: ValueKey(entry.name),
+                 height: kDesktopFileTransferRowHeight,
+-                child: Column(
+-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+-                  children: [
+-                    Expanded(
+-                      child: InkWell(
+-                        child: Row(
+-                          children: [
+-                            GestureDetector(
+-                              child: Obx(
+-                                () => Container(
+-                                    width: _nameColWidth.value,
+-                                    child: Tooltip(
+-                                      waitDuration: Duration(milliseconds: 500),
+-                                      message: entry.name,
+-                                      child: Row(children: [
+-                                        entry.isDrive
+-                                            ? Image(
+-                                                    image: iconHardDrive,
+-                                                    fit: BoxFit.scaleDown,
+-                                                    color: Theme.of(context)
+-                                                        .iconTheme
+-                                                        .color
+-                                                        ?.withOpacity(0.7))
+-                                                .paddingAll(4)
+-                                            : SvgPicture.asset(
+-                                                entry.isFile
+-                                                    ? "assets/file.svg"
+-                                                    : "assets/folder.svg",
+-                                                colorFilter: svgColor(
+-                                                    Theme.of(context)
+-                                                        .tabBarTheme
+-                                                        .labelColor),
+-                                              ),
+-                                        Expanded(
+-                                            child: Text(entry.name.nonBreaking,
+-                                                style: TextStyle(
+-                                                    color: selectedItems.items
+-                                                            .contains(entry)
+-                                                        ? Colors.white
+-                                                        : null),
+-                                                overflow:
+-                                                    TextOverflow.ellipsis))
+-                                      ]),
+-                                    )),
+-                              ),
+-                              onTap: onTap,
+-                              onSecondaryTap: onSecondaryTap,
+-                              onSecondaryTapDown: onSecondaryTapDown,
+-                            ),
+-                            SizedBox(
+-                              width: 2.0,
+-                            ),
+-                            GestureDetector(
+-                              child: Obx(
+-                                () => SizedBox(
+-                                  width: _modifiedColWidth.value,
+-                                  child: Tooltip(
+-                                      waitDuration: Duration(milliseconds: 500),
+-                                      message: lastModifiedStr,
+-                                      child: Text(
+-                                        lastModifiedStr,
+-                                        overflow: TextOverflow.ellipsis,
+-                                        style: TextStyle(
+-                                          fontSize: 12,
+-                                          color: selectedItems.items
+-                                                  .contains(entry)
+-                                              ? Colors.white70
+-                                              : MyTheme.darkGray,
+-                                        ),
+-                                      )),
+-                                ),
+-                              ),
+-                              onTap: onTap,
+-                              onSecondaryTap: onSecondaryTap,
+-                              onSecondaryTapDown: onSecondaryTapDown,
+-                            ),
+-                            // Divider from header.
+-                            SizedBox(
+-                              width: 2.0,
+-                            ),
+-                            Expanded(
+-                              // width: 100,
+-                              child: GestureDetector(
+-                                child: Tooltip(
+-                                  waitDuration: Duration(milliseconds: 500),
+-                                  message: sizeStr,
++                padding: const EdgeInsets.symmetric(horizontal: 10),
++                child: InkWell(
++                  borderRadius: BorderRadius.circular(10.0),
++                  child: Row(
++                    children: [
++                      GestureDetector(
++                        child: Obx(
++                          () => SizedBox(
++                            width: max(40.0, _nameColWidth.value - 12),
++                            child: Tooltip(
++                              waitDuration: const Duration(milliseconds: 500),
++                              message: entry.name,
++                              child: Row(children: [
++                                if (entry.isDrive)
++                                  Icon(Icons.storage_rounded,
++                                      size: 16,
++                                      color: isSelected
++                                          ? nameColor
++                                          : MyTheme.accent)
++                                else if (entry.isFile)
++                                  Icon(Icons.insert_drive_file_outlined,
++                                      size: 16,
++                                      color: isSelected
++                                          ? nameColor
++                                          : MyTheme.darkGray)
++                                else
++                                  Icon(Icons.folder_rounded,
++                                      size: 17,
++                                      color: isSelected
++                                          ? nameColor
++                                          : (dark
++                                              ? const Color(0xFF9E8BFF)
++                                              : const Color(0xFF7C56EC))),
++                                const SizedBox(width: 8),
++                                Expanded(
+                                   child: Text(
+-                                    sizeStr,
+-                                    overflow: TextOverflow.ellipsis,
++                                    entry.name.nonBreaking,
+                                     style: TextStyle(
+-                                        fontSize: 10,
+-                                        color:
+-                                            selectedItems.items.contains(entry)
+-                                                ? Colors.white70
+-                                                : MyTheme.darkGray),
++                                      color: nameColor,
++                                      fontSize: 13,
++                                      fontWeight: isSelected
++                                          ? FontWeight.w600
++                                          : FontWeight.w500,
++                                    ),
++                                    overflow: TextOverflow.ellipsis,
+                                   ),
+                                 ),
+-                                onTap: onTap,
+-                                onSecondaryTap: onSecondaryTap,
+-                                onSecondaryTapDown: onSecondaryTapDown,
++                              ]),
++                            ),
++                          ),
++                        ),
++                        onTap: onTap,
++                        onSecondaryTap: onSecondaryTap,
++                        onSecondaryTapDown: onSecondaryTapDown,
++                      ),
++                      const SizedBox(width: 6.0),
++                      GestureDetector(
++                        child: Obx(
++                          () => SizedBox(
++                            width: _modifiedColWidth.value,
++                            child: Tooltip(
++                              waitDuration: const Duration(milliseconds: 500),
++                              message: lastModifiedStr,
++                              child: Text(
++                                lastModifiedStr,
++                                overflow: TextOverflow.ellipsis,
++                                style: TextStyle(
++                                  fontSize: 11.5,
++                                  color: metaColor,
++                                ),
+                               ),
+                             ),
+-                          ],
++                          ),
+                         ),
++                        onTap: onTap,
++                        onSecondaryTap: onSecondaryTap,
++                        onSecondaryTapDown: onSecondaryTapDown,
+                       ),
+-                    ),
+-                  ],
+-                ))),
++                      const SizedBox(width: 6.0),
++                      Expanded(
++                        child: GestureDetector(
++                          child: Tooltip(
++                            waitDuration: const Duration(milliseconds: 500),
++                            message: sizeStr,
++                            child: Text(
++                              sizeStr.isEmpty && !entry.isFile && !entry.isDrive
++                                  ? translate('Directory')
++                                  : sizeStr,
++                              textAlign: TextAlign.right,
++                              overflow: TextOverflow.ellipsis,
++                              style: TextStyle(
++                                fontSize: 11.5,
++                                fontWeight: FontWeight.w500,
++                                color: metaColor,
++                              ),
++                            ),
++                          ),
++                          onTap: onTap,
++                          onSecondaryTap: onSecondaryTap,
++                          onSecondaryTapDown: onSecondaryTapDown,
++                        ),
++                      ),
++                    ],
++                  ),
++                ),
++              );
++            }),
+           );
+         });
+ 
 diff --git a/flutter/lib/desktop/pages/remote_page.dart b/flutter/lib/desktop/pages/remote_page.dart
-index 15a6ce6..aa974ea 100644
+index 15a6ce6..5d7d080 100644
 --- a/flutter/lib/desktop/pages/remote_page.dart
 +++ b/flutter/lib/desktop/pages/remote_page.dart
 @@ -53,6 +53,7 @@ class RemotePage extends StatefulWidget {
@@ -2714,6 +4594,15 @@ index 15a6ce6..aa974ea 100644
 +          .showLoading(translate('Connecting...'), reachPeer: widget.id, onCancel: closeConnection);
      });
      WakelockManager.enable(_uniqueKey);
+ 
+@@ -707,7 +707,7 @@ class _RemotePageState extends State<RemotePage>
+         /// see override build() in [BlockableOverlay]
+         state: _blockableOverlayState,
+         underlying: Container(
+-          color: Colors.transparent,
++          color: const Color(0xFF151524),
+         ),
+       );
  
 @@ -785,7 +785,7 @@ class _RemotePageState extends State<RemotePage>
                // Use Overlay to enable rebuild every time on menu button click.
@@ -2884,7 +4773,7 @@ index acd46db..0bf2260 100644
 +  }
 +}
 diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
-index eeb51b6..9a2dfed 100644
+index eeb51b6..e778de6 100644
 --- a/flutter/lib/desktop/pages/server_page.dart
 +++ b/flutter/lib/desktop/pages/server_page.dart
 @@ -1,7 +1,10 @@
@@ -2898,10 +4787,15 @@ index eeb51b6..9a2dfed 100644
  
  import 'package:flutter/material.dart';
  import 'package:flutter_hbb/common/widgets/audio_input.dart';
-@@ -367,19 +370,17 @@ Widget buildConnectionCard(Client client) {
-       crossAxisAlignment: CrossAxisAlignment.start,
-       key: ValueKey(client.id),
-       children: [
+@@ -362,26 +365,40 @@ class ConnectionManagerState extends State<ConnectionManager>
+ 
+ Widget buildConnectionCard(Client client) {
+   return Consumer<ServerModel>(
+-    builder: (context, value, child) => Column(
+-      mainAxisAlignment: MainAxisAlignment.start,
+-      crossAxisAlignment: CrossAxisAlignment.start,
+-      key: ValueKey(client.id),
+-      children: [
 -        _CmHeader(client: client),
 -        client.type_() == ClientType.file ||
 -                client.type_() == ClientType.portForward ||
@@ -2915,21 +4809,46 @@ index eeb51b6..9a2dfed 100644
 -            child: _CmControlPanel(client: client),
 -          ),
 -        )
-+        Expanded(child: SingleChildScrollView(child: Column(children: [
-+          _CmHeader(client: client),
-+          if (client.type_() != ClientType.file &&
-+              client.type_() != ClientType.portForward &&
-+              client.type_() != ClientType.terminal && !client.disconnected)
-+            _PrivilegeBoard(client: client),
-+        ]))),
-+        _CmControlPanel(
-+          key: ValueKey((client.id, client.peerId, client.reachPairKey, client.authorized)),
-+          client: client,
+-      ],
+-    ).paddingSymmetric(vertical: 4.0, horizontal: 8.0),
++    builder: (context, value, child) {
++      final theme = Theme.of(context);
++      final dark = theme.brightness == Brightness.dark;
++      return Container(
++        key: ValueKey(client.id),
++        color: dark ? const Color(0xFF1E1D2D) : Colors.white,
++        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
++        child: Column(
++          mainAxisAlignment: MainAxisAlignment.start,
++          crossAxisAlignment: CrossAxisAlignment.start,
++          children: [
++            Expanded(
++              child: SingleChildScrollView(
++                child: Column(
++                  crossAxisAlignment: CrossAxisAlignment.start,
++                  children: [
++                    _CmHeader(client: client),
++                    if (client.type_() != ClientType.file &&
++                        client.type_() != ClientType.portForward &&
++                        client.type_() != ClientType.terminal &&
++                        !client.disconnected)
++                      _PrivilegeBoard(client: client),
++                  ],
++                ),
++              ),
++            ),
++            _CmControlPanel(
++              key: ValueKey((client.id, client.peerId, client.reachPairKey, client.authorized)),
++              client: client,
++            ),
++          ],
 +        ),
-       ],
-     ).paddingSymmetric(vertical: 4.0, horizontal: 8.0),
++      );
++    },
    );
-@@ -455,164 +456,42 @@ class _CmHeaderState extends State<_CmHeader>
+ }
+ 
+@@ -455,164 +472,52 @@ class _CmHeaderState extends State<_CmHeader>
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -3066,14 +4985,24 @@ index eeb51b6..9a2dfed 100644
 +    };
 +    final showAction = client.authorized && !client.disconnected &&
 +        (type == ClientType.file || type == ClientType.remote || type == ClientType.camera);
++    final shortKey = client.reachPairKey.length >= 8
++        ? '${client.reachPairKey.substring(0, 4)} ${client.reachPairKey.substring(4, 8)}'
++        : '';
 +    return ReachSessionIdentity(
-+      state: translate(state), name: client.name, peer: client.peerId, mode: mode,
++      state: translate(state),
++      name: client.name,
++      peer: client.peerId,
++      mode: mode,
++      badge: (!client.authorized && !client.disconnected)
++          ? translate('Confirm on this computer')
++          : null,
++      fingerprint: shortKey.isNotEmpty ? shortKey : null,
 +      elapsed: client.authorized
 +          ? Obx(() => Text(formatDurationToTime(Duration(seconds: _time.value))))
 +          : null,
 +      action: showAction ? IconButton(
 +        tooltip: translate(type == ClientType.file ? 'Transfer file' : 'Chat'),
-+        icon: Icon(type == ClientType.file ? Icons.folder_open : Icons.chat_bubble_outline),
++        icon: Icon(type == ClientType.file ? Icons.folder_open : Icons.chat_bubble_outline, size: 19),
 +        onPressed: () => checkClickTime(client.id, () {
 +          if (type == ClientType.file) {
 +            gFFI.chatModel.toggleCMFilePage();
@@ -3123,7 +5052,7 @@ index eeb51b6..9a2dfed 100644
  class _PrivilegeBoard extends StatefulWidget {
    final Client client;
  
-@@ -623,80 +502,40 @@ class _PrivilegeBoard extends StatefulWidget {
+@@ -623,81 +528,32 @@ class _PrivilegeBoard extends StatefulWidget {
  }
  
  class _PrivilegeBoardState extends State<_PrivilegeBoard> {
@@ -3178,16 +5107,12 @@ index eeb51b6..9a2dfed 100644
      final canModifyPermission =
 -        bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) !=
 -            'N';
-+        bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) != 'N';
-     return Container(
+-    return Container(
 -      width: double.infinity,
 -      height: 160.0,
 -      margin: EdgeInsets.all(5.0),
 -      padding: EdgeInsets.all(5.0),
-+      width: double.infinity, height: 152,
-+      margin: const EdgeInsets.fromLTRB(6, 3, 6, 4),
-+      padding: const EdgeInsets.fromLTRB(9, 7, 9, 6),
-       decoration: BoxDecoration(
+-      decoration: BoxDecoration(
 -        borderRadius: BorderRadius.circular(10.0),
 -        color: Theme.of(context).colorScheme.background,
 -        boxShadow: [
@@ -3198,10 +5123,7 @@ index eeb51b6..9a2dfed 100644
 -            offset: Offset(0, 1.5),
 -          ),
 -        ],
-+        color: Theme.of(context).colorScheme.surface,
-+        border: Border.all(color: Theme.of(context).dividerColor),
-+        borderRadius: BorderRadius.circular(12),
-       ),
+-      ),
 -      child: Column(
 -        crossAxisAlignment: CrossAxisAlignment.center,
 -        children: [
@@ -3216,18 +5138,21 @@ index eeb51b6..9a2dfed 100644
 -              padding: EdgeInsets.symmetric(horizontal: spacing),
 -              mainAxisSpacing: spacing,
 -              crossAxisSpacing: spacing,
-+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-+          Text(translate('Session permissions'),
-+              style: Theme.of(context).textTheme.labelLarge),
-+          const SizedBox(height: 5),
-+          Expanded(child: GridView(
-+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-+                  crossAxisCount: 4, mainAxisExtent: 45, mainAxisSpacing: 4, crossAxisSpacing: 4),
-+              padding: EdgeInsets.zero,
-               children: client.type_() == ClientType.camera
+-              children: client.type_() == ClientType.camera
++        bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) != 'N';
++    return Padding(
++      padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
++      child: GridView(
++        shrinkWrap: true,
++        physics: const NeverScrollableScrollPhysics(),
++        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
++            crossAxisCount: 4, mainAxisExtent: 38, mainAxisSpacing: 8, crossAxisSpacing: 8),
++        padding: EdgeInsets.zero,
++        children: client.type_() == ClientType.camera
                    ? [
                        buildPermissionIcon(
-@@ -711,22 +550,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                         client.audio,
+@@ -711,22 +567,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.audio = enabled;
                            });
                          },
@@ -3251,7 +5176,7 @@ index eeb51b6..9a2dfed 100644
                          canModify: canModifyPermission,
                        ),
                      ]
-@@ -743,7 +567,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -743,7 +584,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.keyboard = enabled;
                            });
                          },
@@ -3260,7 +5185,7 @@ index eeb51b6..9a2dfed 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -758,7 +582,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -758,7 +599,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.clipboard = enabled;
                            });
                          },
@@ -3269,7 +5194,7 @@ index eeb51b6..9a2dfed 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -773,7 +597,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -773,7 +614,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.audio = enabled;
                            });
                          },
@@ -3278,7 +5203,7 @@ index eeb51b6..9a2dfed 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -788,7 +612,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -788,7 +629,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.file = enabled;
                            });
                          },
@@ -3287,7 +5212,7 @@ index eeb51b6..9a2dfed 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -803,22 +627,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -803,22 +644,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.restart = enabled;
                            });
                          },
@@ -3311,7 +5236,7 @@ index eeb51b6..9a2dfed 100644
                          canModify: canModifyPermission,
                        ),
                        // only windows support block input
-@@ -835,7 +644,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -835,7 +661,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                                client.blockInput = enabled;
                              });
                            },
@@ -3320,7 +5245,7 @@ index eeb51b6..9a2dfed 100644
                            canModify: canModifyPermission,
                          ),
                        if (bind.mainSupportedPrivacyModeImpls() != '[]')
-@@ -851,7 +660,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -851,13 +677,10 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                                client.privacyMode = enabled;
                              });
                            },
@@ -3329,7 +5254,13 @@ index eeb51b6..9a2dfed 100644
                            canModify: canModifyPermission,
                          )
                      ],
-@@ -865,18 +674,53 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+-            ),
+-          ),
+-        ],
+       ),
+     );
+   }
+@@ -865,18 +688,53 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
  
  const double buttonBottomMargin = 8;
  
@@ -3390,7 +5321,7 @@ index eeb51b6..9a2dfed 100644
    }
  
    buildAuthorized(BuildContext context) {
-@@ -886,6 +730,7 @@ class _CmControlPanel extends StatelessWidget {
+@@ -886,6 +744,7 @@ class _CmControlPanel extends StatelessWidget {
          model.showElevation &&
          client.type_() == ClientType.remote;
      return Column(
@@ -3398,7 +5329,23 @@ index eeb51b6..9a2dfed 100644
        mainAxisAlignment: MainAxisAlignment.end,
        children: [
          Offstage(
-@@ -1069,68 +914,28 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1038,13 +897,13 @@ class _CmControlPanel extends StatelessWidget {
+           children: [
+             Expanded(
+               child: buildButton(context,
+-                  color: Colors.redAccent,
++                  color: const Color(0xFFDC2626),
+                   onClick: handleDisconnect,
+                   text: 'Disconnect',
+                   icon: Icon(
+                     Icons.link_off_rounded,
+                     color: Colors.white,
+-                    size: 14,
++                    size: 16,
+                   ),
+                   textColor: Colors.white),
+             ),
+@@ -1069,68 +928,28 @@ class _CmControlPanel extends StatelessWidget {
    }
  
    buildUnAuthorized(BuildContext context) {
@@ -3487,6 +5434,41 @@ index eeb51b6..9a2dfed 100644
    }
  
    Widget buildButton(BuildContext context,
+@@ -1147,21 +966,21 @@ class _CmControlPanel extends StatelessWidget {
+     if (icon != null) {
+       textWidget = Text(
+         translate(text),
+-        style: TextStyle(color: textColor),
++        style: TextStyle(color: textColor, fontWeight: FontWeight.w600),
+         textAlign: TextAlign.center,
+       );
+     } else {
+       textWidget = Expanded(
+         child: Text(
+           translate(text),
+-          style: TextStyle(color: textColor),
++          style: TextStyle(color: textColor, fontWeight: FontWeight.w600),
+           textAlign: TextAlign.center,
+         ),
+       );
+     }
+-    final borderRadius = BorderRadius.circular(10.0);
++    final borderRadius = BorderRadius.circular(11.0);
+     final btn = Container(
+-      height: 28,
++      height: 40,
+       decoration: BoxDecoration(
+           color: color, borderRadius: borderRadius, border: border),
+       child: InkWell(
+@@ -1179,7 +998,7 @@ class _CmControlPanel extends StatelessWidget {
+         child: Row(
+           mainAxisAlignment: MainAxisAlignment.center,
+           children: [
+-            Offstage(offstage: icon == null, child: icon).marginOnly(right: 5),
++            Offstage(offstage: icon == null, child: icon).marginOnly(right: 6),
+             textWidget,
+           ],
+         ),
 diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
 index 725be58..f834e95 100644
 --- a/flutter/lib/desktop/widgets/remote_toolbar.dart
@@ -3862,7 +5844,7 @@ index 725be58..f834e95 100644
          width: widget.width ?? _ToolbarTheme.buttonSize,
          height: _ToolbarTheme.buttonSize,
 diff --git a/flutter/lib/desktop/widgets/tabbar_widget.dart b/flutter/lib/desktop/widgets/tabbar_widget.dart
-index 76c9316..2079adc 100644
+index 76c9316..f208bce 100644
 --- a/flutter/lib/desktop/widgets/tabbar_widget.dart
 +++ b/flutter/lib/desktop/widgets/tabbar_widget.dart
 @@ -479,6 +479,12 @@ class _DesktopTabState extends State<DesktopTab>
@@ -4041,6 +6023,53 @@ index 76c9316..2079adc 100644
  }
  
  class TabbarTheme extends ThemeExtension<TabbarTheme> {
+@@ -1471,27 +1530,27 @@ class TabbarTheme extends ThemeExtension<TabbarTheme> {
+ 
+   static const light = TabbarTheme(
+       selectedTabIconColor: MyTheme.accent,
+-      unSelectedTabIconColor: Color.fromARGB(255, 162, 203, 241),
+-      selectedTextColor: Colors.black,
+-      unSelectedTextColor: Color.fromARGB(255, 112, 112, 112),
+-      selectedIconColor: Color.fromARGB(255, 26, 26, 26),
+-      unSelectedIconColor: Color.fromARGB(255, 96, 96, 96),
+-      dividerColor: Color.fromARGB(255, 238, 238, 238),
+-      hoverColor: Colors.white54,
+-      closeHoverColor: Colors.white,
+-      selectedTabBackgroundColor: Colors.white54);
++      unSelectedTabIconColor: Color(0xFFB3AED6),
++      selectedTextColor: Color(0xFF141322),
++      unSelectedTextColor: Color(0xFF6C6880),
++      selectedIconColor: Color(0xFF141322),
++      unSelectedIconColor: Color(0xFF6C6880),
++      dividerColor: Color(0xFFE8E7F2),
++      hoverColor: Color(0x99FFFFFF),
++      closeHoverColor: Color(0xFFFFFFFF),
++      selectedTabBackgroundColor: Color(0xFFFFFFFF));
+ 
+   static const dark = TabbarTheme(
+-      selectedTabIconColor: MyTheme.accent,
+-      unSelectedTabIconColor: Color.fromARGB(255, 30, 65, 98),
+-      selectedTextColor: Colors.white,
+-      unSelectedTextColor: Color.fromARGB(255, 192, 192, 192),
+-      selectedIconColor: Color.fromARGB(255, 192, 192, 192),
+-      unSelectedIconColor: Color.fromARGB(255, 255, 255, 255),
+-      dividerColor: Color.fromARGB(255, 64, 64, 64),
+-      hoverColor: Colors.black26,
+-      closeHoverColor: Colors.black,
+-      selectedTabBackgroundColor: Colors.black26);
++      selectedTabIconColor: Color(0xFF8B74FF),
++      unSelectedTabIconColor: Color(0xFF5D597D),
++      selectedTextColor: Color(0xFFF3F4F8),
++      unSelectedTextColor: Color(0xFFA1A0B5),
++      selectedIconColor: Color(0xFFF3F4F8),
++      unSelectedIconColor: Color(0xFFA1A0B5),
++      dividerColor: Color(0xFF2E2D42),
++      hoverColor: Color(0x662B2A40),
++      closeHoverColor: Color(0xFF2B2A40),
++      selectedTabBackgroundColor: Color(0xFF232234));
+ 
+   @override
+   ThemeExtension<TabbarTheme> copyWith({
 diff --git a/flutter/lib/main.dart b/flutter/lib/main.dart
 index 09250a8..ee605de 100644
 --- a/flutter/lib/main.dart
