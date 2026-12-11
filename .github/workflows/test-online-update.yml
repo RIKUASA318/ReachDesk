@@ -88,6 +88,16 @@ jobs:
       - name: Check for updates from the installed client
         if: inputs.settings-only || inputs.pairing-only
         run: python updater/test_settings_ui.py
+      - name: Save installed Windows home and about previews
+        if: inputs.settings-only || inputs.pairing-only
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: reach-home-about-preview
+          path: |
+            reach-home.png
+            reach-about.png
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Exercise partner input and reconnect to a loopback peer
         if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 9
         run: python updater/test_connection_ui.py

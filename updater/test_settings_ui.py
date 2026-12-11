@@ -74,9 +74,10 @@ def open_update(check_assist=False, *, about=False):
     subprocess.Popen([str(app)])
     if check_assist:
         activate("开始协助")
-        find_label("本机设备码", embedded=True)
+        home = find_label("本机设备码", embedded=True).top_level_parent()
         find_label("复制设备码", embedded=True)
         find_label("连接伙伴设备", embedded=True)
+        home.capture_as_image().save("reach-home.png")
     activate("设置")
     if about:
         find_label("开始协助")
