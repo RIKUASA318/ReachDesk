@@ -22,12 +22,11 @@ def replace_once(rel_path: str, old: str, new: str) -> None:
     target.write_text(content.replace(old, new), encoding="utf-8")
 
 
-# 1. Apply the four strictly disjoint domain patches (zero file overlap).
+# 1. Apply the three strictly disjoint domain patches (zero file overlap).
 for patch_name in (
     "rust-core.patch",
     "flutter-ui.patch",
     "i18n.patch",
-    "msi.patch",
 ):
     subprocess.run(
         ["git", "apply", str(source_dir / "patches" / patch_name)],
@@ -52,7 +51,7 @@ if len(upstream_versions) != 1:
     raise ValueError("Expected one Flutter package version in the pinned upstream source")
 replace_once(pubspec, upstream_versions[0], f"version: {version}+{build}")
 
-# 3. Copy branding assets (runner, tray, Flutter assets, and MSI banners).
+# 3. Copy branding assets (runner, tray, and Flutter assets).
 for target in (
     "flutter/windows/runner/resources/app_icon.ico",
     "flutter/assets/icon.ico",
@@ -62,11 +61,6 @@ for target in (
     copyfile(branding / "ReachLink.ico", root / target)
 for target in ("flutter/assets/icon.png", "flutter/assets/logo.png"):
     copyfile(branding / "ReachLink.png", root / target)
-
-msi_resources = root / "res/msi/Package/Resources"
-msi_resources.mkdir(exist_ok=True)
-for name in ("WixUIDialogBmp.bmp", "WixUIBannerBmp.bmp"):
-    copyfile(branding / name, msi_resources / name)
 
 # 4. Copy standalone YoriDesk Rust & Dart modules and unit tests.
 MODULE_COPIES = (

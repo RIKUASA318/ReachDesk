@@ -1,16 +1,14 @@
-// Modern self-extracting WPF setup wrapper for YoriDesk (Yori 远程).
-// Preserves full Burn/MSI CLI compatibility when invoked with arguments,
-// and presents a single-screen trilingual installer UI when launched interactively.
-using Microsoft.Win32;
+// Unified modern WPF installer & uninstaller for YoriDesk (Yori 远程).
+// Single-layer architecture: embeds app.zip directly (no NSIS / WiX Burn / MSI).
+// Compiled twice:
+//   - ReachDesk.exe      (embeds app.zip + icon.png): full installer & CLI runner
+//   - ReachUninstall.exe (embeds icon.png only):      lightweight modern uninstaller
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
@@ -25,143 +23,128 @@ using System.Windows.Shapes;
 using WinForms = System.Windows.Forms;
 
 internal static class ReachSetup {
-    const string StateKey = @"SOFTWARE\ReachRemote\InstallState\ReachRemote";
-    const string UserKey = @"Software\ReachRemote";
-
-    [DllImport("kernel32.dll")]
-    static extern ushort GetUserDefaultUILanguage();
-
     [STAThread]
     static int Main(string[] args) {
-        if (args != null && args.Length > 0) {
-            return RunHeadless(GetRawArguments());
-        }
         try {
-            var app = new Application();
-            app.ShutdownMode = ShutdownMode.OnMainWindowClose;
-            var window = new SetupWindow();
-            app.MainWindow = window;
-            app.Run(window);
-            return window.ExitCode;
+            bool hasApp = SetupEngine.HasEmbeddedApp();
+            bool quiet = false;
+            bool uninstall = !hasApp;
+            bool applyInstall = false;
+            bool applyUninstall = false;
+            bool uninstallUi = false;
+            string dirArg = null;
+            string langArg = null;
+            string logPath = null;
+            string cleanupTemp = null;
+            bool? desktopOpt = null;
+            bool? startupOpt = null;
+
+            for (int i = 0; i < args.Length; i++) {
+                string a = args[i] ?? "";
+                string low = a.ToLowerInvariant();
+                if (low == "/quiet" || low == "/qn" || low == "/passive" || low == "--quiet" || low == "-q") {
+                    quiet = true;
+                } else if (low == "/norestart" || low == "--norestart") {
+                    // Accepted for Burn/MSI CLI compatibility.
+                } else if (low == "/uninstall" || low == "--uninstall" || low == "/x") {
+                    uninstall = true;
+                } else if (low == "--apply-install") {
+                    applyInstall = true;
+                } else if (low == "--apply-uninstall") {
+                    applyUninstall = true;
+                } else if (low == "--uninstall-ui") {
+                    uninstallUi = true;
+                    uninstall = true;
+                } else if ((low == "/log" || low == "--log") && i + 1 < args.Length) {
+                    logPath = args[++i];
+                } else if (low == "--dir" && i + 1 < args.Length) {
+                    dirArg = args[++i];
+                } else if (low == "--lang" && i + 1 < args.Length) {
+                    langArg = args[++i];
+                } else if (low == "--desktop" && i + 1 < args.Length) {
+                    desktopOpt = args[++i] != "0";
+                } else if (low == "--startup" && i + 1 < args.Length) {
+                    startupOpt = args[++i] != "0";
+                } else if (low == "--cleanup-temp" && i + 1 < args.Length) {
+                    cleanupTemp = args[++i];
+                } else if (low.StartsWith("reachinstallfolder=", StringComparison.Ordinal)) {
+                    dirArg = a.Substring("ReachInstallFolder=".Length).Trim('"');
+                } else if (low.StartsWith("installfolder=", StringComparison.Ordinal)) {
+                    dirArg = a.Substring("INSTALLFOLDER=".Length).Trim('"');
+                }
+            }
+
+            try {
+                // Internal elevated install worker
+                if (applyInstall) {
+                    string targetDir = string.IsNullOrEmpty(dirArg) ? SetupEngine.DefaultInstallDir() : dirArg;
+                    string lang = string.IsNullOrEmpty(langArg) ? SetupEngine.DetectInitialLanguage() : langArg;
+                    bool desktop = desktopOpt.HasValue ? desktopOpt.Value : SetupEngine.ReadInstalledFlag("DesktopShortcut", true);
+                    bool startup = startupOpt.HasValue ? startupOpt.Value : SetupEngine.ReadInstalledFlag("StartupShortcut", true);
+                    return SetupEngine.Install(targetDir, lang, desktop, startup, logPath);
+                }
+
+                // Internal elevated uninstall worker
+                if (applyUninstall) {
+                    return SetupEngine.Uninstall(dirArg, logPath);
+                }
+
+                // Headless CLI mode (/quiet or /passive — used by ReachUpdate.exe and CI)
+                if (quiet) {
+                    if (uninstall) {
+                        string installDir = string.IsNullOrEmpty(dirArg) ? SetupEngine.ReadInstalledValue("InstallLocation") : dirArg;
+                        if (SetupEngine.IsRunningInsideDir(installDir)) {
+                            return SetupEngine.RelaunchUninstallerFromTemp(installDir, true, logPath);
+                        }
+                        if (!SetupEngine.IsAdministrator()) {
+                            string elevArgs = "--apply-uninstall";
+                            if (!string.IsNullOrEmpty(installDir)) elevArgs += " --dir " + SetupEngine.Quote(installDir);
+                            if (!string.IsNullOrEmpty(logPath)) elevArgs += " --log " + SetupEngine.Quote(logPath);
+                            return SetupEngine.RunElevatedSelf(elevArgs);
+                        }
+                        return SetupEngine.Uninstall(installDir, logPath);
+                    } else {
+                        string targetDir = string.IsNullOrEmpty(dirArg) ? SetupEngine.DefaultInstallDir() : dirArg;
+                        string lang = string.IsNullOrEmpty(langArg) ? SetupEngine.DetectInitialLanguage() : langArg;
+                        bool desktop = desktopOpt.HasValue ? desktopOpt.Value : SetupEngine.ReadInstalledFlag("DesktopShortcut", true);
+                        bool startup = startupOpt.HasValue ? startupOpt.Value : SetupEngine.ReadInstalledFlag("StartupShortcut", true);
+                        if (!SetupEngine.IsAdministrator()) {
+                            string elevArgs = "--apply-install --dir " + SetupEngine.Quote(targetDir) +
+                                " --lang " + lang +
+                                " --desktop " + (desktop ? "1" : "0") +
+                                " --startup " + (startup ? "1" : "0");
+                            if (!string.IsNullOrEmpty(logPath)) elevArgs += " --log " + SetupEngine.Quote(logPath);
+                            return SetupEngine.RunElevatedSelf(elevArgs);
+                        }
+                        return SetupEngine.Install(targetDir, lang, desktop, startup, logPath);
+                    }
+                }
+
+                // Interactive uninstall UI: copy self to temp first so installDir isn't locked during deletion
+                if (uninstall && !uninstallUi) {
+                    string installDir = string.IsNullOrEmpty(dirArg) ? SetupEngine.ReadInstalledValue("InstallLocation") : dirArg;
+                    if (SetupEngine.IsRunningInsideDir(installDir)) {
+                        return SetupEngine.RelaunchUninstallerFromTemp(installDir, false, logPath);
+                    }
+                }
+
+                // Launch interactive modern WPF UI (install or uninstall)
+                var app = new Application();
+                app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+                var window = new SetupWindow(uninstall, dirArg);
+                app.MainWindow = window;
+                app.Run(window);
+                return window.ExitCode;
+            } finally {
+                if (!string.IsNullOrEmpty(cleanupTemp)) {
+                    SetupEngine.ScheduleSelfTempCleanup(cleanupTemp);
+                }
+            }
         } catch (Exception ex) {
-            MessageBox.Show(ex.Message, "YoriDesk Setup", MessageBoxButton.OK, MessageBoxImage.Error);
+            try {
+                MessageBox.Show(ex.Message, "YoriDesk Setup", MessageBoxButton.OK, MessageBoxImage.Error);
+            } catch { }
             return 1;
-        }
-    }
-
-    internal static string DetectInitialLanguage() {
-        string stored = ReadInstalledValue("SetupLanguage");
-        if (stored == "zh-cn" || stored == "ja" || stored == "en") return stored;
-        int primary = GetUserDefaultUILanguage() & 0x3ff;
-        if (primary == 4) return "zh-cn";
-        if (primary == 17) return "ja";
-        return "en";
-    }
-
-    internal static string ReadInstalledValue(string name) {
-        try {
-            using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
-            using (var key = machine.OpenSubKey(StateKey)) {
-                return key == null ? null : key.GetValue(name) as string;
-            }
-        } catch {
-            return null;
-        }
-    }
-
-    internal static string DefaultInstallDir(out bool sameVersion) {
-        sameVersion = false;
-        string fallback = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ReachRemote");
-        string existing = ReadInstalledValue("InstallLocation");
-        if (string.IsNullOrEmpty(existing)) return fallback;
-        existing = existing.Trim().TrimEnd('\\');
-        string exe = System.IO.Path.Combine(existing, "ReachRemote.exe");
-        if (!File.Exists(exe)) return fallback;
-        try {
-            string ver = FileVersionInfo.GetVersionInfo(exe).FileVersion ?? "";
-            if (ver == SetupBuild.Version || ver.StartsWith(SetupBuild.Version + ".", StringComparison.Ordinal)) {
-                sameVersion = true;
-            }
-        } catch {
-            // Treat unreadable version as upgradeable.
-        }
-        return existing;
-    }
-
-    internal static void WritePendingLanguage(string lang) {
-        try {
-            using (var key = Registry.CurrentUser.CreateSubKey(UserKey)) {
-                if (key != null) key.SetValue("PendingLanguage", lang, RegistryValueKind.String);
-            }
-        } catch {
-            // Non-fatal: app falls back to system locale if user key is unavailable.
-        }
-    }
-
-    internal static string CreateTempDir() {
-        string dir = System.IO.Path.Combine(
-            System.IO.Path.GetTempPath(), "YoriSetup-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        return dir;
-    }
-
-    internal static void TryDeleteDir(string dir) {
-        if (string.IsNullOrEmpty(dir)) return;
-        try {
-            if (Directory.Exists(dir)) Directory.Delete(dir, true);
-        } catch {
-            // Best-effort cleanup of temp installer payload.
-        }
-    }
-
-    internal static string ExtractEntry(string targetDir, string entryName, string outputName) {
-        string outPath = System.IO.Path.Combine(targetDir, outputName);
-        if (File.Exists(outPath)) return outPath;
-        using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip")) {
-            if (stream == null) throw new InvalidOperationException("Embedded installer payload is missing.");
-            using (var archive = new ZipArchive(stream, ZipArchiveMode.Read)) {
-                ZipArchiveEntry entry = archive.GetEntry(entryName);
-                if (entry == null) throw new InvalidOperationException("Missing payload entry: " + entryName);
-                entry.ExtractToFile(outPath, true);
-            }
-        }
-        return outPath;
-    }
-
-    static string GetRawArguments() {
-        string cmd = Environment.CommandLine ?? "";
-        int i = 0;
-        bool inQuotes = false;
-        while (i < cmd.Length) {
-            char c = cmd[i];
-            if (c == '"') inQuotes = !inQuotes;
-            else if (char.IsWhiteSpace(c) && !inQuotes) break;
-            i++;
-        }
-        return i < cmd.Length ? cmd.Substring(i).Trim() : "";
-    }
-
-    static int RunHeadless(string rawArgs) {
-        string tempDir = null;
-        try {
-            string lang = DetectInitialLanguage();
-            tempDir = CreateTempDir();
-            ExtractEntry(tempDir, "ReachRemote-x64.msi", "ReachRemote-x64.msi");
-            string engine = ExtractEntry(tempDir, "ReachEngine-" + lang + ".exe", "ReachEngine.exe");
-            var info = new ProcessStartInfo(engine, rawArgs) {
-                WorkingDirectory = tempDir,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            using (var process = Process.Start(info)) {
-                process.WaitForExit();
-                return process.ExitCode;
-            }
-        } catch {
-            return 1;
-        } finally {
-            TryDeleteDir(tempDir);
         }
     }
 }
@@ -178,22 +161,28 @@ internal sealed class SetupStrings {
     internal string DesktopShortcut;
     internal string StartupShortcut;
     internal string LicenseText;
-    internal string SameVersionHint;
     internal string BadFolder;
     internal string PreparingTitle;
     internal string PreparingDetail;
     internal string InstallingTitle;
     internal string InstallingDetail;
-    internal string FinishingTitle;
-    internal string FinishingDetail;
     internal string DoneTitle;
-    internal string DoneRebootNote;
     internal string LaunchNow;
     internal string Finish;
     internal string ErrorTitle;
     internal string ErrorGeneric;
     internal string Retry;
     internal string Close;
+
+    // Uninstaller strings
+    internal string UninstallQuestion;
+    internal string UninstallNote;
+    internal string UninstallAction;
+    internal string CancelAction;
+    internal string UninstallingTitle;
+    internal string UninstallingDetail;
+    internal string UninstallDoneTitle;
+    internal string UninstallDoneSubtitle;
 
     internal static SetupStrings For(string lang) {
         if (lang == "zh-cn") {
@@ -209,22 +198,26 @@ internal sealed class SetupStrings {
                 DesktopShortcut = "创建桌面快捷方式",
                 StartupShortcut = "开机自动启动托盘",
                 LicenseText = "已阅读并同意 GNU AGPL v3 开源许可协议",
-                SameVersionHint = "已安装相同版本，将原地修复/更新当前目录。",
                 BadFolder = "请选择本机 NTFS 硬盘上的新文件夹或空文件夹，例如 D:\\ReachRemote。请使用仅管理员能更改程序文件的位置。",
-                PreparingTitle = "正在准备安装文件…",
-                PreparingDetail = "校验目录并解压安装组件，请稍候。",
+                PreparingTitle = "正在准备安装…",
+                PreparingDetail = "校验目录并准备安装环境，请稍候。",
                 InstallingTitle = "正在安装 Yori 远程…",
-                InstallingDetail = "配置系统服务与桌面快捷方式，如有权限提示请点击允许。",
-                FinishingTitle = "即将完成…",
-                FinishingDetail = "正在写入语言偏好并清理临时文件。",
+                InstallingDetail = "写入程序文件、配置后台服务与快捷方式，如有权限提示请点击允许。",
                 DoneTitle = "安装完成",
-                DoneRebootNote = "已完成安装，请重启 Windows 以完成文件替换。",
                 LaunchNow = "立即启动 Yori 远程",
                 Finish = "完成",
-                ErrorTitle = "安装未能完成",
-                ErrorGeneric = "安装程序返回错误代码：",
+                ErrorTitle = "操作未能完成",
+                ErrorGeneric = "程序返回错误代码：",
                 Retry = "返回重试",
-                Close = "关闭"
+                Close = "关闭",
+                UninstallQuestion = "要从这台电脑卸载 YoriDesk 吗？",
+                UninstallNote = "将停止后台服务并移除程序文件与快捷方式。",
+                UninstallAction = "卸载",
+                CancelAction = "取消",
+                UninstallingTitle = "正在卸载 Yori 远程…",
+                UninstallingDetail = "正在停止后台服务并清理程序文件与快捷方式。",
+                UninstallDoneTitle = "卸载完成",
+                UninstallDoneSubtitle = "Yori 远程已从这台电脑移除。"
             };
         }
         if (lang == "ja") {
@@ -240,22 +233,26 @@ internal sealed class SetupStrings {
                 DesktopShortcut = "デスクトップショートカットを作成",
                 StartupShortcut = "サインイン時にトレイで自動起動",
                 LicenseText = "GNU AGPL v3 オープンソースライセンスに同意する",
-                SameVersionHint = "同じバージョンがインストールされているため、現在のフォルダーを更新します。",
                 BadFolder = "ローカルの NTFS ドライブ上の、新しいフォルダーまたは空のフォルダーを選んでください（例 D:\\ReachRemote）。プログラムファイルを管理者だけが変更できる場所を使用してください。",
                 PreparingTitle = "インストールを準備しています…",
-                PreparingDetail = "インストール先を確認し、ファイルを展開しています。",
+                PreparingDetail = "インストール先を確認しています。",
                 InstallingTitle = "YoriDesk をインストールしています…",
-                InstallingDetail = "サービスとショートカットを構成しています。権限の確認が表示されたら許可してください。",
-                FinishingTitle = "まもなく完了します…",
-                FinishingDetail = "言語設定を保存し、一時ファイルを削除しています。",
+                InstallingDetail = "ファイル・サービス・ショートカットを構成しています。権限の確認が表示されたら許可してください。",
                 DoneTitle = "インストール完了",
-                DoneRebootNote = "インストールは完了しました。ファイルの置換を完了するため Windows を再起動してください。",
                 LaunchNow = "YoriDesk を起動",
                 Finish = "完了",
-                ErrorTitle = "インストールを完了できませんでした",
-                ErrorGeneric = "インストーラーの終了コード：",
+                ErrorTitle = "処理を完了できませんでした",
+                ErrorGeneric = "終了コード：",
                 Retry = "やり直す",
-                Close = "閉じる"
+                Close = "閉じる",
+                UninstallQuestion = "このコンピューターから YoriDesk をアンインストールしますか？",
+                UninstallNote = "バックグラウンドサービス、アプリファイル、ショートカットが削除されます。",
+                UninstallAction = "アンインストール",
+                CancelAction = "キャンセル",
+                UninstallingTitle = "YoriDesk をアンインストールしています…",
+                UninstallingDetail = "サービスを停止し、プログラムファイルとショートカットを削除しています。",
+                UninstallDoneTitle = "アンインストールが完了しました",
+                UninstallDoneSubtitle = "YoriDesk はこのコンピューターから削除されました。"
             };
         }
         return new SetupStrings {
@@ -270,22 +267,26 @@ internal sealed class SetupStrings {
             DesktopShortcut = "Create desktop shortcut",
             StartupShortcut = "Start tray automatically at sign-in",
             LicenseText = "I agree to the GNU AGPL v3 open-source license",
-            SameVersionHint = "The same version is already installed; files will be updated in place.",
             BadFolder = "Choose a new or empty folder on a local NTFS drive, such as D:\\ReachRemote. Use a location where only administrators can change program files.",
             PreparingTitle = "Preparing installation…",
-            PreparingDetail = "Validating destination and extracting setup files.",
+            PreparingDetail = "Validating destination folder.",
             InstallingTitle = "Installing YoriDesk…",
-            InstallingDetail = "Setting up background service and shortcuts. Approve UAC if prompted.",
-            FinishingTitle = "Finishing up…",
-            FinishingDetail = "Saving language preference and cleaning up temporary files.",
+            InstallingDetail = "Copying files, starting background service, and creating shortcuts. Approve UAC if prompted.",
             DoneTitle = "Installation Complete",
-            DoneRebootNote = "Installation finished. Restart Windows to finish replacing files.",
             LaunchNow = "Launch YoriDesk",
             Finish = "Finish",
-            ErrorTitle = "Installation did not complete",
-            ErrorGeneric = "Installer exited with code: ",
+            ErrorTitle = "Operation did not complete",
+            ErrorGeneric = "Exited with code: ",
             Retry = "Try Again",
-            Close = "Close"
+            Close = "Close",
+            UninstallQuestion = "Uninstall YoriDesk from this computer?",
+            UninstallNote = "This will stop the background service and remove application files and shortcuts.",
+            UninstallAction = "Uninstall",
+            CancelAction = "Cancel",
+            UninstallingTitle = "Uninstalling YoriDesk…",
+            UninstallingDetail = "Stopping service and removing program files and shortcuts.",
+            UninstallDoneTitle = "Uninstall Successfully Completed",
+            UninstallDoneSubtitle = "YoriDesk has been removed from this computer."
         };
     }
 }
@@ -294,12 +295,11 @@ internal sealed class SetupWindow : Window {
     static readonly string[] LangCodes = new[] { "zh-cn", "ja", "en" };
     static readonly string[] LangLabels = new[] { "简体中文", "日本語", "English" };
 
+    readonly bool uninstallMode;
     string currentLang;
-    bool sameVersion;
     bool optionsExpanded = true;
-    bool installing;
-    string installedPath;
-    bool rebootRequired;
+    bool busy;
+    string targetPath;
     public int ExitCode { get; private set; }
 
     ComboBox langCombo;
@@ -309,6 +309,7 @@ internal sealed class SetupWindow : Window {
     TextBlock subtitleText;
     TextBlock taglineText;
 
+    // Install panels
     StackPanel readyPanel;
     Button installButton;
     Button customToggleButton;
@@ -318,35 +319,48 @@ internal sealed class SetupWindow : Window {
     TextBlock installDirLabel;
     TextBox installDirBox;
     Button browseButton;
-    TextBlock sameVersionHintText;
     TextBlock errorText;
     CheckBox desktopCheck;
     CheckBox startupCheck;
     CheckBox licenseCheck;
 
+    // Uninstall confirm panel
+    StackPanel uninstallPanel;
+    TextBlock uninstallQuestionText;
+    TextBlock uninstallNoteText;
+    TextBlock uninstallPathText;
+    Button uninstallButton;
+    Button cancelUninstallButton;
+
+    // Progress panel (shared)
     StackPanel progressPanel;
     TextBlock progressTitleText;
     TextBlock progressDetailText;
 
+    // Finish panel (install or uninstall)
     StackPanel finishPanel;
     TextBlock doneTitleText;
     TextBlock doneSubtitleText;
     Button launchButton;
     Button finishButton;
 
+    // Error panel (shared)
     StackPanel errorPanel;
     TextBlock errorHeadingText;
     TextBlock errorDetailText;
     Button retryButton;
     Button errorCloseButton;
 
-    internal SetupWindow() {
+    internal SetupWindow(bool isUninstall, string explicitDir) {
+        uninstallMode = isUninstall;
         ExitCode = 0;
-        currentLang = ReachSetup.DetectInitialLanguage();
-        string initialDir = ReachSetup.DefaultInstallDir(out sameVersion);
-        installedPath = initialDir;
+        currentLang = SetupEngine.DetectInitialLanguage();
+        string initialDir = !string.IsNullOrEmpty(explicitDir)
+            ? explicitDir.Trim().TrimEnd('\\')
+            : SetupEngine.DefaultInstallDir();
+        targetPath = initialDir;
 
-        Title = "YoriDesk Setup";
+        Title = uninstallMode ? "YoriDesk Uninstall" : "YoriDesk Setup";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -401,16 +415,32 @@ internal sealed class SetupWindow : Window {
             "    <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center' />" +
             "  </Border>" +
             "  <ControlTemplate.Triggers>" +
-            "    <Trigger Property='IsMouseOver' Value='True'>" +
-            "      <Setter TargetName='Bd' Property='Opacity' Value='0.93' />" +
-            "    </Trigger>" +
-            "    <Trigger Property='IsPressed' Value='True'>" +
-            "      <Setter TargetName='Bd' Property='Opacity' Value='0.84' />" +
-            "    </Trigger>" +
+            "    <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Opacity' Value='0.93' /></Trigger>" +
+            "    <Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Opacity' Value='0.84' /></Trigger>" +
             "    <Trigger Property='IsEnabled' Value='False'>" +
             "      <Setter TargetName='Bd' Property='Background' Value='#CBD5E1' />" +
             "      <Setter TargetName='Bd' Property='Effect' Value='{x:Null}' />" +
             "    </Trigger>" +
+            "  </ControlTemplate.Triggers>" +
+            "</ControlTemplate>");
+
+        var dangerBtnTemplate = ParseTemplate(
+            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>" +
+            "  <Border x:Name='Bd' CornerRadius='21' Padding='26,0'>" +
+            "    <Border.Background>" +
+            "      <LinearGradientBrush StartPoint='0,0' EndPoint='1,0.4'>" +
+            "        <GradientStop Color='#EF4444' Offset='0' />" +
+            "        <GradientStop Color='#DC2626' Offset='1' />" +
+            "      </LinearGradientBrush>" +
+            "    </Border.Background>" +
+            "    <Border.Effect>" +
+            "      <DropShadowEffect Color='#EF4444' BlurRadius='14' ShadowDepth='4' Direction='270' Opacity='0.28' />" +
+            "    </Border.Effect>" +
+            "    <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center' />" +
+            "  </Border>" +
+            "  <ControlTemplate.Triggers>" +
+            "    <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Opacity' Value='0.93' /></Trigger>" +
+            "    <Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Opacity' Value='0.84' /></Trigger>" +
             "  </ControlTemplate.Triggers>" +
             "</ControlTemplate>");
 
@@ -424,18 +454,13 @@ internal sealed class SetupWindow : Window {
             "      <Setter TargetName='Bd' Property='Background' Value='#F8FAFF' />" +
             "      <Setter TargetName='Bd' Property='BorderBrush' Value='#B8C0D9' />" +
             "    </Trigger>" +
-            "    <Trigger Property='IsPressed' Value='True'>" +
-            "      <Setter TargetName='Bd' Property='Background' Value='#EEF2FF' />" +
-            "    </Trigger>" +
-            "    <Trigger Property='IsEnabled' Value='False'>" +
-            "      <Setter TargetName='Bd' Property='Opacity' Value='0.5' />" +
-            "    </Trigger>" +
+            "    <Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Background' Value='#EEF2FF' /></Trigger>" +
             "  </ControlTemplate.Triggers>" +
             "</ControlTemplate>");
 
         var pillSecondaryBtnTemplate = ParseTemplate(
             "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>" +
-            "  <Border x:Name='Bd' CornerRadius='20' Background='#FFFFFF' BorderBrush='#D5DAE8' BorderThickness='1' Padding='24,0'>" +
+            "  <Border x:Name='Bd' CornerRadius='21' Background='#FFFFFF' BorderBrush='#D5DAE8' BorderThickness='1' Padding='24,0'>" +
             "    <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center' />" +
             "  </Border>" +
             "  <ControlTemplate.Triggers>" +
@@ -443,40 +468,28 @@ internal sealed class SetupWindow : Window {
             "      <Setter TargetName='Bd' Property='Background' Value='#F8FAFF' />" +
             "      <Setter TargetName='Bd' Property='BorderBrush' Value='#B8C0D9' />" +
             "    </Trigger>" +
-            "    <Trigger Property='IsPressed' Value='True'>" +
-            "      <Setter TargetName='Bd' Property='Background' Value='#EEF2FF' />" +
-            "    </Trigger>" +
+            "    <Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Background' Value='#EEF2FF' /></Trigger>" +
             "  </ControlTemplate.Triggers>" +
             "</ControlTemplate>");
 
         var chromeBtnTemplate = ParseTemplate(
             "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>" +
-            "  <Border x:Name='Bd' CornerRadius='7' Background='Transparent'>" +
-            "    <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center' />" +
-            "  </Border>" +
+            "  <Border x:Name='Bd' CornerRadius='7' Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center' /></Border>" +
             "  <ControlTemplate.Triggers>" +
-            "    <Trigger Property='IsMouseOver' Value='True'>" +
-            "      <Setter TargetName='Bd' Property='Background' Value='#14000000' />" +
-            "    </Trigger>" +
-            "    <Trigger Property='IsEnabled' Value='False'>" +
-            "      <Setter TargetName='Bd' Property='Opacity' Value='0.35' />" +
-            "    </Trigger>" +
+            "    <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#14000000' /></Trigger>" +
+            "    <Trigger Property='IsEnabled' Value='False'><Setter TargetName='Bd' Property='Opacity' Value='0.35' /></Trigger>" +
             "  </ControlTemplate.Triggers>" +
             "</ControlTemplate>");
 
         var closeBtnTemplate = ParseTemplate(
             "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>" +
-            "  <Border x:Name='Bd' CornerRadius='7' Background='Transparent'>" +
-            "    <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center' />" +
-            "  </Border>" +
+            "  <Border x:Name='Bd' CornerRadius='7' Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center' /></Border>" +
             "  <ControlTemplate.Triggers>" +
             "    <Trigger Property='IsMouseOver' Value='True'>" +
             "      <Setter TargetName='Bd' Property='Background' Value='#FEE2E2' />" +
             "      <Setter Property='Foreground' Value='#DC2626' />" +
             "    </Trigger>" +
-            "    <Trigger Property='IsEnabled' Value='False'>" +
-            "      <Setter TargetName='Bd' Property='Opacity' Value='0.35' />" +
-            "    </Trigger>" +
+            "    <Trigger Property='IsEnabled' Value='False'><Setter TargetName='Bd' Property='Opacity' Value='0.35' /></Trigger>" +
             "  </ControlTemplate.Triggers>" +
             "</ControlTemplate>");
 
@@ -486,13 +499,7 @@ internal sealed class SetupWindow : Window {
             "    <ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center' />" +
             "  </Border>" +
             "  <ControlTemplate.Triggers>" +
-            "    <Trigger Property='IsKeyboardFocused' Value='True'>" +
-            "      <Setter TargetName='Bd' Property='BorderBrush' Value='#635BFF' />" +
-            "    </Trigger>" +
-            "    <Trigger Property='IsEnabled' Value='False'>" +
-            "      <Setter TargetName='Bd' Property='Background' Value='#EEF1F7' />" +
-            "      <Setter Property='Foreground' Value='#6B7280' />" +
-            "    </Trigger>" +
+            "    <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Bd' Property='BorderBrush' Value='#635BFF' /></Trigger>" +
             "  </ControlTemplate.Triggers>" +
             "</ControlTemplate>");
 
@@ -510,12 +517,7 @@ internal sealed class SetupWindow : Window {
             "      <Setter TargetName='Box' Property='BorderBrush' Value='#635BFF' />" +
             "      <Setter TargetName='Mark' Property='Visibility' Value='Visible' />" +
             "    </Trigger>" +
-            "    <Trigger Property='IsMouseOver' Value='True'>" +
-            "      <Setter TargetName='Box' Property='BorderBrush' Value='#635BFF' />" +
-            "    </Trigger>" +
-            "    <Trigger Property='IsEnabled' Value='False'>" +
-            "      <Setter Property='Opacity' Value='0.55' />" +
-            "    </Trigger>" +
+            "    <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Box' Property='BorderBrush' Value='#635BFF' /></Trigger>" +
             "  </ControlTemplate.Triggers>" +
             "</ControlTemplate>");
 
@@ -570,7 +572,6 @@ internal sealed class SetupWindow : Window {
         cardClipGrid.Loaded += (s, e) => { UpdateCardClip(cardClipGrid); };
         cardClipGrid.SizeChanged += (s, e) => { UpdateCardClip(cardClipGrid); };
 
-        // Top subtle purple-to-mint soft aura matching the YoriDesk website
         var topAura = new Border {
             Height = 200,
             VerticalAlignment = VerticalAlignment.Top,
@@ -579,9 +580,9 @@ internal sealed class SetupWindow : Window {
                 StartPoint = new Point(0, 0),
                 EndPoint = new Point(1, 0.35),
                 GradientStops = new GradientStopCollection {
-                    new GradientStop((Color)ColorConverter.ConvertFromString("#ECEBFF"), 0.0),
+                    new GradientStop((Color)ColorConverter.ConvertFromString(uninstallMode ? "#FDEEEB" : "#ECEBFF"), 0.0),
                     new GradientStop((Color)ColorConverter.ConvertFromString("#F7F8FF"), 0.52),
-                    new GradientStop((Color)ColorConverter.ConvertFromString("#E4FBF3"), 1.0)
+                    new GradientStop((Color)ColorConverter.ConvertFromString(uninstallMode ? "#F1EEFF" : "#E4FBF3"), 1.0)
                 }
             },
             OpacityMask = new LinearGradientBrush {
@@ -599,7 +600,7 @@ internal sealed class SetupWindow : Window {
         var rootStack = new StackPanel();
         cardClipGrid.Children.Add(rootStack);
 
-        // Top window bar (drag handle + language selector + minimize + close)
+        // Top window bar
         var topBar = new Grid { Height = 44, Background = Brushes.Transparent };
         topBar.MouseLeftButtonDown += (s, e) => {
             if (e.ChangedButton == MouseButton.Left) DragMove();
@@ -624,13 +625,12 @@ internal sealed class SetupWindow : Window {
         AutomationProperties.SetAutomationId(langCombo, "LanguageCombo");
         AutomationProperties.SetName(langCombo, "Language");
         for (int i = 0; i < LangLabels.Length; i++) {
-            var item = new ComboBoxItem {
+            langCombo.Items.Add(new ComboBoxItem {
                 Content = LangLabels[i],
                 Padding = new Thickness(10, 6, 10, 6),
                 FontSize = 12.5,
                 Cursor = Cursors.Hand
-            };
-            langCombo.Items.Add(item);
+            });
         }
         langCombo.SelectedIndex = Array.IndexOf(LangCodes, currentLang);
         if (langCombo.SelectedIndex < 0) langCombo.SelectedIndex = 2;
@@ -667,7 +667,7 @@ internal sealed class SetupWindow : Window {
         AutomationProperties.SetAutomationId(closeButton, "CloseButton");
         AutomationProperties.SetName(closeButton, "Close");
         closeButton.Click += (s, e) => {
-            if (!installing) Close();
+            if (!busy) Close();
         };
 
         topControls.Children.Add(langCombo);
@@ -676,11 +676,11 @@ internal sealed class SetupWindow : Window {
         topBar.Children.Add(topControls);
         rootStack.Children.Add(topBar);
 
-        // Hero section (icon tile + title/subtitle/tagline)
+        // Hero section
         var heroPanel = new StackPanel {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(32, 10, 32, 24),
+            Margin = new Thickness(32, 10, 32, 22),
             Background = Brushes.Transparent
         };
         heroPanel.MouseLeftButtonDown += (s, e) => {
@@ -741,8 +741,10 @@ internal sealed class SetupWindow : Window {
         heroPanel.Children.Add(heroText);
         rootStack.Children.Add(heroPanel);
 
-        // === STATE 1: READY PANEL ===
-        readyPanel = new StackPanel();
+        // === INSTALL READY PANEL ===
+        readyPanel = new StackPanel {
+            Visibility = uninstallMode ? Visibility.Collapsed : Visibility.Visible
+        };
 
         installButton = new Button {
             Width = 236,
@@ -758,7 +760,6 @@ internal sealed class SetupWindow : Window {
         installButton.Click += (s, e) => { StartInstall(); };
         readyPanel.Children.Add(installButton);
 
-        // Collapsible Custom Options Card
         var optionsCard = new Border {
             Margin = new Thickness(32, 22, 32, 0),
             CornerRadius = new CornerRadius(12),
@@ -826,8 +827,7 @@ internal sealed class SetupWindow : Window {
             FontSize = 12.5,
             Foreground = BrushOf("#111827"),
             VerticalContentAlignment = VerticalAlignment.Center,
-            Template = textBoxTemplate,
-            IsEnabled = !sameVersion
+            Template = textBoxTemplate
         };
         AutomationProperties.SetAutomationId(installDirBox, "InstallDirBox");
         AutomationProperties.SetName(installDirBox, "Install folder");
@@ -843,8 +843,7 @@ internal sealed class SetupWindow : Window {
             FontSize = 12.5,
             Foreground = BrushOf("#374151"),
             Cursor = Cursors.Hand,
-            Template = secondaryBtnTemplate,
-            IsEnabled = !sameVersion
+            Template = secondaryBtnTemplate
         };
         AutomationProperties.SetAutomationId(browseButton, "BrowseButton");
         browseButton.Click += (s, e) => { BrowseForFolder(); };
@@ -854,15 +853,6 @@ internal sealed class SetupWindow : Window {
         dirRow.Children.Add(installDirBox);
         dirRow.Children.Add(browseButton);
         customBody.Children.Add(dirRow);
-
-        sameVersionHintText = new TextBlock {
-            FontSize = 11.5,
-            Foreground = BrushOf("#6B7280"),
-            Margin = new Thickness(0, 6, 0, 0),
-            TextWrapping = TextWrapping.Wrap,
-            Visibility = sameVersion ? Visibility.Visible : Visibility.Collapsed
-        };
-        customBody.Children.Add(sameVersionHintText);
 
         errorText = new TextBlock {
             FontSize = 11.5,
@@ -876,7 +866,7 @@ internal sealed class SetupWindow : Window {
 
         var checksRow = new WrapPanel { Margin = new Thickness(0, 12, 0, 2) };
         desktopCheck = new CheckBox {
-            IsChecked = true,
+            IsChecked = SetupEngine.ReadInstalledFlag("DesktopShortcut", true),
             FontSize = 12.5,
             Foreground = BrushOf("#374151"),
             Cursor = Cursors.Hand,
@@ -886,7 +876,7 @@ internal sealed class SetupWindow : Window {
         AutomationProperties.SetAutomationId(desktopCheck, "DesktopShortcutCheck");
 
         startupCheck = new CheckBox {
-            IsChecked = true,
+            IsChecked = SetupEngine.ReadInstalledFlag("StartupShortcut", true),
             FontSize = 12.5,
             Foreground = BrushOf("#374151"),
             Cursor = Cursors.Hand,
@@ -902,7 +892,6 @@ internal sealed class SetupWindow : Window {
         optionsCard.Child = optionsStack;
         readyPanel.Children.Add(optionsCard);
 
-        // Footer license consent
         licenseCheck = new CheckBox {
             IsChecked = true,
             FontSize = 11.5,
@@ -916,10 +905,91 @@ internal sealed class SetupWindow : Window {
         licenseCheck.Checked += (s, e) => { installButton.IsEnabled = true; };
         licenseCheck.Unchecked += (s, e) => { installButton.IsEnabled = false; };
         readyPanel.Children.Add(licenseCheck);
-
         rootStack.Children.Add(readyPanel);
 
-        // === STATE 2: INSTALLING PANEL ===
+        // === UNINSTALL CONFIRM PANEL ===
+        uninstallPanel = new StackPanel {
+            Margin = new Thickness(32, 0, 32, 26),
+            Visibility = uninstallMode ? Visibility.Visible : Visibility.Collapsed
+        };
+
+        var warnCard = new Border {
+            CornerRadius = new CornerRadius(12),
+            Background = BrushOf("#FFF7F5"),
+            BorderBrush = BrushOf("#FCDDD6"),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(20, 16, 20, 16)
+        };
+        var warnStack = new StackPanel();
+        uninstallQuestionText = new TextBlock {
+            FontSize = 15,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = BrushOf("#111827"),
+            TextWrapping = TextWrapping.Wrap,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Center
+        };
+        AutomationProperties.SetAutomationId(uninstallQuestionText, "UninstallQuestion");
+        uninstallNoteText = new TextBlock {
+            FontSize = 12.5,
+            Foreground = BrushOf("#6B7280"),
+            TextWrapping = TextWrapping.Wrap,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 6, 0, 0)
+        };
+        uninstallPathText = new TextBlock {
+            Text = initialDir,
+            FontSize = 11.5,
+            Foreground = BrushOf("#9CA3AF"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 6, 0, 0)
+        };
+        warnStack.Children.Add(uninstallQuestionText);
+        warnStack.Children.Add(uninstallNoteText);
+        warnStack.Children.Add(uninstallPathText);
+        warnCard.Child = warnStack;
+        uninstallPanel.Children.Add(warnCard);
+
+        var uninstActions = new StackPanel {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 22, 0, 0)
+        };
+        uninstallButton = new Button {
+            Height = 42,
+            MinWidth = 148,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Brushes.White,
+            Cursor = Cursors.Hand,
+            Template = dangerBtnTemplate,
+            Margin = new Thickness(0, 0, 12, 0)
+        };
+        AutomationProperties.SetAutomationId(uninstallButton, "UninstallButton");
+        uninstallButton.Click += (s, e) => { StartUninstall(); };
+
+        cancelUninstallButton = new Button {
+            Height = 42,
+            MinWidth = 116,
+            FontSize = 14,
+            FontWeight = FontWeights.Medium,
+            Foreground = BrushOf("#374151"),
+            Cursor = Cursors.Hand,
+            Template = pillSecondaryBtnTemplate
+        };
+        AutomationProperties.SetAutomationId(cancelUninstallButton, "CancelUninstallButton");
+        cancelUninstallButton.Click += (s, e) => {
+            ExitCode = 0;
+            Close();
+        };
+        uninstActions.Children.Add(uninstallButton);
+        uninstActions.Children.Add(cancelUninstallButton);
+        uninstallPanel.Children.Add(uninstActions);
+        rootStack.Children.Add(uninstallPanel);
+
+        // === PROGRESS PANEL (SHARED) ===
         progressPanel = new StackPanel {
             Margin = new Thickness(40, 12, 40, 36),
             Visibility = Visibility.Collapsed
@@ -956,8 +1026,8 @@ internal sealed class SetupWindow : Window {
                 StartPoint = new Point(0, 0),
                 EndPoint = new Point(1, 0),
                 GradientStops = new GradientStopCollection {
-                    new GradientStop((Color)ColorConverter.ConvertFromString("#5B52F6"), 0.0),
-                    new GradientStop((Color)ColorConverter.ConvertFromString("#00C48C"), 1.0)
+                    new GradientStop((Color)ColorConverter.ConvertFromString(uninstallMode ? "#EF4444" : "#5B52F6"), 0.0),
+                    new GradientStop((Color)ColorConverter.ConvertFromString(uninstallMode ? "#F97316" : "#00C48C"), 1.0)
                 }
             }
         };
@@ -972,7 +1042,7 @@ internal sealed class SetupWindow : Window {
         progressPanel.Children.Add(trackBorder);
         rootStack.Children.Add(progressPanel);
 
-        // === STATE 3: FINISHED PANEL ===
+        // === FINISH PANEL (SHARED) ===
         finishPanel = new StackPanel {
             Margin = new Thickness(36, 4, 36, 28),
             Visibility = Visibility.Collapsed
@@ -999,6 +1069,7 @@ internal sealed class SetupWindow : Window {
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 12, 0, 4)
         };
+        AutomationProperties.SetAutomationId(doneTitleText, "DoneTitle");
         doneSubtitleText = new TextBlock {
             FontSize = 12.5,
             Foreground = BrushOf("#6B7280"),
@@ -1019,32 +1090,31 @@ internal sealed class SetupWindow : Window {
             Foreground = Brushes.White,
             Cursor = Cursors.Hand,
             Template = primaryBtnTemplate,
-            Margin = new Thickness(0, 0, 12, 0)
+            Margin = new Thickness(0, 0, 12, 0),
+            Visibility = uninstallMode ? Visibility.Collapsed : Visibility.Visible
         };
         AutomationProperties.SetAutomationId(launchButton, "LaunchButton");
         launchButton.Click += (s, e) => {
             try {
-                string appExe = System.IO.Path.Combine(installedPath, "ReachRemote.exe");
+                string appExe = System.IO.Path.Combine(targetPath, "ReachRemote.exe");
                 if (File.Exists(appExe)) {
                     Process.Start(new ProcessStartInfo(appExe) {
-                        WorkingDirectory = installedPath,
+                        WorkingDirectory = targetPath,
                         UseShellExecute = true
                     });
                 }
-            } catch {
-                // Ignore launch failure on close.
-            }
+            } catch { }
             ExitCode = 0;
             Close();
         };
         finishButton = new Button {
             Height = 42,
-            MinWidth = 104,
+            MinWidth = 112,
             FontSize = 14,
-            FontWeight = FontWeights.Medium,
-            Foreground = BrushOf("#374151"),
+            FontWeight = uninstallMode ? FontWeights.SemiBold : FontWeights.Medium,
+            Foreground = uninstallMode ? Brushes.White : BrushOf("#374151"),
             Cursor = Cursors.Hand,
-            Template = pillSecondaryBtnTemplate
+            Template = uninstallMode ? primaryBtnTemplate : pillSecondaryBtnTemplate
         };
         AutomationProperties.SetAutomationId(finishButton, "FinishButton");
         finishButton.Click += (s, e) => {
@@ -1059,7 +1129,7 @@ internal sealed class SetupWindow : Window {
         finishPanel.Children.Add(finishActions);
         rootStack.Children.Add(finishPanel);
 
-        // === STATE 4: ERROR PANEL ===
+        // === ERROR PANEL (SHARED) ===
         errorPanel = new StackPanel {
             Margin = new Thickness(36, 4, 36, 28),
             Visibility = Visibility.Collapsed
@@ -1109,7 +1179,7 @@ internal sealed class SetupWindow : Window {
             Margin = new Thickness(0, 0, 12, 0)
         };
         AutomationProperties.SetAutomationId(retryButton, "RetryButton");
-        retryButton.Click += (s, e) => { ShowReadyState(); };
+        retryButton.Click += (s, e) => { ShowInitialState(); };
         errorCloseButton = new Button {
             Height = 40,
             MinWidth = 96,
@@ -1137,7 +1207,7 @@ internal sealed class SetupWindow : Window {
     }
 
     protected override void OnClosing(CancelEventArgs e) {
-        if (installing) {
+        if (busy) {
             e.Cancel = true;
             return;
         }
@@ -1161,16 +1231,24 @@ internal sealed class SetupWindow : Window {
         installDirLabel.Text = s.InstallDirLabel;
         browseButton.Content = s.Browse;
         AutomationProperties.SetName(browseButton, s.Browse);
-        sameVersionHintText.Text = s.SameVersionHint;
         desktopCheck.Content = s.DesktopShortcut;
         startupCheck.Content = s.StartupShortcut;
         licenseCheck.Content = s.LicenseText;
-        doneTitleText.Text = s.DoneTitle;
-        doneSubtitleText.Text = rebootRequired ? s.DoneRebootNote : installedPath;
+
+        uninstallQuestionText.Text = s.UninstallQuestion;
+        uninstallNoteText.Text = s.UninstallNote;
+        uninstallButton.Content = s.UninstallAction;
+        AutomationProperties.SetName(uninstallButton, s.UninstallAction);
+        cancelUninstallButton.Content = s.CancelAction;
+        AutomationProperties.SetName(cancelUninstallButton, s.CancelAction);
+
+        doneTitleText.Text = uninstallMode ? s.UninstallDoneTitle : s.DoneTitle;
+        doneSubtitleText.Text = uninstallMode ? s.UninstallDoneSubtitle : targetPath;
         launchButton.Content = s.LaunchNow;
         AutomationProperties.SetName(launchButton, s.LaunchNow);
         finishButton.Content = s.Finish;
         AutomationProperties.SetName(finishButton, s.Finish);
+
         errorHeadingText.Text = s.ErrorTitle;
         retryButton.Content = s.Retry;
         errorCloseButton.Content = s.Close;
@@ -1189,26 +1267,38 @@ internal sealed class SetupWindow : Window {
         }
     }
 
-    void ShowReadyState() {
-        installing = false;
+    void ShowInitialState() {
+        busy = false;
         langCombo.IsEnabled = true;
         closeButton.IsEnabled = true;
-        readyPanel.Visibility = Visibility.Visible;
+        readyPanel.Visibility = uninstallMode ? Visibility.Collapsed : Visibility.Visible;
+        uninstallPanel.Visibility = uninstallMode ? Visibility.Visible : Visibility.Collapsed;
         progressPanel.Visibility = Visibility.Collapsed;
         finishPanel.Visibility = Visibility.Collapsed;
         errorPanel.Visibility = Visibility.Collapsed;
     }
 
     void StartInstall() {
-        if (installing) return;
-        string targetDir = (installDirBox.Text ?? "").Trim().TrimEnd('\\');
+        if (busy) return;
+        string chosenDir = (installDirBox.Text ?? "").Trim().TrimEnd('\\');
         string lang = currentLang;
         bool desktop = desktopCheck.IsChecked == true;
         bool startup = startupCheck.IsChecked == true;
-        bool keepFolder = sameVersion;
         var s = SetupStrings.For(lang);
 
-        installing = true;
+        // Validate folder synchronously (fast local check) before requesting UAC
+        try {
+            InstallFolder.Check(chosenDir, InstallFolder.RegisteredFolder(), false);
+        } catch {
+            optionsExpanded = true;
+            customBody.Visibility = Visibility.Visible;
+            customChevron.Text = "▾";
+            errorText.Text = s.BadFolder;
+            errorText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        busy = true;
         errorText.Visibility = Visibility.Collapsed;
         langCombo.IsEnabled = false;
         closeButton.IsEnabled = false;
@@ -1216,70 +1306,98 @@ internal sealed class SetupWindow : Window {
         finishPanel.Visibility = Visibility.Collapsed;
         errorPanel.Visibility = Visibility.Collapsed;
         progressPanel.Visibility = Visibility.Visible;
-        progressTitleText.Text = s.PreparingTitle;
-        progressDetailText.Text = s.PreparingDetail;
+        progressTitleText.Text = s.InstallingTitle;
+        progressDetailText.Text = s.InstallingDetail;
 
         var worker = new Thread(() => {
-            string tempDir = null;
             try {
-                tempDir = ReachSetup.CreateTempDir();
-                if (!keepFolder) {
-                    string folderTool = ReachSetup.ExtractEntry(tempDir, "ReachFolder.exe", "ReachFolder.exe");
-                    var checkInfo = new ProcessStartInfo(folderTool, "check \"" + targetDir + "\\.\"") {
-                        WorkingDirectory = tempDir,
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    };
-                    using (var checkProc = Process.Start(checkInfo)) {
-                        checkProc.WaitForExit();
-                        if (checkProc.ExitCode != 0) {
-                            Dispatcher.BeginInvoke((Action)(() => {
-                                ShowReadyState();
-                                optionsExpanded = true;
-                                customBody.Visibility = Visibility.Visible;
-                                customChevron.Text = "▾";
-                                errorText.Text = s.BadFolder;
-                                errorText.Visibility = Visibility.Visible;
-                            }));
-                            return;
-                        }
-                    }
-                }
-
-                ReachSetup.ExtractEntry(tempDir, "ReachRemote-x64.msi", "ReachRemote-x64.msi");
-                string engine = ReachSetup.ExtractEntry(tempDir, "ReachEngine-" + lang + ".exe", "ReachEngine.exe");
-
-                Dispatcher.BeginInvoke((Action)(() => {
-                    progressTitleText.Text = s.InstallingTitle;
-                    progressDetailText.Text = s.InstallingDetail;
-                }));
-
-                string burnArgs = "/quiet /norestart \"ReachDesktopShortcut=" + (desktop ? "1" : "0") +
-                    "\" \"ReachStartupShortcut=" + (startup ? "1" : "0") + "\"";
-                if (!keepFolder) {
-                    burnArgs += " \"ReachInstallFolder=" + targetDir + "\"";
-                }
-
                 int code;
-                var burnInfo = new ProcessStartInfo(engine, burnArgs) {
-                    WorkingDirectory = tempDir,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                };
-                using (var burnProc = Process.Start(burnInfo)) {
-                    burnProc.WaitForExit();
-                    code = burnProc.ExitCode;
+                if (SetupEngine.IsAdministrator()) {
+                    code = SetupEngine.Install(chosenDir, lang, desktop, startup, null);
+                } else {
+                    string elevArgs = "--apply-install --dir " + SetupEngine.Quote(chosenDir) +
+                        " --lang " + lang +
+                        " --desktop " + (desktop ? "1" : "0") +
+                        " --startup " + (startup ? "1" : "0");
+                    code = SetupEngine.RunElevatedSelf(elevArgs);
                 }
 
-                // 1602 = ERROR_INSTALL_USEREXIT, 1223 = ERROR_CANCELLED (user declined UAC)
-                if (code == 1602 || code == 1223) {
-                    Dispatcher.BeginInvoke((Action)(() => { ShowReadyState(); }));
+                if (code == 1223) {
+                    Dispatcher.BeginInvoke((Action)(() => { ShowInitialState(); }));
+                    return;
+                }
+                if (code != 0) {
+                    Dispatcher.BeginInvoke((Action)(() => {
+                        busy = false;
+                        langCombo.IsEnabled = true;
+                        closeButton.IsEnabled = true;
+                        progressPanel.Visibility = Visibility.Collapsed;
+                        errorDetailText.Text = s.ErrorGeneric + code;
+                        errorPanel.Visibility = Visibility.Visible;
+                    }));
                     return;
                 }
 
-                if (code != 0 && code != 3010) {
+                SetupEngine.WritePendingLanguage(lang);
+                Dispatcher.BeginInvoke((Action)(() => {
+                    busy = false;
+                    langCombo.IsEnabled = true;
+                    closeButton.IsEnabled = true;
+                    targetPath = chosenDir;
+                    progressPanel.Visibility = Visibility.Collapsed;
+                    doneTitleText.Text = s.DoneTitle;
+                    doneSubtitleText.Text = targetPath;
+                    finishPanel.Visibility = Visibility.Visible;
+                }));
+            } catch (Exception ex) {
+                Dispatcher.BeginInvoke((Action)(() => {
+                    busy = false;
+                    langCombo.IsEnabled = true;
+                    closeButton.IsEnabled = true;
+                    progressPanel.Visibility = Visibility.Collapsed;
+                    errorDetailText.Text = ex.Message;
+                    errorPanel.Visibility = Visibility.Visible;
+                }));
+            }
+        });
+        worker.IsBackground = true;
+        worker.SetApartmentState(ApartmentState.STA);
+        worker.Start();
+    }
+
+    void StartUninstall() {
+        if (busy) return;
+        string lang = currentLang;
+        string removeDir = targetPath;
+        var s = SetupStrings.For(lang);
+
+        busy = true;
+        langCombo.IsEnabled = false;
+        closeButton.IsEnabled = false;
+        uninstallPanel.Visibility = Visibility.Collapsed;
+        finishPanel.Visibility = Visibility.Collapsed;
+        errorPanel.Visibility = Visibility.Collapsed;
+        progressPanel.Visibility = Visibility.Visible;
+        progressTitleText.Text = s.UninstallingTitle;
+        progressDetailText.Text = s.UninstallingDetail;
+
+        var worker = new Thread(() => {
+            try {
+                int code;
+                if (SetupEngine.IsAdministrator()) {
+                    code = SetupEngine.Uninstall(removeDir, null);
+                } else {
+                    string elevArgs = "--apply-uninstall --dir " + SetupEngine.Quote(removeDir);
+                    code = SetupEngine.RunElevatedSelf(elevArgs);
+                }
+
+                if (code == 1223) {
+                    Dispatcher.BeginInvoke((Action)(() => { ShowInitialState(); }));
+                    return;
+                }
+                if (code != 0) {
                     Dispatcher.BeginInvoke((Action)(() => {
-                        installing = false;
+                        busy = false;
                         langCombo.IsEnabled = true;
                         closeButton.IsEnabled = true;
                         progressPanel.Visibility = Visibility.Collapsed;
@@ -1290,38 +1408,23 @@ internal sealed class SetupWindow : Window {
                 }
 
                 Dispatcher.BeginInvoke((Action)(() => {
-                    progressTitleText.Text = s.FinishingTitle;
-                    progressDetailText.Text = s.FinishingDetail;
-                }));
-
-                ReachSetup.WritePendingLanguage(lang);
-                string finalDir = ReachSetup.ReadInstalledValue("InstallLocation");
-                if (!string.IsNullOrEmpty(finalDir)) {
-                    targetDir = finalDir.Trim().TrimEnd('\\');
-                }
-
-                Dispatcher.BeginInvoke((Action)(() => {
-                    installing = false;
+                    busy = false;
                     langCombo.IsEnabled = true;
                     closeButton.IsEnabled = true;
-                    installedPath = targetDir;
-                    rebootRequired = (code == 3010);
                     progressPanel.Visibility = Visibility.Collapsed;
-                    doneTitleText.Text = s.DoneTitle;
-                    doneSubtitleText.Text = rebootRequired ? s.DoneRebootNote : installedPath;
+                    doneTitleText.Text = s.UninstallDoneTitle;
+                    doneSubtitleText.Text = s.UninstallDoneSubtitle;
                     finishPanel.Visibility = Visibility.Visible;
                 }));
             } catch (Exception ex) {
                 Dispatcher.BeginInvoke((Action)(() => {
-                    installing = false;
+                    busy = false;
                     langCombo.IsEnabled = true;
                     closeButton.IsEnabled = true;
                     progressPanel.Visibility = Visibility.Collapsed;
                     errorDetailText.Text = ex.Message;
                     errorPanel.Visibility = Visibility.Visible;
                 }));
-            } finally {
-                ReachSetup.TryDeleteDir(tempDir);
             }
         });
         worker.IsBackground = true;

@@ -52,14 +52,14 @@ internal static class InstallFolder {
         }
     }
 
-    static string RegisteredFolder() {
+    internal static string RegisteredFolder() {
         using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
         using (var key = machine.OpenSubKey(StateKey))
             return key == null ? null : key.GetValue("InstallLocation") as string;
     }
 
-    static void Check(string path, string registered, bool create) {
-        // MSI directory properties end in a backslash. The caller appends a dot inside the quotes.
+    internal static void Check(string path, string registered, bool create) {
+        // Normalize optional trailing "\." or "\".
         if (path.EndsWith(@"\.", StringComparison.Ordinal)) path = path.Substring(0, path.Length - 1);
         path = path.TrimEnd('\\');
         if (path.Length < 4 || path[1] != ':' || path[2] != '\\' ||
@@ -86,19 +86,6 @@ internal static class InstallFolder {
             if (leaf && !String.Equals(path, (registered ?? "").TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) &&
                 dir.EnumerateFileSystemInfos().Any())
                 throw new IOException("Choose an empty application directory.");
-        }
-    }
-
-    static int Main(string[] args) {
-        try {
-            if (args.Length == 2 && args[0] == "check") Check(args[1], RegisteredFolder(), false);
-            else if (args.Length == 3 && args[0] == "prepare")
-                Check(args[1], args[2].Substring(0, args[2].Length - 1), true);
-            else return 2;
-            return 0;
-        } catch (Exception e) {
-            Console.Error.WriteLine(e.Message);
-            return 1;
         }
     }
 }

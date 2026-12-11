@@ -1,0 +1,640 @@
+// Single-layer Windows installation and uninstallation engine for YoriDesk (Yori 远程).
+// Replaces WiX Burn + MSI with direct extraction, service management, firewall rules,
+// shortcuts, Uninstall registration, and seamless legacy MSI/Burn migration.
+using Microsoft.Win32;
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Threading;
+
+internal static class SetupEngine {
+    internal const string StateKey = @"SOFTWARE\ReachRemote\InstallState\ReachRemote";
+    internal const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ReachRemote";
+    internal const string UserKey = @"Software\ReachRemote";
+    internal const string ServiceName = "ReachRemote";
+    const string FirewallRuleName = "YoriDesk Service";
+    const string LegacyFirewallRuleName = "ReachRemote Service";
+    const string StartupLinkName = "ReachRemote Tray.lnk";
+
+    [DllImport("kernel32.dll")]
+    static extern ushort GetUserDefaultUILanguage();
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool MoveFileEx(string lpExistingFileName, string lpNewFileName, int dwFlags);
+    const int MOVEFILE_DELAY_UNTIL_REBOOT = 0x4;
+
+    internal static bool HasEmbeddedApp() {
+        return Assembly.GetExecutingAssembly().GetManifestResourceInfo("app.zip") != null;
+    }
+
+    internal static bool IsAdministrator() {
+        try {
+            using (var identity = WindowsIdentity.GetCurrent()) {
+                return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+            }
+        } catch {
+            return false;
+        }
+    }
+
+    internal static string DetectInitialLanguage() {
+        string stored = ReadInstalledValue("SetupLanguage");
+        if (stored == "zh-cn" || stored == "ja" || stored == "en") return stored;
+        int primary = GetUserDefaultUILanguage() & 0x3ff;
+        if (primary == 4) return "zh-cn";
+        if (primary == 17) return "ja";
+        return "en";
+    }
+
+    internal static string ReadInstalledValue(string name) {
+        try {
+            using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (var key = machine.OpenSubKey(StateKey)) {
+                return key == null ? null : key.GetValue(name) as string;
+            }
+        } catch {
+            return null;
+        }
+    }
+
+    internal static bool ReadInstalledFlag(string name, bool fallback) {
+        string val = ReadInstalledValue(name);
+        if (val == "0") return false;
+        if (val == "1") return true;
+        return fallback;
+    }
+
+    internal static string DefaultInstallDir() {
+        string fallback = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ReachRemote");
+        string existing = ReadInstalledValue("InstallLocation");
+        if (string.IsNullOrEmpty(existing)) return fallback;
+        existing = existing.Trim().TrimEnd('\\');
+        if (!File.Exists(Path.Combine(existing, "ReachRemote.exe"))) return fallback;
+        return existing;
+    }
+
+    internal static void WritePendingLanguage(string lang) {
+        try {
+            using (var key = Registry.CurrentUser.CreateSubKey(UserKey)) {
+                if (key != null) key.SetValue("PendingLanguage", lang, RegistryValueKind.String);
+            }
+        } catch {
+            // Non-fatal: app falls back to system locale if user key is unavailable.
+        }
+    }
+
+    internal static int RunElevatedSelf(string arguments) {
+        try {
+            string self = Assembly.GetExecutingAssembly().Location;
+            var info = new ProcessStartInfo(self, arguments) {
+                UseShellExecute = true,
+                Verb = "runas"
+            };
+            using (var proc = Process.Start(info)) {
+                proc.WaitForExit();
+                return proc.ExitCode;
+            }
+        } catch (System.ComponentModel.Win32Exception ex) {
+            if (ex.NativeErrorCode == 1223) return 1223;
+            throw;
+        }
+    }
+
+    internal static bool IsRunningInsideDir(string dir) {
+        if (string.IsNullOrEmpty(dir)) return false;
+        try {
+            string self = Path.GetFullPath(Assembly.GetExecutingAssembly().Location);
+            string normDir = Path.GetFullPath(dir.Trim().TrimEnd('\\')) + "\\";
+            return self.StartsWith(normDir, StringComparison.OrdinalIgnoreCase);
+        } catch {
+            return false;
+        }
+    }
+
+    internal static int RelaunchUninstallerFromTemp(string installDir, bool quiet, string logPath) {
+        string tempDir = Path.Combine(Path.GetTempPath(), "YoriUninstall-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        string tempExe = Path.Combine(tempDir, "ReachUninstall.exe");
+        File.Copy(Assembly.GetExecutingAssembly().Location, tempExe, true);
+
+        string args = quiet ? "--apply-uninstall" : "--uninstall-ui";
+        if (!string.IsNullOrEmpty(installDir)) {
+            args += " --dir " + Quote(installDir);
+        }
+        if (!string.IsNullOrEmpty(logPath)) {
+            args += " --log " + Quote(logPath);
+        }
+        args += " --cleanup-temp " + Quote(tempDir);
+
+        var info = new ProcessStartInfo(tempExe, args) {
+            WorkingDirectory = tempDir,
+            UseShellExecute = quiet && !IsAdministrator(),
+            CreateNoWindow = quiet
+        };
+        if (quiet && !IsAdministrator()) {
+            info.Verb = "runas";
+        }
+        try {
+            var proc = Process.Start(info);
+            if (quiet) {
+                using (proc) {
+                    proc.WaitForExit();
+                    return proc.ExitCode;
+                }
+            }
+            return 0;
+        } catch (System.ComponentModel.Win32Exception ex) {
+            if (ex.NativeErrorCode == 1223) return 1223;
+            throw;
+        }
+    }
+
+    internal static void ScheduleSelfTempCleanup(string tempDir) {
+        if (string.IsNullOrEmpty(tempDir)) return;
+        try {
+            var info = new ProcessStartInfo("cmd.exe",
+                "/c ping 127.0.0.1 -n 3 >nul & rmdir /s /q " + Quote(tempDir)) {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+            Process.Start(info);
+        } catch {
+            // Best-effort cleanup of temp uninstaller copy.
+        }
+    }
+
+    internal static string Quote(string value) {
+        if (value == null) return "\"\"";
+        return "\"" + value.TrimEnd('\\') + "\"";
+    }
+
+    static void Log(string logPath, string message) {
+        if (string.IsNullOrEmpty(logPath)) return;
+        try {
+            File.AppendAllText(logPath,
+                DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ ") + message + Environment.NewLine);
+        } catch {
+            // Ignore logging I/O issues.
+        }
+    }
+
+    static int RunTool(string fileName, string arguments, int timeoutMs) {
+        try {
+            var info = new ProcessStartInfo(fileName, arguments) {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using (var proc = Process.Start(info)) {
+                if (!proc.WaitForExit(timeoutMs)) {
+                    try { proc.Kill(); } catch { }
+                    return -1;
+                }
+                return proc.ExitCode;
+            }
+        } catch {
+            return -1;
+        }
+    }
+
+    static string RunToolCapture(string fileName, string arguments, int timeoutMs) {
+        try {
+            var info = new ProcessStartInfo(fileName, arguments) {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using (var proc = Process.Start(info)) {
+                string output = proc.StandardOutput.ReadToEnd();
+                if (!proc.WaitForExit(timeoutMs)) {
+                    try { proc.Kill(); } catch { }
+                }
+                return output ?? "";
+            }
+        } catch {
+            return "";
+        }
+    }
+
+    static void StopService(bool deleteAfterStop, string logPath) {
+        string sc = Path.Combine(Environment.SystemDirectory, "sc.exe");
+        string state = RunToolCapture(sc, "query " + ServiceName, 5000);
+        if (state.IndexOf("1060", StringComparison.Ordinal) >= 0 || string.IsNullOrEmpty(state)) {
+            return;
+        }
+        Log(logPath, "Stopping service " + ServiceName);
+        RunTool(sc, "stop " + ServiceName, 10000);
+        for (int i = 0; i < 24; i++) {
+            string cur = RunToolCapture(sc, "query " + ServiceName, 3000);
+            if (cur.IndexOf("STOPPED", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                cur.IndexOf("1060", StringComparison.Ordinal) >= 0) {
+                break;
+            }
+            Thread.Sleep(500);
+        }
+        if (deleteAfterStop) {
+            Log(logPath, "Deleting service " + ServiceName);
+            RunTool(sc, "delete " + ServiceName, 10000);
+            for (int i = 0; i < 12; i++) {
+                string cur = RunToolCapture(sc, "query " + ServiceName, 3000);
+                if (cur.IndexOf("1060", StringComparison.Ordinal) >= 0) break;
+                Thread.Sleep(350);
+            }
+        }
+    }
+
+    static void TerminateAppProcesses(string installDir, bool includeUpdater, string logPath) {
+        int myPid = Process.GetCurrentProcess().Id;
+        string[] names = includeUpdater
+            ? new[] { "ReachRemote", "RuntimeBroker_rustdesk", "ReachPairing", "ReachUpdate" }
+            : new[] { "ReachRemote", "RuntimeBroker_rustdesk", "ReachPairing" };
+        for (int n = 0; n < names.Length; n++) {
+            Process[] procs;
+            try { procs = Process.GetProcessesByName(names[n]); } catch { continue; }
+            for (int i = 0; i < procs.Length; i++) {
+                var p = procs[i];
+                try {
+                    if (p.Id == myPid) continue;
+                    // For ReachUpdate/ReachPairing only kill those inside installDir
+                    if (n >= 2 && !string.IsNullOrEmpty(installDir)) {
+                        try {
+                            string exe = p.MainModule == null ? "" : (p.MainModule.FileName ?? "");
+                            if (!exe.StartsWith(installDir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) continue;
+                        } catch { continue; }
+                    }
+                    Log(logPath, "Stopping process " + p.ProcessName + " (" + p.Id + ")");
+                    p.Kill();
+                    p.WaitForExit(5000);
+                } catch {
+                    // Process may have exited already.
+                } finally {
+                    p.Dispose();
+                }
+            }
+        }
+    }
+
+    static string FindBurnCachePath(Guid bundleGuid) {
+        string keyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + bundleGuid.ToString("B");
+        RegistryView[] views = new[] { RegistryView.Registry64, RegistryView.Registry32 };
+        for (int i = 0; i < views.Length; i++) {
+            try {
+                using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, views[i]))
+                using (var key = machine.OpenSubKey(keyPath)) {
+                    string cachePath = key == null ? null : key.GetValue("BundleCachePath") as string;
+                    if (!string.IsNullOrEmpty(cachePath) && File.Exists(cachePath)) return cachePath;
+                }
+            } catch { }
+        }
+        return null;
+    }
+
+    static void UninstallLegacyMsiIfPresent(string logPath) {
+        try {
+            string bundleId = ReadInstalledValue("BundleId");
+            string msiCode = ReadInstalledValue("MsiProductCode");
+            if (string.IsNullOrEmpty(bundleId) && string.IsNullOrEmpty(msiCode)) return;
+
+            Guid id;
+            if (!string.IsNullOrEmpty(bundleId) && Guid.TryParse(bundleId, out id)) {
+                string cachePath = FindBurnCachePath(id);
+                if (!string.IsNullOrEmpty(cachePath)) {
+                    Log(logPath, "Migrating legacy Burn bundle: " + cachePath);
+                    RunTool(cachePath, "/uninstall /quiet /norestart", 180000);
+                    return;
+                }
+            }
+            if (!string.IsNullOrEmpty(msiCode) && Guid.TryParse(msiCode, out id)) {
+                Log(logPath, "Migrating legacy MSI product: " + id.ToString("B"));
+                string msiexec = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
+                RunTool(msiexec, "/x " + id.ToString("B") + " /qn /norestart", 180000);
+            }
+        } catch (Exception ex) {
+            Log(logPath, "Legacy migration warning: " + ex.Message);
+        }
+    }
+
+    static void CleanupStaleReplacedFiles(string dir) {
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
+        try {
+            string[] stale = Directory.GetFiles(dir, "*.old.*", SearchOption.AllDirectories);
+            for (int i = 0; i < stale.Length; i++) {
+                TryDeleteFile(stale[i]);
+            }
+        } catch { }
+    }
+
+    static void TryDeleteDirectoryWithRetries(string dir, string logPath) {
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
+        for (int attempt = 0; attempt < 10; attempt++) {
+            try {
+                Directory.Delete(dir, true);
+                Log(logPath, "Removed directory: " + dir);
+                return;
+            } catch {
+                Thread.Sleep(400);
+            }
+        }
+        Log(logPath, "Warning: could not fully delete directory: " + dir);
+    }
+
+    static long ExtractAppPayload(string targetDir, string logPath) {
+        long totalBytes = 0;
+        string fullRoot = Path.GetFullPath(targetDir).TrimEnd('\\') + "\\";
+        using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.zip")) {
+            if (stream == null) throw new InvalidOperationException("Embedded application payload (app.zip) is missing.");
+            using (var archive = new ZipArchive(stream, ZipArchiveMode.Read)) {
+                foreach (ZipArchiveEntry entry in archive.Entries) {
+                    string rel = entry.FullName.Replace('/', '\\').TrimStart('\\');
+                    if (string.IsNullOrEmpty(rel)) continue;
+                    string dest = Path.GetFullPath(Path.Combine(fullRoot, rel));
+                    if (!dest.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase)) {
+                        throw new IOException("Invalid archive entry path: " + entry.FullName);
+                    }
+                    if (rel.EndsWith("\\", StringComparison.Ordinal) || string.IsNullOrEmpty(entry.Name)) {
+                        Directory.CreateDirectory(dest);
+                        continue;
+                    }
+                    string parent = Path.GetDirectoryName(dest);
+                    if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                    bool extracted = false;
+                    for (int retry = 0; retry < 5; retry++) {
+                        try {
+                            entry.ExtractToFile(dest, true);
+                            extracted = true;
+                            break;
+                        } catch (Exception ex) {
+                            if (!(ex is IOException) && !(ex is UnauthorizedAccessException)) throw;
+                            // Windows allows renaming an in-use executable (e.g. ReachUpdate.exe during online upgrade)
+                            // so the new binary lands immediately without killing the caller or requiring a reboot.
+                            if (retry >= 1 && File.Exists(dest)) {
+                                string stale = dest + ".old." + Guid.NewGuid().ToString("N").Substring(0, 8);
+                                try {
+                                    File.Move(dest, stale);
+                                    MoveFileEx(stale, null, MOVEFILE_DELAY_UNTIL_REBOOT);
+                                    entry.ExtractToFile(dest, true);
+                                    Log(logPath, "Replaced in-use file via rename: " + rel);
+                                    extracted = true;
+                                    break;
+                                } catch {
+                                    // Fall through to retry wait.
+                                }
+                            }
+                            if (retry == 4) throw;
+                            Thread.Sleep(350);
+                        }
+                    }
+                    if (!extracted) throw new IOException("Failed to extract " + rel);
+                    totalBytes += entry.Length;
+                }
+            }
+        }
+        Log(logPath, "Extracted app payload (" + totalBytes + " bytes) to " + targetDir);
+        return totalBytes;
+    }
+
+    static void ConfigureAndStartService(string exePath, string logPath) {
+        string sc = Path.Combine(Environment.SystemDirectory, "sc.exe");
+        string binArg = "\\\"" + exePath + "\\\" --service";
+        string query = RunToolCapture(sc, "query " + ServiceName, 5000);
+        if (query.IndexOf("1060", StringComparison.Ordinal) >= 0 || string.IsNullOrEmpty(query)) {
+            int rc = RunTool(sc, "create " + ServiceName + " binPath= \"" + binArg + "\" start= auto DisplayName= \"YoriDesk Service\"", 15000);
+            Log(logPath, "sc create exit=" + rc);
+        } else {
+            int rc = RunTool(sc, "config " + ServiceName + " binPath= \"" + binArg + "\" start= auto DisplayName= \"YoriDesk Service\"", 15000);
+            Log(logPath, "sc config exit=" + rc);
+        }
+        RunTool(sc, "description " + ServiceName + " \"YoriDesk Remote Desktop Service\"", 10000);
+        RunTool(sc, "failure " + ServiceName + " reset= 86400 actions= restart/5000/restart/5000/restart/5000", 10000);
+        int startRc = RunTool(sc, "start " + ServiceName, 15000);
+        Log(logPath, "sc start exit=" + startRc);
+
+        // Allow SendSAS (Ctrl+Alt+Del) from the background service.
+        try {
+            using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (var key = machine.CreateSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System")) {
+                if (key != null) key.SetValue("SoftwareSASGeneration", 3, RegistryValueKind.DWord);
+            }
+        } catch {
+            // Non-fatal if group policy locks this key.
+        }
+    }
+
+    static void UpdateFirewallRules(string exePath, bool add, string logPath) {
+        string netsh = Path.Combine(Environment.SystemDirectory, "netsh.exe");
+        RunTool(netsh, "advfirewall firewall delete rule name=\"" + FirewallRuleName + "\"", 10000);
+        RunTool(netsh, "advfirewall firewall delete rule name=\"" + LegacyFirewallRuleName + "\"", 10000);
+        if (!add) return;
+        RunTool(netsh, "advfirewall firewall add rule name=\"" + FirewallRuleName + "\" dir=in action=allow program=" + Quote(exePath) + " enable=yes profile=any", 10000);
+        RunTool(netsh, "advfirewall firewall add rule name=\"" + FirewallRuleName + "\" dir=out action=allow program=" + Quote(exePath) + " enable=yes profile=any", 10000);
+        Log(logPath, "Configured firewall rules for " + exePath);
+    }
+
+    static void CreateShortcut(string shortcutPath, string targetPath, string arguments,
+        string workingDirectory, string iconLocation, string description) {
+        string dir = Path.GetDirectoryName(shortcutPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+        object shell = Activator.CreateInstance(shellType);
+        object shortcut = null;
+        try {
+            shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { shortcutPath });
+            Type scType = shortcut.GetType();
+            scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath });
+            if (!string.IsNullOrEmpty(arguments))
+                scType.InvokeMember("Arguments", BindingFlags.SetProperty, null, shortcut, new object[] { arguments });
+            if (!string.IsNullOrEmpty(workingDirectory))
+                scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { workingDirectory });
+            if (!string.IsNullOrEmpty(iconLocation))
+                scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { iconLocation });
+            if (!string.IsNullOrEmpty(description))
+                scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { description });
+            scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+        } finally {
+            if (shortcut != null) Marshal.FinalReleaseComObject(shortcut);
+            if (shell != null) Marshal.FinalReleaseComObject(shell);
+        }
+    }
+
+    static void TryDeleteFile(string path) {
+        try {
+            if (File.Exists(path)) File.Delete(path);
+        } catch { }
+    }
+
+    static void RemoveShortcuts(string logPath) {
+        string commonPrograms = Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms);
+        TryDeleteDirectoryWithRetries(Path.Combine(commonPrograms, "YoriDesk"), logPath);
+        TryDeleteDirectoryWithRetries(Path.Combine(commonPrograms, "ReachDesk"), logPath);
+
+        string publicDesktop = Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
+        string[] desktopLinks = new[] { "YoriDesk.lnk", "Yori 远程.lnk", "ReachDesk.lnk", "Reach 远程.lnk" };
+        for (int i = 0; i < desktopLinks.Length; i++) {
+            TryDeleteFile(Path.Combine(publicDesktop, desktopLinks[i]));
+        }
+
+        string commonStartup = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup);
+        TryDeleteFile(Path.Combine(commonStartup, StartupLinkName));
+        TryDeleteFile(Path.Combine(commonStartup, "RustDesk Tray.lnk"));
+    }
+
+    static void CreateShortcuts(string targetDir, string lang, bool desktopShortcut, bool startupShortcut, string logPath) {
+        RemoveShortcuts(logPath);
+        string appExe = Path.Combine(targetDir, "ReachRemote.exe");
+        string updateExe = Path.Combine(targetDir, "ReachUpdate.exe");
+        string uninstallExe = Path.Combine(targetDir, "ReachUninstall.exe");
+        string iconLoc = appExe + ",0";
+
+        string startDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "YoriDesk");
+        CreateShortcut(Path.Combine(startDir, "YoriDesk.lnk"), appExe, "", targetDir, iconLoc, "YoriDesk");
+        CreateShortcut(Path.Combine(startDir, "Uninstall YoriDesk.lnk"), uninstallExe, "--uninstall", targetDir, iconLoc, "Uninstall YoriDesk");
+
+        if (desktopShortcut) {
+            string publicDesktop = Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
+            string linkName = lang == "zh-cn" ? "Yori 远程.lnk" : "YoriDesk.lnk";
+            CreateShortcut(Path.Combine(publicDesktop, linkName), appExe, "", targetDir, iconLoc, "YoriDesk");
+        }
+
+        if (startupShortcut) {
+            string commonStartup = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup);
+            CreateShortcut(Path.Combine(commonStartup, StartupLinkName), updateExe, "--tray-startup login", targetDir, iconLoc, "YoriDesk");
+        }
+        Log(logPath, "Created shortcuts (lang=" + lang + ", desktop=" + desktopShortcut + ", startup=" + startupShortcut + ")");
+    }
+
+    static void WriteRegistry(string targetDir, string lang, bool desktopShortcut, bool startupShortcut, long installedBytes, string logPath) {
+        string dirWithSlash = targetDir.TrimEnd('\\') + "\\";
+        string appExe = Path.Combine(targetDir, "ReachRemote.exe");
+        string uninstallExe = Path.Combine(targetDir, "ReachUninstall.exe");
+
+        using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) {
+            using (var state = machine.CreateSubKey(StateKey)) {
+                state.SetValue("InstallLocation", dirWithSlash, RegistryValueKind.String);
+                state.SetValue("SetupLanguage", lang, RegistryValueKind.String);
+                state.SetValue("Version", SetupBuild.Version, RegistryValueKind.String);
+                state.SetValue("DesktopShortcut", desktopShortcut ? "1" : "0", RegistryValueKind.String);
+                state.SetValue("StartupShortcut", startupShortcut ? "1" : "0", RegistryValueKind.String);
+                state.SetValue("WindowsInstaller", 0, RegistryValueKind.DWord);
+                try { state.DeleteValue("BundleId", false); } catch { }
+                try { state.DeleteValue("MsiProductCode", false); } catch { }
+            }
+
+            using (var uninst = machine.CreateSubKey(UninstallKey)) {
+                uninst.SetValue("DisplayName", "YoriDesk", RegistryValueKind.String);
+                uninst.SetValue("DisplayVersion", SetupBuild.Version, RegistryValueKind.String);
+                uninst.SetValue("Publisher", "YoriDesk", RegistryValueKind.String);
+                uninst.SetValue("DisplayIcon", "\"" + appExe + "\",0", RegistryValueKind.String);
+                uninst.SetValue("InstallLocation", dirWithSlash, RegistryValueKind.String);
+                uninst.SetValue("UninstallString", "\"" + uninstallExe + "\" --uninstall", RegistryValueKind.String);
+                uninst.SetValue("QuietUninstallString", "\"" + uninstallExe + "\" /uninstall /quiet /norestart", RegistryValueKind.String);
+                uninst.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                uninst.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                uninst.SetValue("EstimatedSize", Math.Max(1, (int)(installedBytes / 1024L)), RegistryValueKind.DWord);
+            }
+
+            using (var cls = machine.CreateSubKey(@"SOFTWARE\Classes\ReachRemote")) {
+                cls.SetValue("INSTALLFOLDER", dirWithSlash, RegistryValueKind.String);
+                cls.SetValue("FIREWALLRULES", "1", RegistryValueKind.String);
+            }
+            using (var iconKey = machine.CreateSubKey(@"SOFTWARE\Classes\ReachRemote\DefaultIcon")) {
+                iconKey.SetValue("", "\"" + appExe + "\",0", RegistryValueKind.String);
+            }
+            using (var playKey = machine.CreateSubKey(@"SOFTWARE\Classes\ReachRemote\shell\open\command")) {
+                playKey.SetValue("", "\"" + appExe + "\" --play \"%1\"", RegistryValueKind.String);
+            }
+            using (var proto = machine.CreateSubKey(@"SOFTWARE\Classes\reachremote")) {
+                proto.SetValue("URL Protocol", "", RegistryValueKind.String);
+            }
+            using (var protoCmd = machine.CreateSubKey(@"SOFTWARE\Classes\reachremote\shell\open\command")) {
+                protoCmd.SetValue("", "\"" + appExe + "\" \"%1\"", RegistryValueKind.String);
+            }
+        }
+        Log(logPath, "Updated registry state and Uninstall registration.");
+    }
+
+    static void DeleteRegistry(string logPath) {
+        using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) {
+            string[] keys = new[] {
+                UninstallKey,
+                @"SOFTWARE\ReachRemote\InstallState",
+                @"SOFTWARE\Classes\ReachRemote",
+                @"SOFTWARE\Classes\reachremote"
+            };
+            for (int i = 0; i < keys.Length; i++) {
+                try { machine.DeleteSubKeyTree(keys[i], false); } catch { }
+            }
+        }
+        Log(logPath, "Removed registry entries.");
+    }
+
+    internal static int Install(string targetDir, string lang, bool desktopShortcut, bool startupShortcut, string logPath) {
+        targetDir = targetDir.Trim().TrimEnd('\\');
+        Log(logPath, "Starting single-layer install v" + SetupBuild.Version + " -> " + targetDir + " (lang=" + lang + ")");
+
+        string prevDir = ReadInstalledValue("InstallLocation");
+        if (!string.IsNullOrEmpty(prevDir)) prevDir = prevDir.Trim().TrimEnd('\\');
+
+        // 0. Validate target folder before stopping services or migrating anything.
+        InstallFolder.Check(targetDir, prevDir, false);
+
+        // 1. Migrate legacy Burn/MSI installation cleanly if present.
+        UninstallLegacyMsiIfPresent(logPath);
+
+        // 2. Stop running service and client processes (keep ReachUpdate.exe alive for online upgrade).
+        StopService(false, logPath);
+        TerminateAppProcesses(prevDir ?? targetDir, false, logPath);
+
+        // 3. Remove previous folder if relocating to a new directory.
+        if (!string.IsNullOrEmpty(prevDir) && !string.Equals(prevDir, targetDir, StringComparison.OrdinalIgnoreCase)) {
+            TryDeleteDirectoryWithRetries(prevDir, logPath);
+        }
+
+        // 4. Create target directory with hardened admin ACLs and remove stale .old files.
+        InstallFolder.Check(targetDir, prevDir, true);
+        CleanupStaleReplacedFiles(targetDir);
+
+        // 5. Extract application binaries & assets directly into targetDir.
+        long bytes = ExtractAppPayload(targetDir, logPath);
+
+        // 6. Configure and start ReachRemote service + firewall + shortcuts + registry.
+        string appExe = Path.Combine(targetDir, "ReachRemote.exe");
+        ConfigureAndStartService(appExe, logPath);
+        UpdateFirewallRules(appExe, true, logPath);
+        CreateShortcuts(targetDir, lang, desktopShortcut, startupShortcut, logPath);
+        WriteRegistry(targetDir, lang, desktopShortcut, startupShortcut, bytes, logPath);
+
+        Log(logPath, "Installation succeeded.");
+        return 0;
+    }
+
+    internal static int Uninstall(string installDir, string logPath) {
+        if (string.IsNullOrEmpty(installDir)) {
+            installDir = ReadInstalledValue("InstallLocation");
+        }
+        if (!string.IsNullOrEmpty(installDir)) {
+            installDir = installDir.Trim().TrimEnd('\\');
+        }
+        Log(logPath, "Starting single-layer uninstall from " + (installDir ?? "<unknown>"));
+
+        UninstallLegacyMsiIfPresent(logPath);
+        StopService(true, logPath);
+        TerminateAppProcesses(installDir, true, logPath);
+        UpdateFirewallRules("", false, logPath);
+        RemoveShortcuts(logPath);
+        DeleteRegistry(logPath);
+        if (!string.IsNullOrEmpty(installDir)) {
+            TryDeleteDirectoryWithRetries(installDir, logPath);
+        }
+
+        Log(logPath, "Uninstall succeeded.");
+        return 0;
+    }
+}

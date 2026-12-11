@@ -34,53 +34,66 @@ desktop = Path(os.environ["PUBLIC"]) / "Desktop"
 assert (desktop / (shortcut + ".lnk")).is_file(), list(desktop.glob("*.lnk"))
 with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\ReachRemote\InstallState\ReachRemote") as state:
     assert winreg.QueryValueEx(state, "SetupLanguage")[0] == lang
-    bundle = winreg.QueryValueEx(state, "BundleId")[0]
-with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" + "\\" + bundle) as entry:
+with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ReachRemote") as entry:
     assert winreg.QueryValueEx(entry, "DisplayName")[0] == "YoriDesk"
     command = winreg.QueryValueEx(entry, "UninstallString")[0]
-window = Desktop(backend="win32").window(title=caption)
+
 question, repair = {
     "en": ("Uninstall YoriDesk from this computer?", "Repair"),
     "zh-cn": ("要从这台电脑卸载 YoriDesk 吗？", "修复"),
     "ja": ("このコンピューターから YoriDesk をアンインストールしますか？", "修復"),
 }[lang]
 
-def visible_labels():
-    return [c.window_text().replace("&", "") for c in window.descendants() if c.is_visible()]
+
+def find_uninstaller():
+    win = Desktop(backend="uia").window(title="YoriDesk Uninstall")
+    win.wait("visible", timeout=45)
+    return win
+
 
 def wait_for_confirmation():
-    window.wait("visible", timeout=45)
-    wait_until(30, .3, lambda: question in visible_labels())
-    assert not ({"YoriDesk", repair} & set(visible_labels())), visible_labels()
+    win = find_uninstaller()
+    q = win.child_window(auto_id="UninstallQuestion", control_type="Text")
+    q.wait("visible", timeout=20)
+    wait_until(20, .25, lambda: q.window_text() == question)
+    labels = [c.window_text() for c in win.descendants() if c.is_visible()]
+    assert repair not in labels, labels
+    return win
 
 
 # Cancelling from the Start menu must leave the application installed. Then use
 # the actual Windows Installed apps command to exercise the other entry point.
 start_link = Path(os.environ["ProgramData"]) / "Microsoft/Windows/Start Menu/Programs/YoriDesk/Uninstall YoriDesk.lnk"
+assert start_link.is_file(), start_link
 os.startfile(start_link)
-wait_for_confirmation()
-cancel = {"en": "Cancel", "zh-cn": "取消", "ja": "キャンセル"}[lang]
-next(c for c in window.descendants() if c.is_visible() and c.window_text().replace("&", "") == cancel).click_input()
-dialog = Desktop(backend="win32").window(process=window.process_id(), class_name="#32770")
-dialog.wait("visible", timeout=15)
-dialog.child_window(control_id=6).click()  # IDYES, confirm cancellation
-window.wait_not("exists", timeout=30)
+win = wait_for_confirmation()
+win.capture_as_image().save("reach-uninstall-confirm.png")
+cancel_btn = win.child_window(auto_id="CancelUninstallButton", control_type="Button")
+cancel_btn.wait("visible enabled", timeout=15)
+cancel_btn.wrapper_object().click_input()
+win.wait_not("exists", timeout=25)
 assert start_link.is_file() and (desktop / (shortcut + ".lnk")).is_file()
 
 subprocess.Popen(command)
-wait_for_confirmation()
+win = wait_for_confirmation()
+remove_btn = win.child_window(auto_id="UninstallButton", control_type="Button")
+remove_btn.wait("visible enabled", timeout=15)
+assert remove_btn.window_text() == remove, remove_btn.window_text()
+remove_btn.wrapper_object().click_input()
 
+finish_btn = win.child_window(auto_id="FinishButton", control_type="Button")
+finish_btn.wait("visible enabled", timeout=150)
+done_title = win.child_window(auto_id="DoneTitle", control_type="Text").window_text()
+assert success in done_title, done_title
+win.capture_as_image().save("reach-uninstall-done.png")
+finish_btn.wrapper_object().click_input()
+win.wait_not("exists", timeout=25)
 
-def advance():
-    elements = [c for c in window.descendants() if c.is_visible()]
-    for c in elements:
-        label = c.window_text().replace("&", "")
-        if success in label:
-            return True
-        if c.friendly_class_name() == "Button" and label == remove and c.is_enabled():
-            c.click()
-            break
-    return False
-wait_until(150, .5, advance)
 assert not (desktop / (shortcut + ".lnk")).exists()
+assert not start_link.exists()
+try:
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ReachRemote"):
+        raise AssertionError("Uninstall registry entry still exists after uninstall")
+except FileNotFoundError:
+    pass
 print("Verified desktop shortcut, install language and completed uninstall:", lang)
