@@ -4,11 +4,17 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
+const _purple = Color(0xff5b3fd1);
+const _purpleLight = Color(0xff8b74ff);
 const _teal = Color(0xff087d74);
-const _mint = Color(0xff6edac5);
+const _mint = Color(0xff08b49c);
+const _mintBright = Color(0xff2ad4b8);
 
 Color _accent(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark ? _mint : _teal;
+    Theme.of(context).brightness == Brightness.dark ? _mintBright : _teal;
+
+Color _brandPurple(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? _purpleLight : _purple;
 
 class ReachConnectionProgress extends StatelessWidget {
   const ReachConnectionProgress({
@@ -27,41 +33,89 @@ class ReachConnectionProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = _accent(context);
+    final dark = theme.brightness == Brightness.dark;
+    final accent = dark ? _mintBright : _mint;
+    final brandColor = _brandPurple(context);
     return SizedBox(
-      width: 328,
+      width: 348,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Image.asset('assets/icon.png', height: 23, width: 23),
-            const SizedBox(width: 8),
-            Text(brand, style: theme.textTheme.labelLarge),
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF2B2A40) : const Color(0xFFF3F2FC),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              padding: const EdgeInsets.all(4),
+              child: Image.asset('assets/icon.png', height: 22, width: 22),
+            ),
+            const SizedBox(width: 10),
+            Text(brand,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: brandColor,
+                  fontWeight: FontWeight.w700,
+                )),
           ]),
           const SizedBox(height: 18),
           Semantics(
             liveRegion: true,
             header: true,
-            child: Text(title, style: theme.textTheme.titleLarge),
+            child: Text(title,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                )),
           ),
           if (peer.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Row(children: [
-              Icon(Icons.desktop_windows_outlined, size: 16, color: accent),
-              const SizedBox(width: 7),
-              Expanded(child: SelectableText(peer)),
-            ]),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF2B2A40) : const Color(0xFFF5F6FB),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: theme.dividerColor),
+              ),
+              child: Row(children: [
+                Icon(Icons.desktop_windows_outlined, size: 16, color: accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SelectableText(
+                    peer,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ]),
+            ),
           ],
           if (detail != null && detail!.isNotEmpty) ...[
             const SizedBox(height: 10),
-            SelectableText(detail!, style: theme.textTheme.bodyMedium),
+            SelectableText(detail!, style: theme.textTheme.bodySmall),
           ],
           const SizedBox(height: 18),
           if (!MediaQuery.of(context).disableAnimations)
-            LinearProgressIndicator(minHeight: 2, color: accent)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                minHeight: 4,
+                color: accent,
+                backgroundColor:
+                    dark ? const Color(0xFF323148) : const Color(0xFFE8E7F2),
+              ),
+            )
           else
-            Divider(height: 2, color: accent),
+            Container(
+              height: 4,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
         ],
       ),
     );
@@ -75,6 +129,8 @@ class ReachSessionIdentity extends StatelessWidget {
     required this.name,
     required this.peer,
     required this.mode,
+    this.badge,
+    this.fingerprint,
     this.elapsed,
     this.action,
   });
@@ -83,46 +139,137 @@ class ReachSessionIdentity extends StatelessWidget {
   final String name;
   final String peer;
   final String mode;
+  final String? badge;
+  final String? fingerprint;
   final Widget? elapsed;
   final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     final accent = _accent(context);
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(6, 7, 6, 4),
-      padding: const EdgeInsets.fromLTRB(12, 9, 10, 10),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border.all(color: theme.dividerColor),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
+    final pillBg = dark ? const Color(0xFF193834) : const Color(0xFFE7FBF4);
+    final muted = dark ? const Color(0xFFA1A0B5) : const Color(0xFF6C6880);
+    final metaParts = <String>[
+      if (peer.isNotEmpty) peer,
+      if (fingerprint != null && fingerprint!.isNotEmpty) fingerprint!,
+      if (mode.isNotEmpty) mode,
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 12),
+        child: Row(children: [
           Image.asset('assets/icon.png', width: 18, height: 18),
-          const SizedBox(width: 7),
-          Expanded(child: Semantics(liveRegion: true, child: Text(state,
-              style: theme.textTheme.labelLarge?.copyWith(color: accent)))),
-          if (elapsed != null) elapsed!,
+          const SizedBox(width: 8),
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                state,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          if (elapsed != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: pillBg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: accent,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                child: elapsed!,
+              ),
+            )
+          else if (badge != null && badge!.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: pillBg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                badge!,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: accent,
+                ),
+              ),
+            ),
+          if (action != null) ...[
+            const SizedBox(width: 4),
+            action!,
+          ],
         ]),
-        const SizedBox(height: 7),
-        Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+      ),
+      Divider(height: 1, color: theme.dividerColor),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 14, 4, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (name.isNotEmpty)
+            Tooltip(
+              message: name,
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          if (metaParts.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (name.isNotEmpty)
-                  Tooltip(message: name, child: Text(name, maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600))),
-                SelectableText(peer, style: theme.textTheme.bodyMedium),
-              ])),
-          if (action != null) action!,
+                if (peer.isNotEmpty)
+                  SelectableText(
+                    peer,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12.5,
+                      color: muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                if (fingerprint != null && fingerprint!.isNotEmpty)
+                  Text(
+                    '· $fingerprint',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12.5,
+                      color: muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                if (mode.isNotEmpty)
+                  Text(
+                    '· $mode',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12.5,
+                      color: muted,
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ]),
-        const SizedBox(height: 3),
-        Text(mode, style: theme.textTheme.labelMedium),
-      ]),
-    );
+      ),
+    ]);
   }
 }
 
@@ -145,30 +292,64 @@ class ReachPermissionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = enabled ? _accent(context) : theme.colorScheme.onSurfaceVariant;
-    final radius = BorderRadius.circular(7);
+    final dark = theme.brightness == Brightness.dark;
+    final fg = enabled
+        ? _accent(context)
+        : (dark ? const Color(0xFF9390A8) : const Color(0xFF7B7791));
+    final bg = enabled
+        ? (dark ? const Color(0xFF173632) : const Color(0xFFE9FBF5))
+        : (dark ? const Color(0xFF262538) : const Color(0xFFF6F7FB));
+    final borderColor = enabled
+        ? (dark ? const Color(0xFF255B53) : const Color(0xFFB5EFE0))
+        : (dark ? const Color(0xFF35344A) : const Color(0xFFE7E6F2));
+    final radius = BorderRadius.circular(10);
     return Semantics(
-      label: label, toggled: enabled, enabled: onTap != null, button: true,
-      child: Tooltip(message: hint, excludeFromSemantics: true,
+      label: label,
+      toggled: enabled,
+      enabled: onTap != null,
+      button: true,
+      child: Tooltip(
+        message: hint,
+        excludeFromSemantics: true,
         child: Material(
-          color: color.withOpacity(enabled ? 0.13 : 0.06),
-          borderRadius: radius,
+          color: bg,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: borderColor, width: 1),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             borderRadius: radius,
             onTap: onTap,
-            child: ExcludeSemantics(child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 16, color: color),
-                  const SizedBox(width: 3),
-                  Icon(enabled ? Icons.check : Icons.remove, size: 12, color: color),
-                ]),
-                const SizedBox(height: 2),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall),
-              ]),
-            )),
+            child: ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      enabled ? Icons.check_rounded : Icons.remove_rounded,
+                      size: 14,
+                      color: fg,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: fg,
+                          fontSize: 12,
+                          fontWeight:
+                              enabled ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -198,31 +379,90 @@ class ReachApprovalActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = _accent(context);
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final allowBg = dark ? const Color(0xFF0A9D88) : const Color(0xFF089E89);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (onRemember != null)
-          CheckboxListTile(
-            value: remember,
-            onChanged: confirming ? null : (value) => onRemember!(value == true),
-            title: Text(rememberLabel, style: Theme.of(context).textTheme.bodyMedium),
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            dense: true,
-            visualDensity: VisualDensity.compact,
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: dark ? const Color(0xFF262538) : const Color(0xFFF6F7FB),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: theme.dividerColor),
+            ),
+            child: CheckboxListTile(
+              value: remember,
+              activeColor: _brandPurple(context),
+              checkColor: Colors.white,
+              onChanged:
+                  confirming ? null : (value) => onRemember!(value == true),
+              title: Text(
+                rememberLabel,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              controlAffinity: ListTileControlAffinity.leading,
+              dense: true,
+              visualDensity: VisualDensity.compact,
+            ),
           ),
         Row(children: [
-          Expanded(child: OutlinedButton(onPressed: onReject, child: Text(rejectLabel))),
+          Expanded(
+            flex: 2,
+            child: SizedBox(
+              height: 42,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor:
+                      dark ? const Color(0xFF2B2A40) : const Color(0xFFF3F4FA),
+                  foregroundColor:
+                      dark ? const Color(0xFFF3F4F8) : const Color(0xFF2D2B42),
+                  side: BorderSide(color: theme.dividerColor),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11)),
+                ),
+                onPressed: onReject,
+                child: Text(
+                  rejectLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ),
           if (onAllow != null) ...[
-            const SizedBox(width: 8),
-            Expanded(child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: accent,
-                  foregroundColor: ThemeData.estimateBrightnessForColor(accent) ==
-                      Brightness.dark ? Colors.white : Colors.black),
-              onPressed: confirming ? null : onAllow,
-              child: Text(allowLabel, textAlign: TextAlign.center),
-            )),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 3,
+              child: SizedBox(
+                height: 42,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: allowBg,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11)),
+                  ),
+                  onPressed: confirming ? null : onAllow,
+                  child: Text(
+                    allowLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: false,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ),
           ],
         ]),
       ]),
@@ -383,7 +623,7 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
           child: widget.home,
         ),
         if (open) ColoredBox(
-          color: dark ? theme.scaffoldBackgroundColor : const Color(0xfffaf9fa),
+          color: dark ? const Color(0xFF151521) : const Color(0xFFF8F9FD),
           child: SafeArea(child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -394,49 +634,53 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
                   child: SingleChildScrollView(child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Icon(Icons.circle, size: 18, color: signal),
-                      const SizedBox(width: 14),
+                      Icon(Icons.circle, size: 16, color: signal),
+                      const SizedBox(width: 12),
                       Flexible(child: Text(tr('Remote assistance in progress'),
                           style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: 23, height: 1.25, fontWeight: FontWeight.w600))),
+                            fontSize: 22, height: 1.25, fontWeight: FontWeight.w600))),
                     ]),
-                    const SizedBox(height: 26),
+                    const SizedBox(height: 24),
                     Text(_devices.length == 1
                         ? tr('{} is controlling this computer').replaceFirst('{}', _devices.first.label)
                         : tr('Connected devices: {}').replaceFirst('{}', '${_devices.length}'),
                         style: theme.textTheme.headlineSmall?.copyWith(
-                            fontSize: 39, height: 1.2, fontWeight: FontWeight.w700)),
+                            fontSize: 36, height: 1.2, fontWeight: FontWeight.w700)),
                     for (final device in _devices) ...[
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 22),
                       if (_devices.length > 1)
-                        Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(device.label)),
+                        Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(device.label)),
                       Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          border: Border.all(color: dark ? theme.dividerColor : const Color(0xffbec2ca)),
-                          borderRadius: BorderRadius.circular(7),
+                          color: dark ? const Color(0xFF232234) : Colors.white,
+                          border: Border.all(color: theme.dividerColor),
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
                         child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 14, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             _LatencyLink(rtt: device.rtt, translateLabel: tr,
                                 normal: signal, divider: secondary.withOpacity(.45)),
                             Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
                               Text(tr('Connection duration'), style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 19, color: secondary, fontWeight: FontWeight.w600)),
+                                fontSize: 18, color: secondary, fontWeight: FontWeight.w600)),
                               Text(_elapsed(device.seconds), style: theme.textTheme.titleLarge?.copyWith(
-                                fontSize: 32, height: 1.2, fontWeight: FontWeight.w600,
+                                fontSize: 30, height: 1.2, fontWeight: FontWeight.w700,
                                 fontFeatures: const [FontFeature.tabularFigures()])),
                             ]),
                             OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(foregroundColor: danger,
-                                side: BorderSide(color: danger), minimumSize: const Size(0, 40),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: dark ? const Color(0xFF3A1D28) : const Color(0xFFFEF2F2),
+                                foregroundColor: danger,
+                                side: BorderSide(color: danger.withOpacity(.4)),
+                                minimumSize: const Size(0, 40),
                                 padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 6),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 visualDensity: VisualDensity.standard,
-                                textStyle: theme.textTheme.labelLarge?.copyWith(fontSize: 19, fontWeight: FontWeight.w600)),
-                              icon: const Icon(Icons.link_off, size: 21),
+                                textStyle: theme.textTheme.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
+                              icon: const Icon(Icons.link_off, size: 19),
                               label: Text(tr('Disconnect')),
                               onPressed: device.connections.isEmpty ? null :
                                   () => widget.onDisconnect(device.connections),
@@ -448,7 +692,7 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
               )),
               Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
                 style: TextButton.styleFrom(foregroundColor: secondary,
-                    textStyle: theme.textTheme.labelLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
+                    textStyle: theme.textTheme.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
                 onPressed: () => setState(() => _expanded = false),
                 icon: const Icon(Icons.expand_more), label: Text(tr('Collapse session view')))),
             ]),
@@ -484,7 +728,7 @@ class ReachHostSidebarCard extends StatelessWidget {
         .replaceFirst('{}', '${session.count}');
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
       child: LayoutBuilder(builder: (context, constraints) {
         final compact = constraints.maxWidth < 100;
         final label = '$title. $detail';
@@ -493,8 +737,8 @@ class ReachHostSidebarCard extends StatelessWidget {
           excludeFromSemantics: true,
           child: Material(
             color: theme.brightness == Brightness.dark
-                ? const Color(0xff214a75) : const Color(0xff2364b6),
-            borderRadius: BorderRadius.circular(8),
+                ? const Color(0xff4c36b5) : const Color(0xff5b3fd1),
+            borderRadius: BorderRadius.circular(12),
             clipBehavior: Clip.antiAlias,
             child: InkWell(onTap: session.expand, child: ExcludeSemantics(
               child: compact
@@ -507,7 +751,7 @@ class ReachHostSidebarCard extends StatelessWidget {
                           const Icon(Icons.open_in_full_rounded, size: 16, color: Colors.white),
                         ]),
                         const SizedBox(height: 7),
-                        Text(detail, style: theme.textTheme.bodySmall?.copyWith(color: Colors.white)),
+                        Text(detail, style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70)),
                       ])),
             )),
           ),
