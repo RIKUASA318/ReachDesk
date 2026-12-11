@@ -2,7 +2,7 @@
 
 Reach 远程是一款 Windows x64 远程桌面客户端。你可以在另一台电脑上操作鼠标键盘、听远端声音，也可以传文件。临时协助由对方确认，自己的电脑可以配对后重复连接。
 
-[下载 Windows 安装包](https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe) · [官网](https://rikuasa318.github.io/ReachDesk/) · [更新日志](https://rikuasa318.github.io/ReachDesk/releases.html) · [连接指南](https://rikuasa318.github.io/ReachDesk/guide.html) · [常见问题](https://rikuasa318.github.io/ReachDesk/faq.html)
+[下载 Windows 安装包](https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe) · [官网](https://rikuasa318.github.io/ReachDesk/) · [网页控制（公测）](https://rikuasa318.github.io/ReachDesk/web-demo/) · [更新日志](https://rikuasa318.github.io/ReachDesk/releases.html) · [连接指南](https://rikuasa318.github.io/ReachDesk/guide.html) · [常见问题](https://rikuasa318.github.io/ReachDesk/faq.html)
 
 ## 第一次连接
 
