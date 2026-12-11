@@ -1,4 +1,4 @@
-"""Integrate ReachDesk patches, branding, and custom modules into the pinned upstream checkout."""
+"""Integrate YoriDesk patches, branding, and custom modules into the pinned upstream checkout."""
 from pathlib import Path
 from shutil import copyfile
 import re
@@ -11,7 +11,7 @@ source_dir = Path(__file__).resolve().parents[1]
 branding = source_dir / "branding"
 version = (source_dir / "VERSION").read_text(encoding="utf-8").strip()
 if not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version):
-    raise ValueError("Expected a three-part Reach release version")
+    raise ValueError("Expected a three-part YoriDesk release version")
 
 
 def replace_once(rel_path: str, old: str, new: str) -> None:
@@ -35,7 +35,7 @@ for patch_name in (
         check=True,
     )
 
-# 2. Inject dynamic ReachDesk release version and CI build number.
+# 2. Inject dynamic YoriDesk release version and CI build number.
 replace_once("src/core_main.rs", 'println!("REACH_VERSION");', f'println!("{version}");')
 replace_once(
     "flutter/lib/desktop/pages/desktop_setting_page.dart",
@@ -68,7 +68,7 @@ msi_resources.mkdir(exist_ok=True)
 for name in ("WixUIDialogBmp.bmp", "WixUIBannerBmp.bmp"):
     copyfile(branding / name, msi_resources / name)
 
-# 4. Copy standalone ReachDesk Rust & Dart modules and unit tests.
+# 4. Copy standalone YoriDesk Rust & Dart modules and unit tests.
 MODULE_COPIES = (
     ("pairing/proof.rs", "src/reach_pairing_proof.rs"),
     ("session/pacing.rs", "src/reach_stream.rs"),

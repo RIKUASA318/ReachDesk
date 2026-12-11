@@ -21,7 +21,7 @@ def fetch_releases(input_path: str | None) -> list[dict]:
         url = f"https://api.github.com/repos/{REPO}/releases?per_page=100&page={page}"
         headers = {
             "Accept": "application/vnd.github+json",
-            "User-Agent": "ReachDesk-Pages-Sync",
+            "User-Agent": "YoriDesk-Pages-Sync",
         }
         if token:
             headers["Authorization"] = f"Bearer {token}"
@@ -102,7 +102,7 @@ def render_releases_html(releases: list[dict]) -> str:
 
         assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets", [])}
         links: list[str] = []
-        installer_url = assets.get("ReachDesk.exe") or assets.get("ReachRemote-Setup.exe")
+        installer_url = assets.get("YoriDesk.exe") or assets.get("ReachDesk.exe") or assets.get("ReachRemote-Setup.exe")
         if installer_url:
             links.append(f'<a href="{html.escape(installer_url)}">下载 Windows 安装包</a>')
         if "SHA256SUMS.txt" in assets:
@@ -132,8 +132,8 @@ def render_releases_html(releases: list[dict]) -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>更新日志 · Reach 远程</title>
-  <meta name="description" content="ReachDesk Windows 客户端全部历史版本与更新日志。">
+  <title>更新日志 · Yori 远程</title>
+  <meta name="description" content="YoriDesk Windows 客户端全部历史版本与更新日志。">
   <link rel="icon" href="assets/favicon.ico">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -141,8 +141,8 @@ def render_releases_html(releases: list[dict]) -> str:
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand" href="index.html">
-        <img src="assets/icon.png" alt="Reach 远程">
-        <span>Reach 远程</span>
+        <img src="assets/icon.png" alt="Yori 远程">
+        <span>Yori 远程</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
         <a href="guide.html">连接指南</a>
@@ -154,7 +154,7 @@ def render_releases_html(releases: list[dict]) -> str:
 
   <section class="doc-top">
     <div class="container">
-      <div class="breadcrumb"><a href="index.html">Reach 远程</a><span>/</span><span>更新日志</span></div>
+      <div class="breadcrumb"><a href="index.html">Yori 远程</a><span>/</span><span>更新日志</span></div>
       <h1>更新日志</h1>
       <p>共记录 {len(visible)} 个公开版本，由 GitHub Releases 自动同步生成。</p>
     </div>
@@ -181,7 +181,7 @@ def render_releases_html(releases: list[dict]) -> str:
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top: 0;">
-        <span>ReachDesk · <a href="index.html">返回首页</a> · <a href="guide.html">连接指南</a> · <a href="faq.html">常见问题</a></span>
+        <span>YoriDesk · <a href="index.html">返回首页</a> · <a href="guide.html">连接指南</a> · <a href="faq.html">常见问题</a></span>
         <span><a href="https://github.com/{html.escape(REPO)}/releases" target="_blank" rel="noopener">在 GitHub 查看全部发布</a></span>
       </div>
     </div>

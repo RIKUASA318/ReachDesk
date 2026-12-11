@@ -1,4 +1,4 @@
-// Compiled into the Windows installer. Only the public Reach release channel is accepted.
+// Compiled into the Windows installer. Only the public YoriDesk release channel is accepted.
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -16,7 +16,7 @@ internal static class ReachUpdate {
     const int Build = BUILD_NUMBER;
     const string ClientVersion = "REACH_VERSION";
     const string Repo = "RIKUASA318/ReachDesk";
-    static string Title { get { return Language.Text("Reach 远程 · 在线更新", "ReachDesk · Updates", "ReachDesk · 更新"); } }
+    static string Title { get { return Language.Text("Yori 远程 · 在线更新", "YoriDesk · Updates", "YoriDesk · 更新"); } }
     const string Asset = "ReachDesk.exe";
     static string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromMinutes(8) };
@@ -80,7 +80,7 @@ internal static class ReachUpdate {
             body.Controls.Add(new PictureBox { Image = image, SizeMode = PictureBoxSizeMode.Zoom,
                 Size = new Size(26, 26), Margin = new Padding(0, 0, 9, 0) }, 0, 0);
             body.Controls.Add(new Label { AutoSize = true, Anchor = AnchorStyles.Left, Font = headingFont,
-                Text = Language.Text("Reach 远程更新", "ReachDesk updates", "ReachDeskの更新") }, 1, 0);
+                Text = Language.Text("Yori 远程更新", "YoriDesk updates", "YoriDeskの更新") }, 1, 0);
             var detail = new Label { AutoSize = true, MinimumSize = new Size(310, 0),
                 MaximumSize = new Size(410, 0), Margin = new Padding(0, 16, 0, 18), Text = message };
             body.Controls.Add(detail, 0, 1);
@@ -162,7 +162,7 @@ internal static class ReachUpdate {
         string baseUrl = "https://github.com/" + Repo + "/releases/download/" + tagName + "/";
         string nextVersion = probe ? null : TryFetchDisplayVersion(baseUrl);
         string update = nextVersion != null ? ClientVersion + " → " + nextVersion : Language.Text("有新版本可用", "An update is available", "更新があります");
-        if (!probe && !Confirm(Language.Text("发现 Reach 远程更新：", "ReachDesk update: ", "ReachDeskの更新：") + update + Language.Text("。\n现在下载安装包并验证发布签名？", ".\nDownload the installer and verify its signature?", "。\nインストーラーをダウンロードし、署名を検証しますか？"))) return 0;
+        if (!probe && !Confirm(Language.Text("发现 Yori 远程更新：", "YoriDesk update: ", "YoriDeskの更新：") + update + Language.Text("。\n现在下载安装包并验证发布签名？", ".\nDownload the installer and verify its signature?", "。\nインストーラーをダウンロードし、署名を検証しますか？"))) return 0;
         string dir = Path.Combine(Path.GetTempPath(), "ReachUpdate-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try {

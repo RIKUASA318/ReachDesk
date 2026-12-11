@@ -23,30 +23,35 @@ def running():
     return win32event.WaitForSingleObject(process, 0) == win32event.WAIT_TIMEOUT
 
 
+UPDATER_TITLES = ("Yori 远程 · 在线更新", "Reach 远程 · 在线更新")
+
+
 def accept_prompt(expected):
+    targets = (expected,) if isinstance(expected, str) else expected
     deadline = time.monotonic() + 300
     while time.monotonic() < deadline and running():
-        for window in desktop.windows(process=pid, title="Reach 远程 · 在线更新"):
-            labels = " ".join(w.window_text() for w in window.descendants())
-            if expected in labels:
-                buttons = [b for b in window.descendants() if b.friendly_class_name() == "Button"]
-                # A one-button Windows information box can expose IDCANCEL.
-                if len(buttons) == 1:
-                    buttons[0].click()
-                else:
-                    next(b for b in buttons if b.control_id() == 1 or b.window_text() == "确定").click()
-                return
-            if labels and "更新未完成" in labels:
-                raise RuntimeError(labels)
+        for title in UPDATER_TITLES:
+            for window in desktop.windows(process=pid, title=title):
+                labels = " ".join(w.window_text() for w in window.descendants())
+                if any(target in labels for target in targets):
+                    buttons = [b for b in window.descendants() if b.friendly_class_name() == "Button"]
+                    # A one-button Windows information box can expose IDCANCEL.
+                    if len(buttons) == 1:
+                        buttons[0].click()
+                    else:
+                        next(b for b in buttons if b.control_id() == 1 or b.window_text() == "确定").click()
+                    return
+                if labels and "更新未完成" in labels:
+                    raise RuntimeError(labels)
         time.sleep(.3)
-    raise RuntimeError("Missing Reach prompt: " + expected)
-accept_prompt("发现 Reach 远程更新")
+    raise RuntimeError("Missing updater prompt: " + str(expected))
+accept_prompt(("发现 Yori 远程更新", "发现 Reach 远程更新"))
 accept_prompt("安装包已验证")
 deadline = time.monotonic() + 180
 observed = set()
 while time.monotonic() < deadline and running():
     for w in desktop.windows(class_name="#32770"):
-        if w.window_text() not in ("ReachRemote", "Reach 远程 · 在线更新"):
+        if w.window_text() not in ("ReachRemote",) + UPDATER_TITLES:
             continue
         details = " ".join(x.window_text() for x in w.children()
                            if x.class_name() in ("Static", "Button"))
@@ -66,10 +71,11 @@ while time.monotonic() < deadline and running():
             continue
         if w.process_id() == pid and "请重启 Windows" in details:
             w.children(class_name="Button")[0].click()
-    for window in desktop.windows(process=pid, title="Reach 远程 · 在线更新"):
-        labels = " ".join(w.window_text() for w in window.descendants())
-        if "更新未完成" in labels:
-            raise RuntimeError(labels)
+    for title in UPDATER_TITLES:
+        for window in desktop.windows(process=pid, title=title):
+            labels = " ".join(w.window_text() for w in window.descendants())
+            if "更新未完成" in labels:
+                raise RuntimeError(labels)
     time.sleep(.5)
 if (win32event.WaitForSingleObject(process, 5000) != win32event.WAIT_OBJECT_0 or
         win32process.GetExitCodeProcess(process) != 0 or digest(helper) == old_hash):

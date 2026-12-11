@@ -28,9 +28,9 @@ internal static class Maintenance {
                 return 0;
             }
         } catch (Exception) {
-            MessageBox.Show(Language.Text("请从 Windows 的「已安装的应用」卸载 ReachDesk。",
-                "Open Installed apps in Windows to uninstall ReachDesk.",
-                "Windows の「インストールされているアプリ」から ReachDesk をアンインストールしてください。"), "ReachDesk");
+            MessageBox.Show(Language.Text("请从 Windows 的「已安装的应用」卸载 YoriDesk。",
+                "Open Installed apps in Windows to uninstall YoriDesk.",
+                "Windows の「インストールされているアプリ」から YoriDesk をアンインストールしてください。"), "YoriDesk");
             return 1;
         }
     }

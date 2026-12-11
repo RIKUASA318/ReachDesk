@@ -4,11 +4,11 @@ import tkinter as tk
 from pathlib import Path
 out=Path(sys.argv[1])
 root=tk.Tk()
-root.title('ReachDesk · Input verification')
+root.title('YoriDesk · Input verification')
 root.configure(bg='#0f766e')
 root.attributes('-fullscreen',True)
 root.attributes('-topmost',True)
-tk.Label(root,text='ReachDesk',bg='#0f766e',fg='white',font=('Segoe UI',42)).pack(pady=60)
+tk.Label(root,text='YoriDesk',bg='#0f766e',fg='white',font=('Segoe UI',42)).pack(pady=60)
 label=tk.Label(root,text='Windows input verification',bg='#0f766e',fg='white',font=('Segoe UI',24))
 label.pack()
 typed=''

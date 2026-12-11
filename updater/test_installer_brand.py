@@ -10,9 +10,9 @@ from pywinauto.timings import wait_until
 
 lang = sys.argv[1]
 shortcut, caption, remove, success = {
-    "en": ("ReachDesk", "Uninstall", "Uninstall", "Uninstall Successfully Completed"),
-    "zh-cn": ("Reach 远程", "卸载", "卸载", "卸载完成"),
-    "ja": ("ReachDesk", "アンインストール", "アンインストール", "アンインストールが完了しました"),
+    "en": ("YoriDesk", "Uninstall", "Uninstall", "Uninstall Successfully Completed"),
+    "zh-cn": ("Yori 远程", "卸载", "卸载", "卸载完成"),
+    "ja": ("YoriDesk", "アンインストール", "アンインストール", "アンインストールが完了しました"),
 }[lang]
 app = Application(backend="win32").start(str(Path("ReachDesk.exe").resolve()))
 dialog = app.window(class_name="#32770")
@@ -22,7 +22,7 @@ labels = combo.item_texts()
 aliases = {"en": ("English",), "zh-cn": ("简体", "简体中文", "簡體", "Simp", "中文"), "ja": ("日本", "Japanese")}
 combo.select(next(s for s in labels if any(key in s for key in aliases[lang])))
 dialog.child_window(control_id=1).click()
-wizard = app.window(title_re=".*ReachDesk.*", class_name="#32770")
+wizard = app.window(title_re=".*YoriDesk.*", class_name="#32770")
 wizard.wait("visible", timeout=30)
 next_label = {"en": "Next", "zh-cn": "下一步", "ja": "次へ"}[lang]
 def welcome_ready():
@@ -42,13 +42,13 @@ with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\ReachRemote\InstallSta
     assert winreg.QueryValueEx(state, "SetupLanguage")[0] == lang
     bundle = winreg.QueryValueEx(state, "BundleId")[0]
 with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" + "\\" + bundle) as entry:
-    assert winreg.QueryValueEx(entry, "DisplayName")[0] == "ReachDesk"
+    assert winreg.QueryValueEx(entry, "DisplayName")[0] == "YoriDesk"
     command = winreg.QueryValueEx(entry, "UninstallString")[0]
 window = Desktop(backend="win32").window(title=caption)
 question, repair = {
-    "en": ("Uninstall ReachDesk from this computer?", "Repair"),
-    "zh-cn": ("要从这台电脑卸载 ReachDesk 吗？", "修复"),
-    "ja": ("このコンピューターから ReachDesk をアンインストールしますか？", "修復"),
+    "en": ("Uninstall YoriDesk from this computer?", "Repair"),
+    "zh-cn": ("要从这台电脑卸载 YoriDesk 吗？", "修复"),
+    "ja": ("このコンピューターから YoriDesk をアンインストールしますか？", "修復"),
 }[lang]
 
 def visible_labels():
@@ -57,12 +57,12 @@ def visible_labels():
 def wait_for_confirmation():
     window.wait("visible", timeout=45)
     wait_until(30, .3, lambda: question in visible_labels())
-    assert not ({"ReachDesk", repair} & set(visible_labels())), visible_labels()
+    assert not ({"YoriDesk", repair} & set(visible_labels())), visible_labels()
 
 
 # Cancelling from the Start menu must leave the application installed. Then use
 # the actual Windows Installed apps command to exercise the other entry point.
-start_link = Path(os.environ["ProgramData"]) / "Microsoft/Windows/Start Menu/Programs/ReachDesk/Uninstall ReachDesk.lnk"
+start_link = Path(os.environ["ProgramData"]) / "Microsoft/Windows/Start Menu/Programs/YoriDesk/Uninstall YoriDesk.lnk"
 os.startfile(start_link)
 wait_for_confirmation()
 cancel = {"en": "Cancel", "zh-cn": "取消", "ja": "キャンセル"}[lang]

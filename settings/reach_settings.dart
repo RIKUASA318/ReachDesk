@@ -197,7 +197,7 @@ class _StartupRowState extends State<_StartupRow> with WidgetsBindingObserver {
         next = await run('read');
       }
     } on ProcessException catch (e) {
-      debugPrint('ReachDesk startup: $e');
+      debugPrint('YoriDesk startup: $e');
     } finally {
       if (mounted)
         setState(() {
@@ -223,7 +223,7 @@ class _StartupRowState extends State<_StartupRow> with WidgetsBindingObserver {
         detail: status == 4
             ? 'This startup entry is disabled in Windows.'
             : status == null || ready
-                ? 'Start ReachDesk in the tray when you sign in.'
+                ? 'Start YoriDesk in the tray when you sign in.'
                 : 'The Windows startup entry is unavailable.');
   }
 }

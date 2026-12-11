@@ -57,7 +57,7 @@ async function signIn() {
     const auth = await request('/api/oidc/auth', {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({op:'github', id:clientId, uuid, apiDomain:api,
-        deviceInfo:{os:navigator.platform, type:'browser', name:'ReachDesk Web Demo'}}),
+        deviceInfo:{os:navigator.platform, type:'browser', name:'YoriDesk Web Demo'}}),
     }, signal);
     signal.throwIfAborted();
     const url = new URL(auth.url);

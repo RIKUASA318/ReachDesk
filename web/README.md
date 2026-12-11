@@ -1,10 +1,10 @@
-# ReachDesk 网页控制测试
+# YoriDesk 网页控制测试
 
-在 Debian 桌面浏览器输入一次性测试机的设备码。Windows 被控端显示来访名称 `ReachDesk Web`，由本机用户选择拒绝或允许本次连接。页面使用 ReachDesk 自己的界面，连接、显示、键鼠输入和断开都在同一来源完成。
+在 Debian 桌面浏览器输入一次性测试机的设备码。Windows 被控端显示来访名称 `YoriDesk Web`，由本机用户选择拒绝或允许本次连接。页面使用 YoriDesk 自己的界面，连接、显示、键鼠输入和断开都在同一来源完成。
 
 ## 复现
 
-测试分支 `test/reachdesk-browser` 的 CI 会构建页面，并在一次性 Windows 虚拟机上安装已校验 SHA-256 的 ReachDesk 1.6.4。WSL 2 Debian 虚拟机运行 Chromium、测试页面，以及一套临时的 hbbs/hbbr。Windows 被控端注册到这套独立服务。测试网页只绑定控制端回环地址，连接网关只转发到这两个固定的测试服务。任务结束时虚拟机关闭。
+测试分支 `test/reachdesk-browser` 的 CI 会构建页面，并在一次性 Windows 虚拟机上安装已校验 SHA-256 的客户端。WSL 2 Debian 虚拟机运行 Chromium、测试页面，以及一套临时的 hbbs/hbbr。Windows 被控端注册到这套独立服务。测试网页只绑定控制端回环地址，连接网关只转发到这两个固定的测试服务。任务结束时虚拟机关闭。
 
 测试用浏览器发起两次请求。第一次在 Windows 拒绝，断言页面没有远程画布。第二次在 Windows 允许，断言浏览器解码并显示 Windows 测试窗口的颜色，在浏览器里点击、键入随机文本，再由 Windows 窗口实际收到的事件核对。成功运行附有浏览器端的 `approved-web-session` 截图。
 

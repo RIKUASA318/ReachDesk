@@ -1,20 +1,20 @@
-﻿Unicode true
+Unicode true
 RequestExecutionLevel user
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
-Name "ReachDesk"
+Name "YoriDesk"
 OutFile "../../setup-output/ReachDesk.exe"
 InstallDir "$PROGRAMFILES64\ReachRemote"
-BrandingText "ReachDesk"
+BrandingText "YoriDesk"
 ManifestDPIAware true
 Icon "../branding/ReachLink.ico"
 !define MUI_ICON "../branding/ReachLink.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "..\branding\SetupSidebar.bmp"
 VIProductVersion "${REACH_VERSION}.0"
-VIAddVersionKey "ProductName" "ReachDesk"
-VIAddVersionKey "FileDescription" "ReachDesk Installer"
+VIAddVersionKey "ProductName" "YoriDesk"
+VIAddVersionKey "FileDescription" "YoriDesk Installer"
 VIAddVersionKey "FileVersion" "${REACH_VERSION}"
-VIAddVersionKey "LegalCopyright" "ReachDesk contributors"
+VIAddVersionKey "LegalCopyright" "YoriDesk contributors"
 SetCompressor /FINAL zlib
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_CUSTOMFUNCTION_PRE MaybeChooseFolder

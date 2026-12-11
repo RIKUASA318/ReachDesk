@@ -1,4 +1,4 @@
-name: Deploy ReachDesk Website
+name: Deploy YoriDesk Website
 on:
   push:
     branches: [main]
