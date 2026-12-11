@@ -1,0 +1,4404 @@
+diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
+index ec7ab98..dc2a092 100644
+--- a/flutter/lib/common.dart
++++ b/flutter/lib/common.dart
+@@ -1,4 +1,6 @@
+ import 'dart:async';
++import 'package:flutter_hbb/common/widgets/reach_session.dart';
++
+ import 'dart:convert';
+ import 'dart:math';
+ 
+@@ -888,8 +890,19 @@ class OverlayDialogManager {
+     return dialog.completer.future;
+   }
+ 
++  CustomAlertDialog reachProgressDialog(String title, String peer, VoidCallback onCancel,
++      {String? detail}) {
++    return CustomAlertDialog(
++      content: ReachConnectionProgress(brand: translate('ReachDesk'),
++          title: translate(title), peer: peer, detail: detail),
++      actions: [dialogButton('Cancel', onPressed: onCancel, isOutline: true)],
++      onCancel: onCancel,
++    );
++  }
++
+   String showLoading(String text,
+-      {bool clickMaskDismiss = false,
++      {String? reachPeer,
++      bool clickMaskDismiss = false,
+       bool showCancel = true,
+       VoidCallback? onCancel,
+       String? tag}) {
+@@ -905,6 +918,9 @@ class OverlayDialogManager {
+         }
+       }
+ 
++      if (isWindows && reachPeer != null && showCancel) {
++        return reachProgressDialog('Connecting to device', reachPeer, cancel);
++      }
+       return CustomAlertDialog(
+         content: Container(
+             constraints: const BoxConstraints(maxWidth: 240),
+@@ -2547,7 +2563,8 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
+ }
+ 
+ connectMainDesktop(String id,
+-    {required bool isFileTransfer,
++    {bool? viewOnly,
++    required bool isFileTransfer,
+     required bool isViewCamera,
+     required bool isTerminal,
+     required bool isTcpTunneling,
+@@ -2587,6 +2604,7 @@ connectMainDesktop(String id,
+         forceRelay: forceRelay);
+   } else {
+     await rustDeskWinManager.newRemoteDesktop(id,
++        viewOnly: viewOnly,
+         loginMethod: loginMethod,
+         password: password,
+         isSharedPassword: isSharedPassword,
+@@ -2600,7 +2618,8 @@ connectMainDesktop(String id,
+ /// If [isTcpTunneling], starts a session only for tcp tunneling.
+ /// If [isRDP], starts a session only for rdp.
+ connect(BuildContext context, String id,
+-    {bool isFileTransfer = false,
++    {bool? viewOnly,
++    bool isFileTransfer = false,
+     bool isViewCamera = false,
+     bool isTerminal = false,
+     bool isTcpTunneling = false,
+@@ -2611,6 +2630,11 @@ connect(BuildContext context, String id,
+     bool? isSharedPassword,
+     String loginMethod = ''}) async {
+   if (id == '') return;
++  if (isWindows && desktopType == DesktopType.main &&
++      trimID(id).isNotEmpty && trimID(id) == trimID(gFFI.serverModel.serverId.text)) {
++    showToast(translate('Enter the ID of the other computer.'));
++    return;
++  }
+   if (!isDesktop || desktopType == DesktopType.main) {
+     try {
+       if (Get.isRegistered<IDTextEditingController>()) {
+@@ -2634,6 +2658,7 @@ connect(BuildContext context, String id,
+     if (desktopType == DesktopType.main) {
+       await connectMainDesktop(
+         id,
++        viewOnly: viewOnly,
+         loginMethod: loginMethod,
+         isFileTransfer: isFileTransfer,
+         isViewCamera: isViewCamera,
+@@ -3061,7 +3086,7 @@ int versionCmp(String v1, String v2) {
+ }
+ 
+ String getWindowName({WindowType? overrideType}) {
+-  final name = bind.mainGetAppNameSync();
++  final name = isWindows ? 'ReachDesk' : bind.mainGetAppNameSync();
+   switch (overrideType ?? kWindowType) {
+     case WindowType.Main:
+       return name;
+@@ -3217,6 +3242,23 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
+ }
+ 
+ typedef WhetherUseRemoteBlock = Future<bool> Function();
++class ReachReadOnlyNotice extends StatelessWidget {
++  const ReachReadOnlyNotice({super.key});
++
++  @override
++  Widget build(BuildContext context) => Positioned(
++    bottom: 12, left: 12, right: 12,
++    child: Center(child: Material(
++      elevation: 2,
++      borderRadius: BorderRadius.circular(8),
++      color: Theme.of(context).colorScheme.surface,
++      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
++        child: Text(translate('Remote changes are restricted. This area is read-only.'),
++          textAlign: TextAlign.center)),
++    )),
++  );
++}
++
+ Widget buildRemoteBlock(
+     {required Widget child,
+     required RxBool block,
+@@ -3231,7 +3273,9 @@ Widget buildRemoteBlock(
+           // scope block tab
+           preventMouseKeyBuilder(child: child, block: block.value),
+           // mask block click, cm not block click and still use check_click_time to avoid block local click
+-          if (mask)
++          if (mask && isWindows && block.value)
++            const ReachReadOnlyNotice()
++          else if (mask && !isWindows)
+             Offstage(
+                 offstage: !block.value,
+                 child: Container(
+diff --git a/flutter/lib/common/formatter/id_formatter.dart b/flutter/lib/common/formatter/id_formatter.dart
+index 79c4bc6..4a67eb3 100644
+--- a/flutter/lib/common/formatter/id_formatter.dart
++++ b/flutter/lib/common/formatter/id_formatter.dart
+@@ -13,23 +13,29 @@ class IDTextInputFormatter extends TextInputFormatter {
+   @override
+   TextEditingValue formatEditUpdate(
+       TextEditingValue oldValue, TextEditingValue newValue) {
+-    if (newValue.text.isEmpty) {
+-      return newValue.copyWith(text: '');
+-    } else if (newValue.text.compareTo(oldValue.text) == 0) {
+-      return newValue;
+-    } else {
+-      int selectionIndexFromTheRight =
+-          newValue.text.length - newValue.selection.extentOffset;
+-      String newID = formatID(newValue.text);
+-      return TextEditingValue(
+-        text: newID,
+-        selection: TextSelection.collapsed(
+-          offset: newID.length - selectionIndexFromTheRight,
+-        ),
+-        // https://github.com/flutter/flutter/issues/78066#issuecomment-797869906
+-        composing: newValue.composing,
+-      );
++    if (!newValue.composing.isCollapsed) return newValue;
++    final formatted = formatID(newValue.text);
++    if (formatted == newValue.text) return newValue;
++
++    int mapOffset(int offset) {
++      if (offset < 0 || offset >= newValue.text.length) return formatted.length;
++      int remaining = trimID(newValue.text.substring(0, offset)).length;
++      int index = 0;
++      while (index < formatted.length && remaining > 0) {
++        if (formatted[index] != ' ') remaining--;
++        index++;
++      }
++      return index;
+     }
++
++    return newValue.copyWith(
++      text: formatted,
++      selection: newValue.selection.copyWith(
++        baseOffset: mapOffset(newValue.selection.baseOffset),
++        extentOffset: mapOffset(newValue.selection.extentOffset),
++      ),
++      composing: TextRange.empty,
++    );
+   }
+ }
+ 
+diff --git a/flutter/lib/common/widgets/dialog.dart b/flutter/lib/common/widgets/dialog.dart
+index 23f527f..4858a05 100644
+--- a/flutter/lib/common/widgets/dialog.dart
++++ b/flutter/lib/common/widgets/dialog.dart
+@@ -1394,13 +1394,18 @@ void showElevationError(SessionID sessionId, String type, String title,
+ }
+ 
+ void showWaitAcceptDialog(SessionID sessionId, String type, String title,
+-    String text, OverlayDialogManager dialogManager) {
++    String text, OverlayDialogManager dialogManager, {String peerId = ''}) {
+   dialogManager.dismissAll();
+   dialogManager.show((setState, close, context) {
+     onCancel() {
+       closeConnection();
+     }
+ 
++    if (isWindows) {
++      // The detail can contain the device proof used for permanent pairing.
++      return dialogManager.reachProgressDialog('Waiting for approval', peerId,
++          onCancel, detail: translate(text));
++    }
+     return CustomAlertDialog(
+       title: null,
+       content: msgboxContent(type, title, text),
+@@ -1837,21 +1842,24 @@ void showConfirmSwitchSidesDialog(
+   });
+ }
+ 
++Future<bool> restrictQualityOnRelay(String id) async {
++  if (!await bind.mainIsUsingPublicServer()) return false;
++  try {
++    return ConnectionTypeState.find(id).direct.value != ConnectionType.strDirect;
++  } catch (_) {
++    return true;
++  }
++}
++
+ customImageQualityDialog(SessionID sessionId, String id, FFI ffi) async {
+   double initQuality = kDefaultQuality;
+   double initFps = kDefaultFps;
+   bool qualitySet = false;
+   bool fpsSet = false;
+ 
+-  bool? direct;
+-  try {
+-    direct =
+-        ConnectionTypeState.find(id).direct.value == ConnectionType.strDirect;
+-  } catch (_) {}
+-  bool hideFps = (await bind.mainIsUsingPublicServer() && direct != true) ||
+-      versionCmp(ffi.ffiModel.pi.version, '1.2.0') < 0;
+-  bool hideMoreQuality =
+-      (await bind.mainIsUsingPublicServer() && direct != true) ||
++  final limited = await restrictQualityOnRelay(id);
++  final hideFps = limited || versionCmp(ffi.ffiModel.pi.version, '1.2.0') < 0;
++  bool hideMoreQuality = limited ||
+           versionCmp(ffi.ffiModel.pi.version, '1.2.2') < 0;
+ 
+   setCustomValues({double? quality, double? fps}) async {
+@@ -2017,7 +2025,7 @@ void trackpadSpeedDialog(SessionID sessionId, FFI ffi) {
+   });
+ }
+ 
+-void deleteConfirmDialog(Function onSubmit, String title) async {
++void deleteConfirmDialog(Function onSubmit, String title, {String? detail}) async {
+   gFFI.dialogManager.show(
+     (setState, close, context) {
+       submit() async {
+@@ -2040,7 +2048,7 @@ void deleteConfirmDialog(Function onSubmit, String title) async {
+             ),
+           ],
+         ),
+-        content: SizedBox.shrink(),
++        content: detail == null ? const SizedBox.shrink() : Text(detail),
+         actions: [
+           dialogButton(
+             "Cancel",
+diff --git a/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart b/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart
+index 4d8083d..e175234 100644
+--- a/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart
++++ b/flutter/lib/common/widgets/keyboard_shortcuts/page_body.dart
+@@ -35,6 +35,9 @@ import 'recording_dialog.dart';
+ import 'shortcut_actions.dart';
+ import 'shortcut_utils.dart';
+ 
++import 'package:flutter_hbb/common/widgets/reach_setting_icon.dart';
++part 'reach_keyboard_settings.dart';
++
+ /// The shared body widget. Render this inside a platform-styled Scaffold.
+ ///
+ /// [compact] toggles the desktop dense-row layout (`true`) versus the mobile
+@@ -47,6 +50,7 @@ import 'shortcut_utils.dart';
+ /// uses this to show the "Recording requires a physical keyboard" hint.
+ class KeyboardShortcutsPageBody extends StatefulWidget {
+   final bool compact;
++  final List<Widget>? settingsFooter;
+   final String? editButtonHint;
+   final Widget? headerBanner;
+ 
+@@ -61,6 +65,7 @@ class KeyboardShortcutsPageBody extends StatefulWidget {
+   const KeyboardShortcutsPageBody({
+     Key? key,
+     this.compact = true,
++    this.settingsFooter,
+     this.editButtonHint,
+     this.headerBanner,
+     this.showMasterToggles = true,
+@@ -137,10 +142,15 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
+     // — the same helper feeds the first-enable seed pass, this Reset action,
+     // and the action-list filter below, so the three can never disagree on
+     // which actions belong on this platform.
+-    json['bindings'] = filterDefaultBindingsForPlatform(
++    final defaults = filterDefaultBindingsForPlatform(
+       jsonDecode(bind.mainGetDefaultKeyboardShortcuts()) as List,
+       ShortcutModel.currentPlatformCapabilities(),
+     );
++    final reserved = shortcutBindingMapsFrom(json['bindings'])
++        .where((b) => b['action'].toString().startsWith(_reservedPrefix)).toList();
++    bool sameChord(Map a, Map b) =>
++        a['key'] == b['key'] && setEquals(shortcutModSetFrom(a['mods']), shortcutModSetFrom(b['mods']));
++    json['bindings'] = [...reserved, ...defaults.where((b) => !reserved.any((r) => sameChord(b, r)))];
+     await _writeJson(json);
+   }
+ 
+@@ -153,7 +163,7 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
+     for (final entry in allActionEntries(kKeyboardShortcutActionGroups)) {
+       if (entry.id == actionId) return translate(entry.labelKey);
+     }
+-    return actionId;
++    return actionId.startsWith(_reservedPrefix) ? translate('Local-only shortcuts') : actionId;
+   }
+ 
+   /// Action groups visible on the current platform. Reads the same
+@@ -213,6 +223,7 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
+ 
+   @override
+   Widget build(BuildContext context) {
++    if (widget.settingsFooter != null) return _reachKeyboard(context);
+     final enabled = ShortcutModel.isEnabled();
+     final theme = Theme.of(context);
+ 
+diff --git a/flutter/lib/common/widgets/login.dart b/flutter/lib/common/widgets/login.dart
+index 34e8270..fe75b98 100644
+--- a/flutter/lib/common/widgets/login.dart
++++ b/flutter/lib/common/widgets/login.dart
+@@ -1009,10 +1009,6 @@ Future<bool?> _openLoginDialog() async {
+     );
+   }).whenComplete(oidcAuth.close);
+ 
+-  if (res != null) {
+-    await UserModel.updateOtherModels();
+-  }
+-
+   return res;
+ }
+ 
+@@ -1118,12 +1114,6 @@ Future<bool?> verificationCodeDialog(
+           dialogButton("Verify", onPressed: getOnSubmit()),
+         ]);
+   });
+-  // For verification code, desktop update other models in login dialog, mobile need to close login dialog first,
+-  // otherwise the soft keyboard will jump out on each key press, so mobile update in verification code dialog.
+-  if (isMobile && res == true) {
+-    await UserModel.updateOtherModels();
+-  }
+-
+   return res;
+ }
+ 
+diff --git a/flutter/lib/common/widgets/overlay.dart b/flutter/lib/common/widgets/overlay.dart
+index fc21ef8..32af7bd 100644
+--- a/flutter/lib/common/widgets/overlay.dart
++++ b/flutter/lib/common/widgets/overlay.dart
+@@ -562,7 +562,7 @@ class QualityMonitor extends StatelessWidget {
+   final QualityMonitorModel qualityMonitorModel;
+   QualityMonitor(this.qualityMonitorModel);
+ 
+-  Widget _row(String info, String? value, {Color? rightColor}) {
++  Widget _row(String info, String? value) {
+     return Row(
+       children: [
+         Expanded(
+@@ -575,7 +575,7 @@ class QualityMonitor extends StatelessWidget {
+         Expanded(
+             flex: 8,
+             child: AutoSizeText(value ?? '',
+-                style: TextStyle(color: rightColor ?? Colors.white),
++                style: const TextStyle(color: Colors.white),
+                 maxLines: 1)),
+       ],
+     );
+@@ -588,24 +588,34 @@ class QualityMonitor extends StatelessWidget {
+           builder: (context, qualityMonitorModel, child) => qualityMonitorModel
+                   .show
+               ? Container(
+-                  constraints: BoxConstraints(maxWidth: 200),
++                  constraints: const BoxConstraints(maxWidth: 228),
+                   padding: const EdgeInsets.all(8),
+-                  color: MyTheme.canvasColor.withAlpha(150),
++                  decoration: BoxDecoration(
++                    color: const Color(0xeb17292c),
++                    borderRadius: BorderRadius.circular(8),
++                  ),
+                   child: Column(
+                     crossAxisAlignment: CrossAxisAlignment.start,
+                     children: [
+-                      _row("Speed", qualityMonitorModel.data.speed ?? '-'),
+-                      _row("FPS", qualityMonitorModel.data.fps ?? '-'),
+-                      // let delay be 0 if fps is 0
+-                      _row(
+-                          "Delay",
+-                          "${qualityMonitorModel.data.delay == null ? '-' : (qualityMonitorModel.data.fps ?? "").replaceAll(' ', '').replaceAll('0', '').isEmpty ? 0 : qualityMonitorModel.data.delay}ms",
+-                          rightColor: Colors.green),
+-                      _row("Target Bitrate",
+-                          "${qualityMonitorModel.data.targetBitrate ?? '-'}kb"),
+-                      _row(
+-                          "Codec", qualityMonitorModel.data.codecFormat ?? '-'),
+-                      _row("Chroma", qualityMonitorModel.data.chroma ?? '-'),
++                      if (isWindows)
++                        _row(translate('Network path'),
++                            switch (qualityMonitorModel.parent.target?.ffiModel.direct) {
++                              true => translate('Direct Connection'),
++                              false => translate('Relay Connection'),
++                              null => '—',
++                            }),
++                      _row(translate('Network RTT'),
++                          (int.tryParse(qualityMonitorModel.data.delay ?? '') ?? 0) > 0
++                              ? '${qualityMonitorModel.data.delay} ms' : '—'),
++                      _row(translate('Receive rate'), qualityMonitorModel.data.speed ?? '—'),
++                      _row('FPS', qualityMonitorModel.data.fps ?? '—'),
++                      if (isWindows)
++                        _row(translate('Peak queued frames'), qualityMonitorModel.data.peakQueue ?? '—'),
++                      _row(translate('Target bitrate'),
++                          qualityMonitorModel.data.targetBitrate == null
++                            ? '—' : '${qualityMonitorModel.data.targetBitrate} kbps'),
++                      _row(translate('Video codec'), qualityMonitorModel.data.codecFormat ?? '—'),
++                      _row(translate('Chroma sampling'), qualityMonitorModel.data.chroma ?? '—'),
+                       if (qualityMonitorModel.webrtcTransport != null)
+                         _row("Transport",
+                             qualityMonitorModel.webrtcTransport!),
+diff --git a/flutter/lib/common/widgets/peer_card.dart b/flutter/lib/common/widgets/peer_card.dart
+index c1e9883..7d21f81 100644
+--- a/flutter/lib/common/widgets/peer_card.dart
++++ b/flutter/lib/common/widgets/peer_card.dart
+@@ -899,11 +899,13 @@ abstract class BasePeerCard extends StatelessWidget {
+ 
+   @protected
+   MenuEntryBase<String> _removeAction(String id) {
++    final history = isWindows && tab == PeerTabIndex.recent;
++    final label = translate(history ? 'Remove history entry' : 'Delete');
+     return MenuEntryButton<String>(
+       childBuilder: (TextStyle? style) => Row(
+         children: [
+           Text(
+-            translate('Delete'),
++            label,
+             style: style?.copyWith(color: Colors.red),
+           ),
+           Expanded(
+@@ -921,7 +923,12 @@ abstract class BasePeerCard extends StatelessWidget {
+           switch (tab) {
+             case PeerTabIndex.recent:
+               await bind.mainRemovePeer(id: id);
++              if (history && await bind.mainPeerExists(id: id)) {
++                showToast(translate('Failed'));
++                return;
++              }
+               bind.mainLoadRecentPeers();
++              if (history) bind.mainLoadFavPeers();
+               break;
+             case PeerTabIndex.fav:
+               final favs = (await bind.mainGetFav()).toList();
+@@ -946,7 +953,8 @@ abstract class BasePeerCard extends StatelessWidget {
+         }
+ 
+         deleteConfirmDialog(onSubmit,
+-            '${translate('Delete')} "${peer.alias.isEmpty ? formatID(peer.id) : peer.alias}"?');
++            '$label "${peer.alias.isEmpty ? formatID(peer.id) : peer.alias}"?',
++            detail: history ? translate('Removing this entry clears the password, alias and connection preferences stored locally for this device.') : null);
+       },
+       padding: menuPadding,
+       dismissOnClicked: true,
+@@ -978,12 +986,12 @@ abstract class BasePeerCard extends StatelessWidget {
+   }
+ 
+   @protected
+-  MenuEntryBase<String> _addFavAction(String id) {
++  MenuEntryBase<String> _addFavAction(String id, {String label = 'Add to Favorites'}) {
+     return MenuEntryButton<String>(
+       childBuilder: (TextStyle? style) => Row(
+         children: [
+           Text(
+-            translate('Add to Favorites'),
++            translate(label),
+             style: style,
+           ),
+           Expanded(
+@@ -1013,12 +1021,12 @@ abstract class BasePeerCard extends StatelessWidget {
+ 
+   @protected
+   MenuEntryBase<String> _rmFavAction(
+-      String id, Future<void> Function() reloadFunc) {
++      String id, Future<void> Function() reloadFunc, {String label = 'Remove from Favorites'}) {
+     return MenuEntryButton<String>(
+       childBuilder: (TextStyle? style) => Row(
+         children: [
+           Text(
+-            translate('Remove from Favorites'),
++            translate(label),
+             style: style,
+           ),
+           Expanded(
+@@ -1084,11 +1092,22 @@ class RecentPeerCard extends BasePeerCard {
+       BuildContext context) async {
+     final List favs = (await bind.mainGetFav()).toList();
+ 
+-    final menuItems = await _buildConnectionMenuItems(context);
+-    menuItems.add(MenuEntryDivider());
+     if (isWindows) {
+-      menuItems.add(_createShortCutAction(peer.id));
++      return [
++        _connectAction(context),
++        _transferFileAction(context),
++        if (favs.contains(peer.id))
++          _rmFavAction(peer.id, () => bind.mainLoadFavPeers(), label: 'Unfavorite device')
++        else
++          _addFavAction(peer.id, label: 'Favorite device'),
++        _renameAction(peer.id),
++        MenuEntryDivider<String>(),
++        _removeAction(peer.id),
++      ];
+     }
++
++    final menuItems = await _buildConnectionMenuItems(context);
++    menuItems.add(MenuEntryDivider());
+     if (isMobile || isDesktop || isWebDesktop) {
+       menuItems.add(_renameAction(peer.id));
+     }
+@@ -1102,9 +1121,6 @@ class RecentPeerCard extends BasePeerCard {
+       menuItems.add(_rmFavAction(peer.id, () async {}));
+     }
+ 
+-    if (gFFI.userModel.userName.isNotEmpty) {
+-      menuItems.add(_addToAb(peer));
+-    }
+ 
+     menuItems.add(MenuEntryDivider());
+     menuItems.add(_removeAction(peer.id));
+@@ -1142,9 +1158,6 @@ class FavoritePeerCard extends BasePeerCard {
+       await bind.mainLoadFavPeers();
+     }));
+ 
+-    if (gFFI.userModel.userName.isNotEmpty) {
+-      menuItems.add(_addToAb(peer));
+-    }
+ 
+     menuItems.add(MenuEntryDivider());
+     menuItems.add(_removeAction(peer.id));
+@@ -1182,9 +1195,6 @@ class DiscoveredPeerCard extends BasePeerCard {
+       menuItems.add(_rmFavAction(peer.id, () async {}));
+     }
+ 
+-    if (gFFI.userModel.userName.isNotEmpty) {
+-      menuItems.add(_addToAb(peer));
+-    }
+ 
+     menuItems.add(MenuEntryDivider());
+     menuItems.add(_removeAction(peer.id));
+@@ -1356,9 +1366,6 @@ class MyGroupPeerCard extends BasePeerCard {
+     // if (await bind.mainPeerHasPassword(id: peer.id)) {
+     //   menuItems.add(_unrememberPasswordAction(peer.id));
+     // }
+-    if (gFFI.userModel.userName.isNotEmpty) {
+-      menuItems.add(_addToAb(peer));
+-    }
+     return menuItems;
+   }
+ 
+diff --git a/flutter/lib/common/widgets/peer_tab_page.dart b/flutter/lib/common/widgets/peer_tab_page.dart
+index 2bda4b6..c971746 100644
+--- a/flutter/lib/common/widgets/peer_tab_page.dart
++++ b/flutter/lib/common/widgets/peer_tab_page.dart
+@@ -367,7 +367,6 @@ class _PeerTabPageState extends State<PeerTabPage>
+             children: [
+               deleteSelection(),
+               addSelectionToFav(),
+-              addSelectionToAb(),
+               editSelectionTags(),
+             ],
+           ),
+@@ -455,27 +454,6 @@ class _PeerTabPageState extends State<PeerTabPage>
+     );
+   }
+ 
+-  Widget addSelectionToAb() {
+-    final model = Provider.of<PeerTabModel>(context);
+-    final addressbooks = gFFI.abModel.addressBooksCanWrite();
+-    if (model.currentTab == PeerTabIndex.ab.index) {
+-      addressbooks.remove(gFFI.abModel.currentName.value);
+-    }
+-    return Offstage(
+-      offstage: !gFFI.userModel.isLogin || addressbooks.isEmpty,
+-      child: _hoverAction(
+-        context: context,
+-        toolTip: translate('Add to address book'),
+-        onTap: () {
+-          final peers = model.selectedPeers.map((e) => Peer.copy(e)).toList();
+-          addPeersToAbDialog(peers);
+-          model.setMultiSelectionMode(false);
+-        },
+-        child: Icon(PeerTabModel.icons[PeerTabIndex.ab.index]),
+-      ).marginOnly(left: !(isDesktop || isWebDesktop) ? 11 : 6),
+-    );
+-  }
+-
+   Widget editSelectionTags() {
+     final model = Provider.of<PeerTabModel>(context);
+     return Offstage(
+diff --git a/flutter/lib/common/widgets/toolbar.dart b/flutter/lib/common/widgets/toolbar.dart
+index 179d9ee..6769847 100644
+--- a/flutter/lib/common/widgets/toolbar.dart
++++ b/flutter/lib/common/widgets/toolbar.dart
+@@ -195,13 +195,16 @@ class TRadioMenu<T> {
+       this.actionId});
+ }
+ 
++enum ReachToggleGroup { window, audio, security, quality }
++
+ class TToggleMenu {
++  final ReachToggleGroup group;
+   final Widget child;
+   final bool value;
+   final ValueChanged<bool?>? onChanged;
+   final String? actionId;
+   TToggleMenu(
+-      {required this.child,
++      {this.group = ReachToggleGroup.window, required this.child,
+       required this.value,
+       required this.onChanged,
+       this.actionId});
+@@ -1095,6 +1098,7 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
+         bind.sessionGetToggleOptionSync(sessionId: sessionId, arg: option);
+     v.add(TToggleMenu(
+         value: value,
++        group: ReachToggleGroup.audio,
+         actionId: kShortcutActionToggleMute,
+         onChanged: (value) {
+           if (value == null) return;
+@@ -1155,6 +1159,7 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
+     final value =
+         bind.sessionGetToggleOptionSync(sessionId: sessionId, arg: option);
+     v.add(TToggleMenu(
++        group: ReachToggleGroup.security,
+         value: value,
+         actionId: kShortcutActionToggleLockAfterSessionEnd,
+         onChanged: enabled
+@@ -1209,6 +1214,7 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
+         bind.sessionGetToggleOptionSync(sessionId: sessionId, arg: option);
+     v.add(TToggleMenu(
+         value: value,
++        group: ReachToggleGroup.quality,
+         actionId: kShortcutActionToggleTrueColor,
+         onChanged: (value) async {
+           if (value == null) return;
+diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
+index d5facfa..6cb3472 100644
+--- a/flutter/lib/desktop/pages/connection_page.dart
++++ b/flutter/lib/desktop/pages/connection_page.dart
+@@ -1,10 +1,19 @@
+ // main window right pane
+ 
+ import 'dart:async';
++import '../../common/widgets/reach_session.dart';
++import 'desktop_setting_page.dart';
++import 'desktop_tab_page.dart';
+ import 'dart:convert';
+ import 'dart:math';
++import '../../models/reach_device_directory.dart';
++import '../widgets/reach_quick_apps.dart';
++import '../widgets/reach_device_toolbar.dart';
++import '../../common/widgets/peers_view.dart';
++import '../../common/widgets/peer_card.dart' show PeerUiType, peerCardUiType;
+ 
+ import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
+ import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
+ import 'package:flutter_hbb/consts.dart';
+ import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
+@@ -133,7 +142,7 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
+             if (!isIncomingOnly) startServiceWidget(),
+             // ready && public
+             // No need to show the guide if is custom client.
+-            if (!isIncomingOnly) setupServerWidget(),
++            if (!isWindows && !isIncomingOnly) setupServerWidget(),
+           ],
+         );
+ 
+@@ -189,7 +198,8 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
+ 
+ /// Connection page for connecting to a remote peer.
+ class ConnectionPage extends StatefulWidget {
+-  const ConnectionPage({Key? key}) : super(key: key);
++  final WidgetBuilder? localPane;
++  const ConnectionPage({Key? key, this.localPane}) : super(key: key);
+ 
+   @override
+   State<ConnectionPage> createState() => _ConnectionPageState();
+@@ -208,6 +218,14 @@ class _ConnectionPageState extends State<ConnectionPage>
+   String selectedConnectionType = 'Connect';
+ 
+   bool isWindowMinimized = false;
++  String panel = 'assist';
++  String selectedId = '';
++  bool showFavorites = false;
++  bool showDirectory = false;
++  Future<bool>? publicServer;
++  bool _partnerEdited = false;
++
++  final _directory = ReachDeviceDirectory();
+ 
+   final AllPeersLoader _allPeersLoader = AllPeersLoader();
+ 
+@@ -220,11 +238,27 @@ class _ConnectionPageState extends State<ConnectionPage>
+   void initState() {
+     super.initState();
+     _allPeersLoader.init(setState);
++    if (widget.localPane != null) {
++      _directory.addListener(_onDirectoryChanged);
++      _directory.start();
++      final layout = int.tryParse(bind.getLocalFlutterOption(k: kOptionPeerCardUiType));
++      if (layout != null && layout >= 0 && layout < PeerUiType.values.length) {
++        peerCardUiType.value = PeerUiType.values[layout];
++      }
++    }
++    if (widget.localPane != null) {
++      WidgetsBinding.instance.addPostFrameCallback((_) {
++        if (mounted) {
++          _allPeersLoader.getAllPeers();
++          ReachUpdateSettings.checkOnStartup();
++        }
++      });
++    }
+     _idFocusNode.addListener(onFocusChanged);
+-    if (_idController.text.isEmpty) {
++    if (!isWindows && _idController.text.isEmpty) {
+       WidgetsBinding.instance.addPostFrameCallback((_) async {
+         final lastRemoteId = await bind.mainGetLastRemoteId();
+-        if (lastRemoteId != _idController.id) {
++        if (mounted && !_partnerEdited && _idController.id.isEmpty && lastRemoteId.isNotEmpty) {
+           setState(() {
+             _idController.id = lastRemoteId;
+           });
+@@ -236,8 +270,20 @@ class _ConnectionPageState extends State<ConnectionPage>
+     windowManager.addListener(this);
+   }
+ 
++  void _onDirectoryChanged() {
++    if (!mounted) return;
++    setState(() {
++      if (selectedId.isNotEmpty && !_directory.devices.any((p) => p.id == selectedId)) {
++        selectedId = '';
++        if (panel == 'device') panel = 'assist';
++      }
++    });
++  }
++
+   @override
+   void dispose() {
++    _directory.removeListener(_onDirectoryChanged);
++    _directory.dispose();
+     _idController.dispose();
+     windowManager.removeListener(this);
+     _allPeersLoader.clear();
+@@ -303,6 +349,243 @@ class _ConnectionPageState extends State<ConnectionPage>
+ 
+   @override
+   Widget build(BuildContext context) {
++    if (widget.localPane != null) {
++      return ValueListenableBuilder<SettingsTabKey?>(
++        valueListenable: DesktopTabPage.settingsSection,
++        builder: (context, section, _) => buildDeviceCenter(context, section),
++      );
++    }
++    return buildAssistance(context);
++  }
++
++  String deviceName(Peer peer) => peer.alias.isNotEmpty
++      ? peer.alias
++      : (peer.hostname.isNotEmpty ? peer.hostname : peer.id);
++
++  Widget buildDeviceCenter(BuildContext context, SettingsTabKey? section) {
++    void navigate(String destination) {
++      DesktopTabPage.settingsSection.value = null;
++      setState(() {
++        panel = destination;
++        if (destination == 'all') {
++          showFavorites = false;
++          showDirectory = false;
++          publicServer = bind.mainIsUsingPublicServer();
++        }
++      });
++    }
++    final theme = Theme.of(context);
++    final peers = _directory.devices;
++    Peer? selected;
++    for (final peer in peers) {
++      if (peer.id == selectedId) selected = peer;
++    }
++    return LayoutBuilder(builder: (context, limits) {
++      final compact = limits.maxWidth < 700;
++      Widget item(String label, IconData icon, bool active, VoidCallback tap) {
++        return Padding(
++          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
++          child: Tooltip(message: compact ? label : '', child: Material(
++            color: active ? theme.colorScheme.primary.withOpacity(.12) : Colors.transparent,
++            borderRadius: BorderRadius.circular(9),
++            child: InkWell(
++              borderRadius: BorderRadius.circular(9), onTap: tap,
++              child: Semantics(selected: active, button: true, label: compact ? label : null,
++                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
++                  child: Row(children: [
++                    Icon(icon, size: 20, color: active ? theme.colorScheme.primary : null),
++                    if (!compact) ...[
++                      const SizedBox(width: 12),
++                      Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
++                    ],
++                  ]),
++                )),
++            ),
++          )),
++        );
++      }
++      Widget group(String name) => compact ? const Divider() : Padding(
++          padding: const EdgeInsets.fromLTRB(18, 16, 12, 6),
++          child: Text(name, style: theme.textTheme.labelMedium));
++      final home = Row(children: [
++        Container(
++          width: compact ? 64 : (limits.maxWidth >= 1000 ? 244 : 196),
++          color: DesktopTabPage.shellColor(theme),
++          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
++            const ReachHostSidebarCard(),
++            Expanded(child: ListView(children: [
++              group(translate('Remote assistance')),
++              item(translate('Start assistance'), Icons.connected_tv, section == null && panel == 'assist',
++                  () => navigate('assist')),
++              group(translate('My devices')),
++              for (final peer in peers)
++                item(deviceName(peer), Icons.desktop_windows_outlined,
++                    section == null && panel == 'device' && selectedId == peer.id, () {
++                  DesktopTabPage.settingsSection.value = null;
++                  setState(() { selectedId = peer.id; panel = 'device'; });
++
++                }),
++              item(translate('All devices'), Icons.grid_view, section == null && panel == 'all',
++                  () => navigate('all')),
++            ])),
++            const Divider(height: 1),
++            item(translate('Settings'), Icons.settings_outlined, section != null,
++                () => DesktopTabPage.onAddSetting(initialPage: section ?? SettingsTabKey.general)),
++          ]),
++        ),
++        Expanded(child: Material(
++          color: DesktopTabPage.panelColor(theme),
++          shape: RoundedRectangleBorder(
++            borderRadius: const BorderRadius.only(topLeft: Radius.circular(14)),
++            side: BorderSide(color: theme.dividerColor.withOpacity(.15)),
++          ),
++          clipBehavior: Clip.antiAlias,
++          child: section != null
++            ? DesktopSettingPage(initialTabkey: section, embedded: true)
++            : panel == 'all' ? FutureBuilder<bool>(
++                future: publicServer,
++                builder: (context, snapshot) {
++
++                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
++                    Obx(() {
++                      final layout = peerCardUiType.value;
++                      return ReachDeviceToolbar(
++                        section: showDirectory ? ReachDeviceSection.directory :
++                            showFavorites ? ReachDeviceSection.favorites : ReachDeviceSection.history,
++                        hasDirectory: snapshot.data == false,
++                        onSectionChanged: (section) => setState(() {
++                          showFavorites = section == ReachDeviceSection.favorites;
++                          showDirectory = section == ReachDeviceSection.directory;
++                        }),
++                        isGrid: layout == PeerUiType.tile ? null : layout == PeerUiType.grid,
++                        onLayoutChanged: isOptionFixed(kOptionPeerCardUiType) ? null : (grid) {
++                          final next = grid ? PeerUiType.grid : PeerUiType.list;
++                          if (next == layout) return;
++                          peerCardUiType.value = next;
++                          bind.setLocalFlutterOption(k: kOptionPeerCardUiType, v: next.index.toString());
++                        },
++                        translateLabel: (key) => translate(key),
++                      );
++                    }),
++                    if (_directory.status == DirectoryStatus.unavailable)
++                      Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
++                        child: TextButton(onPressed: _directory.refresh,
++                          child: Text(translate('Account devices unavailable. Retry')))),
++                    Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: showDirectory ? PeerTabPage() : showFavorites ? FavoritePeersView(menuPadding: kDesktopMenuPadding)
++                        : RecentPeersView(menuPadding: kDesktopMenuPadding))),
++                  ]);
++                })
++            : panel == 'device' && selected != null ? devicePanel(selected)
++            : buildReachAssistance(context, compact))),
++      ]);
++      if (!isWindows || bind.isOutgoingOnly()) return home;
++      return ReachHostStatus(
++        translateLabel: (key) => translate(key),
++        readDevices: () => bind.mainGetCommon(key: 'reach-active-desktop-devices'),
++        onSessionStart: () => windowOnTop(null),
++        onDisconnect: (ids) => bind.mainSetCommon(key: 'reach-end-desktop', value: jsonEncode(ids)),
++        home: home,
++      );
++    });
++  }
++
++  Widget buildReachAssistance(BuildContext context, bool compact) {
++    final theme = Theme.of(context);
++    Widget card(Widget child) => Container(
++      padding: EdgeInsets.all(compact ? 16 : 22),
++      decoration: BoxDecoration(color: theme.colorScheme.surface,
++        borderRadius: BorderRadius.circular(14),
++        border: Border.all(color: theme.dividerColor)),
++      child: child,
++    );
++    return Column(children: [
++      Expanded(child: ListView(padding: EdgeInsets.all(compact ? 14 : 28), children: [
++        Text(translate('Start assistance'), style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
++        const SizedBox(height: 20),
++        if (!bind.isOutgoingOnly()) ...[
++          card(widget.localPane!(context)),
++          const SizedBox(height: 16),
++        ],
++        card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
++          Text(translate('Connect to a device'), style: theme.textTheme.titleMedium),
++          const SizedBox(height: 14),
++          _buildRemoteIDTextField(context),
++        ])),
++      ])),
++      if (!bind.isOutgoingOnly()) OnlineStatusWidget(),
++    ]);
++  }
++
++  Widget devicePanel(Peer peer) {
++    final theme = Theme.of(context);
++    final id = peer.id;
++    Future<void> open({bool? watch, bool files = false, bool terminal = false,
++        bool tunnel = false}) async {
++      if (!_directory.devices.any((p) => p.id == id)) return;
++      await connect(context, id, viewOnly: watch, isFileTransfer: files,
++          isTerminal: terminal, isTcpTunneling: tunnel);
++    }
++    return ListView(padding: const EdgeInsets.all(24), children: [
++      Text(deviceName(peer), style: theme.textTheme.headlineMedium),
++      const SizedBox(height: 6),
++      SelectableText("${translate('Device ID')}   ${formatID(id)}"),
++      const SizedBox(height: 20),
++      Card(clipBehavior: Clip.antiAlias, child: Column(children: [
++        Material(
++          color: theme.colorScheme.primaryContainer,
++          child: InkWell(onTap: () => open(watch: false), child: Container(
++            width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 38),
++            child: Column(children: [
++              Icon(Icons.desktop_windows_outlined, size: 42,
++                  color: theme.colorScheme.onPrimaryContainer),
++              const SizedBox(height: 10),
++              Text(translate('Open desktop →'), style: theme.textTheme.titleLarge),
++            ]),
++          )),
++        ),
++        Padding(padding: const EdgeInsets.all(8), child: Wrap(spacing: 6, children: [
++          TextButton.icon(icon: const Icon(Icons.folder_open), label: Text(translate('File transfer')),
++              onPressed: () => open(files: true)),
++          TextButton.icon(icon: const Icon(Icons.visibility_outlined), label: Text(translate('View only')),
++              onPressed: () => open(watch: true)),
++          if (!isTerminalMenuHidden() && bind.mainGetBuildinOption(key: kOptionHideToolbarTerminal) != 'Y')
++            TextButton.icon(icon: const Icon(Icons.terminal), label: Text(translate('Terminal')),
++                onPressed: () => open(terminal: true)),
++          if (!isTcpTunnelingMenuHidden() && bind.mainGetBuildinOption(key: kOptionHideToolbarTcpTunneling) != 'Y')
++            TextButton.icon(icon: const Icon(Icons.lan_outlined), label: Text(translate('TCP tunneling')),
++                onPressed: () => open(tunnel: true)),
++          FutureBuilder<bool>(
++            key: ValueKey(id),
++            future: bind.mainPeerHasPassword(id: id),
++            builder: (context, password) => PopupMenuButton<String>(
++              tooltip: translate('More'), icon: const Icon(Icons.more_horiz),
++              onSelected: (action) async {
++                if (action == 'copy') {
++                  await Clipboard.setData(ClipboardData(text: id));
++                } else if (action == 'forget') {
++                  await bind.mainForgetPassword(id: id);
++                  final remains = await bind.mainPeerHasPassword(id: id);
++                  if (!mounted) return;
++                  showToast(translate(remains ? 'Failed' : 'Successful'));
++                  setState(() {});
++                }
++              },
++              itemBuilder: (_) => [
++                PopupMenuItem(value: 'copy', child: Text(translate('Copy ID'))),
++                if (password.data == true)
++                  PopupMenuItem(value: 'forget', child: Text(translate('Forget Password'))),
++              ],
++            ),
++          ),
++        ])),
++      ])),
++      ReachQuickApps(key: ValueKey([_directory.pinScope, id].join('/')), peer: id,
++          scope: _directory.pinScope,
++          stillOwned: () => _directory.devices.any((p) => p.id == id)),
++    ]);
++  }
++
++  Widget buildAssistance(BuildContext context) {
+     final isOutgoingOnly = bind.isOutgoingOnly();
+     return Column(
+       children: [
+@@ -340,54 +623,19 @@ class _ConnectionPageState extends State<ConnectionPage>
+         isTcpTunneling: isTcpTunneling);
+   }
+ 
+-  MenuEntrySubMenu<String> _requestApprovalMenu(BuildContext context) {
+-    MenuEntryButton<String> action(String title,
+-            {bool isFileTransfer = false,
+-            bool isViewCamera = false,
+-            bool isTerminal = false,
+-            bool isTcpTunneling = false}) =>
+-        MenuEntryButton<String>(
+-          childBuilder: (style) => Text(translate(title), style: style),
+-          proc: () => connect(context, _idController.id,
+-              loginMethod: 'request-approval',
+-              isFileTransfer: isFileTransfer,
+-              isViewCamera: isViewCamera,
+-              isTerminal: isTerminal,
+-              isTcpTunneling: isTcpTunneling),
+-          padding: EdgeInsets.symmetric(horizontal: kDesktopMenuPadding.left),
+-          dismissOnClicked: true,
+-        );
+-
+-    return MenuEntrySubMenu<String>(
+-      text: translate('Request approval'),
+-      dismissParentOnCanceled: true,
+-      padding: EdgeInsets.symmetric(horizontal: kDesktopMenuPadding.left),
+-      arrowScale: MenuConfig.iconScale,
+-      entries: [
+-        action('Connect'),
+-        action('Transfer file', isFileTransfer: true),
+-        if (!isViewCameraMenuHidden()) action('View camera', isViewCamera: true),
+-        if (!isTerminalMenuHidden())
+-          action('${translate('Terminal')} (beta)', isTerminal: true),
+-        if (isDesktop && !isTcpTunnelingMenuHidden())
+-          action('TCP tunneling', isTcpTunneling: true),
+-      ],
+-    );
+-  }
+-
+   /// UI for the remote ID TextField.
+   /// Search for a peer.
+   Widget _buildRemoteIDTextField(BuildContext context) {
+     var w = Container(
+       width: 320 + 20 * 2,
+-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+-      decoration: BoxDecoration(
++      padding: widget.localPane != null ? EdgeInsets.zero : const EdgeInsets.fromLTRB(20, 24, 20, 22),
++      decoration: widget.localPane != null ? null : BoxDecoration(
+           borderRadius: const BorderRadius.all(Radius.circular(13)),
+           border: Border.all(color: Theme.of(context).colorScheme.background)),
+       child: Ink(
+         child: Column(
+           children: [
+-            getConnectionPageTitle(context, false).marginOnly(bottom: 15),
++            if (widget.localPane == null) getConnectionPageTitle(context, false).marginOnly(bottom: 15),
+             Row(
+               children: [
+                 Expanded(
+@@ -473,6 +721,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+                           controller: fieldTextEditingController,
+                           inputFormatters: [IDTextInputFormatter()],
+                           onChanged: (v) {
++                            _partnerEdited = true;
+                             _idController.id = v;
+                           },
+                           onSubmitted: (_) {
+@@ -482,6 +731,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+                   },
+                   onSelected: (option) {
+                     setState(() {
++                      _partnerEdited = true;
+                       _idController.id = option.id;
+                       FocusScope.of(context).unfocus();
+                     });
+@@ -555,11 +805,12 @@ class _ConnectionPageState extends State<ConnectionPage>
+               child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                 SizedBox(
+                   height: 28.0,
+-                  child: ElevatedButton(
+-                    onPressed: () {
+-                      onConnect();
+-                    },
+-                    child: Text(translate("Connect")),
++                  child: ValueListenableBuilder<TextEditingValue>(
++                    valueListenable: _idController,
++                    builder: (_, value, __) => ElevatedButton(
++                      onPressed: trimID(value.text).isEmpty ? null : () => onConnect(),
++                      child: Text(translate("Connect")),
++                    ),
+                   ),
+                 ),
+                 const SizedBox(width: 8),
+@@ -629,10 +880,6 @@ class _ConnectionPageState extends State<ConnectionPage>
+                                                     kDesktopMenuPadding.left),
+                                             dismissOnClicked: true,
+                                           ))
+-                                      .followedBy([
+-                                        MenuEntryDivider<String>(),
+-                                        _requestApprovalMenu(context),
+-                                      ])
+                                       .map((e) => e.build(
+                                           context,
+                                           const MenuConfig(
+diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
+index 71e3ede..0a2fd6a 100644
+--- a/flutter/lib/desktop/pages/desktop_home_page.dart
++++ b/flutter/lib/desktop/pages/desktop_home_page.dart
+@@ -59,6 +59,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+   Widget build(BuildContext context) {
+     super.build(context);
+     final isIncomingOnly = bind.isIncomingOnly();
++    if (isWindows && !isIncomingOnly) {
++      return _buildBlock(child: ConnectionPage(localPane: buildAssistedDevice));
++    }
+     return _buildBlock(
+         child: Row(
+       crossAxisAlignment: CrossAxisAlignment.start,
+@@ -75,6 +78,39 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+         block: _block, mask: true, use: canBeBlocked, child: child);
+   }
+ 
++  Widget buildAssistedDevice(BuildContext context) {
++    final theme = Theme.of(context);
++    return ValueListenableBuilder<TextEditingValue>(
++      valueListenable: gFFI.serverModel.serverId,
++      builder: (context, value, _) {
++        final id = value.text.replaceAll(RegExp(r'\s'), '');
++        final ready = id.isNotEmpty && value.text != translate('Generating ...');
++        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
++          Text(translate('This device ID'), style: theme.textTheme.titleMedium),
++          const SizedBox(height: 8),
++          Wrap(spacing: 18, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center,
++              children: [
++            SelectableText(ready ? value.text : translate('Generating ...'),
++                style: theme.textTheme.headlineMedium?.copyWith(
++                  fontWeight: FontWeight.w700, letterSpacing: 1.6)),
++            OutlinedButton.icon(
++              icon: const Icon(Icons.copy_outlined, size: 16),
++              label: Text(translate('Copy device ID')),
++              onPressed: ready ? () async {
++                await Clipboard.setData(ClipboardData(text: id));
++                showToast(translate('Copied'));
++              } : null,
++            ),
++          ]),
++          const SizedBox(height: 10),
++          Text(translate('Share this ID, then approve the incoming request on this computer.'),
++              style: theme.textTheme.bodyMedium),
++          buildHelpCards(''),
++        ]);
++      },
++    );
++  }
++
+   Widget buildLeftPane(BuildContext context) {
+     final isIncomingOnly = bind.isIncomingOnly();
+     final isOutgoingOnly = bind.isOutgoingOnly();
+@@ -401,7 +437,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+                 Align(
+                   alignment: Alignment.centerLeft,
+                   child: Text(
+-                    translate("Your Desktop"),
++                    translate('ReachDesk · This device'),
+                     style: Theme.of(context).textTheme.titleLarge,
+                   ),
+                 ),
+diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
+index 77d445f..80eab33 100644
+--- a/flutter/lib/desktop/pages/desktop_setting_page.dart
++++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
+@@ -16,7 +16,6 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+ import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
+ import 'package:flutter_hbb/mobile/widgets/dialog.dart';
+ import 'package:flutter_hbb/models/platform_model.dart';
+-import 'package:flutter_hbb/models/printer_model.dart';
+ import 'package:flutter_hbb/models/server_model.dart';
+ import 'package:flutter_hbb/models/shortcut_model.dart';
+ import 'package:flutter_hbb/models/state_model.dart';
+@@ -28,6 +27,9 @@ import 'package:url_launcher/url_launcher_string.dart';
+ import '../../common/widgets/dialog.dart';
+ import '../../common/widgets/login.dart';
+ 
++import 'package:flutter_hbb/common/widgets/reach_setting_icon.dart';
++part 'reach_settings.dart';
++
+ const double _kTabWidth = 200;
+ const double _kTabHeight = 42;
+ const double _kCardFixedWidth = 540;
+@@ -54,15 +56,17 @@ class _TabInfo {
+ enum SettingsTabKey {
+   general,
+   safety,
++  advanced,
++  keyboard,
+   network,
+   display,
+   account,
+-  printer,
+   about,
+ }
+ 
+ class DesktopSettingPage extends StatefulWidget {
+   final SettingsTabKey initialTabkey;
++  final bool embedded;
+   static final List<SettingsTabKey> tabKeys = [
+     if (bind.mainGetBuildinOption(key: kOptionHideGeneralSetting) != 'Y')
+       SettingsTabKey.general,
+@@ -71,25 +75,28 @@ class DesktopSettingPage extends StatefulWidget {
+         !bind.isDisableSettings() &&
+         bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) != 'Y')
+       SettingsTabKey.safety,
++    if (isWindows && !bind.isIncomingOnly()) SettingsTabKey.display,
++    if (isWindows && !bind.isIncomingOnly()) SettingsTabKey.keyboard,
+     if (!bind.isDisableSettings() &&
+         bind.mainGetBuildinOption(key: kOptionHideNetworkSetting) != 'Y')
+       SettingsTabKey.network,
+-    if (!bind.isIncomingOnly()) SettingsTabKey.display,
+-    if (!bind.isDisableAccount()) SettingsTabKey.account,
+-    if (isWindows &&
+-        !bind.isDisableSettings() &&
+-        bind.mainGetBuildinOption(key: kOptionHideRemotePrinterSetting) != 'Y')
+-      SettingsTabKey.printer,
++    if (!isWindows && !bind.isIncomingOnly()) SettingsTabKey.display,
++    if (isWindows && !bind.isIncomingOnly()) SettingsTabKey.advanced,
++    if (!isWindows && !bind.isDisableAccount()) SettingsTabKey.account,
+     SettingsTabKey.about,
+   ];
+ 
+-  DesktopSettingPage({Key? key, required this.initialTabkey}) : super(key: key);
++  DesktopSettingPage({Key? key, required this.initialTabkey, this.embedded = false}) : super(key: key);
+ 
+   @override
+   State<DesktopSettingPage> createState() =>
+       _DesktopSettingPageState(initialTabkey);
+ 
+   static void switch2page(SettingsTabKey page) {
++    if (DesktopTabPage.usesSidebarSettings) {
++      if (tabKeys.contains(page)) DesktopTabPage.onAddSetting(initialPage: page);
++      return;
++    }
+     try {
+       int index = tabKeys.indexOf(page);
+       if (index == -1) {
+@@ -147,6 +154,15 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+     });
+   }
+ 
++  @override
++  void didUpdateWidget(covariant DesktopSettingPage oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    if (widget.embedded && oldWidget.initialTabkey != widget.initialTabkey) {
++      final index = DesktopSettingPage.tabKeys.indexOf(widget.initialTabkey);
++      if (index >= 0 && controller.hasClients) controller.jumpToPage(index);
++    }
++  }
++
+   @override
+   void didChangeAppLifecycleState(AppLifecycleState state) {
+     super.didChangeAppLifecycleState(state);
+@@ -195,22 +211,24 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+           settingTabs.add(_TabInfo(tab, 'Security',
+               Icons.enhanced_encryption_outlined, Icons.enhanced_encryption));
+           break;
++        case SettingsTabKey.keyboard:
++          settingTabs.add(_TabInfo(tab, 'Keyboard', Icons.keyboard_outlined, Icons.keyboard));
++          break;
+         case SettingsTabKey.network:
+           settingTabs
+               .add(_TabInfo(tab, 'Network', Icons.link_outlined, Icons.link));
+           break;
++        case SettingsTabKey.advanced:
++          settingTabs.add(_TabInfo(tab, 'Advanced settings', Icons.tune, Icons.tune));
++          break;
+         case SettingsTabKey.display:
+-          settingTabs.add(_TabInfo(tab, 'Display',
++          settingTabs.add(_TabInfo(tab, isWindows ? 'Screen settings' : 'Display',
+               Icons.desktop_windows_outlined, Icons.desktop_windows));
+           break;
+         case SettingsTabKey.account:
+           settingTabs.add(
+               _TabInfo(tab, 'Account', Icons.person_outline, Icons.person));
+           break;
+-        case SettingsTabKey.printer:
+-          settingTabs
+-              .add(_TabInfo(tab, 'Printer', Icons.print_outlined, Icons.print));
+-          break;
+         case SettingsTabKey.about:
+           settingTabs
+               .add(_TabInfo(tab, 'About', Icons.info_outline, Icons.info));
+@@ -230,20 +248,25 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+         case SettingsTabKey.safety:
+           children.add(const _Safety());
+           break;
++        case SettingsTabKey.keyboard:
++          children.add(const _General(keyboardOnly: true));
++          break;
+         case SettingsTabKey.network:
+           children.add(const _Network());
+           break;
++        case SettingsTabKey.advanced:
++          children.add(ListView(padding: _settingsPadding, children: const [_General(advancedOnly: true)]));
++          break;
+         case SettingsTabKey.display:
+           children.add(const _Display());
+           break;
+         case SettingsTabKey.account:
+           children.add(const _Account());
+           break;
+-        case SettingsTabKey.printer:
+-          children.add(const _Printer());
+-          break;
+         case SettingsTabKey.about:
+-          children.add(const _About());
++          children.add(isWindows
++              ? ListView(padding: _settingsPadding, children: const [ReachUpdateSettings()])
++              : const _About());
+           break;
+       }
+     }
+@@ -265,7 +288,9 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+             block: videoConnBlock,
+           ),
+         ),
+-        if (videoConnBlock)
++        if (isWindows && (videoConnBlock || _block.value))
++          const ReachReadOnlyNotice()
++        else if (videoConnBlock)
+           Container(
+             color: Colors.black.withOpacity(0.5),
+           )
+@@ -276,6 +301,36 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+   @override
+   Widget build(BuildContext context) {
+     super.build(context);
++    if (widget.embedded) {
++      final theme = Theme.of(context);
++      return _buildBlock(children: [
++        Expanded(child: Padding(
++          padding: const EdgeInsets.fromLTRB(28, 26, 28, 0),
++          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
++            Padding(padding: const EdgeInsets.only(left: 8, bottom: 12),
++              child: Text(translate('Settings'), style: theme.textTheme.headlineMedium?.copyWith(
++                  fontWeight: FontWeight.bold))),
++            SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
++              for (final tab in _settingTabs())
++                Semantics(selected: tab.key == widget.initialTabkey, child: InkWell(
++                  onTap: () => DesktopTabPage.onAddSetting(initialPage: tab.key),
++                  child: Container(
++                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
++                    decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3,
++                      color: tab.key == widget.initialTabkey ? theme.colorScheme.primary : Colors.transparent))),
++                    child: Text(translate(tab.label)),
++                  ))),
++            ])),
++            const SizedBox(height: 16),
++            Expanded(child: PageView(
++              controller: controller,
++              physics: const NeverScrollableScrollPhysics(),
++              children: _children(),
++            )),
++          ]),
++        )),
++      ]);
++    }
+     return Scaffold(
+       backgroundColor: Theme.of(context).colorScheme.background,
+       body: _buildBlock(
+@@ -396,14 +451,76 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+ 
+ //#region pages
+ 
++class ReachUpdateSettings extends StatefulWidget {
++  const ReachUpdateSettings({super.key});
++  static const keyName = 'reach-check-updates-on-start';
++  static bool _checkedAtStartup = false;
++  static Future<int> launch({bool startup = false}) async {
++    final app = File(Platform.resolvedExecutable).parent;
++    // Keep the updater itself replaceable while Windows Installer is running.
++    final dir = await Directory.systemTemp.createTemp('ReachCheck-');
++    try {
++      final exe = await File('${app.path}/ReachUpdate.exe').copy('${dir.path}/ReachUpdate.exe');
++      final p = await Process.start(exe.path, ['--root', app.path, if (startup) '--startup'], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
++            ? Platform.localeName : bind.mainGetLocalOption(key: 'lang')});
++      return await p.exitCode;
++    } finally {
++      try { await dir.delete(recursive: true); } catch (_) {}
++    }
++  }
++
++  static Future<void> checkOnStartup() async {
++    if (!isWindows || _checkedAtStartup) return;
++    _checkedAtStartup = true;
++    const retiredKey = 'reach-install-updates-automatically';
++    if (bind.mainGetLocalOption(key: retiredKey) == 'Y') {
++      await bind.mainSetLocalOption(key: keyName, value: 'Y');
++      await bind.mainSetLocalOption(key: retiredKey, value: '');
++    }
++    if (bind.mainGetLocalOption(key: keyName) != 'Y') return;
++    try { await launch(startup: true); } catch (_) {}
++  }
++
++  @override
++  State<ReachUpdateSettings> createState() => _ReachUpdateSettingsState();
++}
++
++class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
++  bool busy = false;
++  String error = '';
++  @override
++  Widget build(BuildContext context) => _Card(title: 'ReachDesk', children: [
++    ListTile(leading: ReachSettingIcon.version.build(context), title: Text(translate('Client version')),
++      subtitle: const SelectableText('REACH_VERSION'),
++      trailing: TextButton(onPressed: busy ? null : () async {
++        setState(() { busy = true; error = ''; });
++        try {
++          await ReachUpdateSettings.launch();
++        } catch (_) {
++          if (mounted) setState(() => error = translate('Could not open the updater. Reinstall Reach.'));
++        } finally { if (mounted) setState(() => busy = false); }
++      }, child: Text(busy ? translate('Checking for updates…') : translate('Check for updates')))),
++    if (error.isNotEmpty) Text(error),
++    SwitchListTile(secondary: ReachSettingIcon.update.build(context), title: Text(translate('Check for updates at startup')),
++      subtitle: Text(translate('Notify me when an update is available and ask before installing.')),
++      value: bind.mainGetLocalOption(key: ReachUpdateSettings.keyName) == 'Y',
++      onChanged: (v) async {
++        await bind.mainSetLocalOption(key: ReachUpdateSettings.keyName, value: v ? 'Y' : 'N');
++        if (mounted) setState(() {});
++      }),
++  ]);
++}
++
+ class _General extends StatefulWidget {
+-  const _General({Key? key}) : super(key: key);
++  final bool keyboardOnly;
++  final bool advancedOnly;
++  const _General({Key? key, this.keyboardOnly = false, this.advancedOnly = false}) : super(key: key);
+ 
+   @override
+   State<_General> createState() => _GeneralState();
+ }
+ 
+-class _GeneralState extends State<_General> {
++class _GeneralState extends State<_General> with _InputSettings<_General> {
+   final RxBool serviceStop =
+       isWeb ? RxBool(false) : Get.find<RxBool>(tag: 'stop-service');
+   RxBool serviceBtnEnabled = true.obs;
+@@ -411,21 +528,55 @@ class _GeneralState extends State<_General> {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final scrollController = ScrollController();
++    if (isWindows && widget.keyboardOnly) {
++      return KeyboardShortcutsPageBody(settingsFooter: [
++        if (shouldShowKeyboardModeSetting()) keyboardMode(),
++        trackpadSpeed(context),
++      ]);
++    }
++    if (widget.advancedOnly) {
++      return Column(children: [audio(context), other()]);
++    }
+     return ListView(
+-      controller: scrollController,
++      padding: _settingsPadding,
+       children: [
+-        if (!isWeb) service(),
++        if (widget.keyboardOnly) ...[
++          keyboardShortcuts(),
++          if (shouldShowKeyboardModeSetting()) keyboardMode(),
++          trackpadSpeed(context),
++        ] else ...[
++        if (isWindows) ...[
++          const _StartupRow(),
++          if (!bind.isOutgoingOnly())
++            _SettingRow(ReachSettingIcon.awake, 'Prevent idle sleep',
++              _settingSwitch('Prevent idle sleep', mainGetBoolOptionSync(_awakeKey),
++                isOptionFixed(_awakeKey) ? null : (on) async {
++                  await mainSetBoolOption(_awakeKey, on);
++                  if (mounted) setState(() {});
++                }),
++              detail: 'Keep the computer awake while remote access is available.'),
++        ],
++        if (!isWeb && !isWindows) service(),
+         theme(),
+-        _Card(title: 'Language', children: [language()]),
+-        if (!isWeb) hwcodec(),
++        if (isWindows && bind.mainIsInstalled())
++          _SettingRow(ReachSettingIcon.window, 'When closing the window',
++            _settingChoice('When closing the window',
++              bind.mainGetLocalOption(key: 'reach-close-to-tray') == 'Y' ? 'tray' : 'exit',
++              const {'tray': 'Hide to tray', 'exit': 'Close application window'}, (mode) async {
++                await bind.mainSetLocalOption(key: 'reach-close-to-tray', value: mode == 'tray' ? 'Y' : 'N');
++                if (mounted) setState(() {});
++              })),
++        if (isWindows) language() else _Card(title: 'Language', children: [language()]),
++        if (!isWindows) ...[
++        if (!isWeb) _hardwareCodec(context),
+         if (!isWeb) audio(context),
+-        if (!isWeb) record(context),
+         if (!isWeb) WaylandCard(),
+         other(),
+-        if (!bind.isIncomingOnly()) keyboardShortcuts(),
++        ],
++        if (!isWindows && !bind.isIncomingOnly()) keyboardShortcuts(),
++        ],
+       ],
+-    ).marginOnly(bottom: _kListViewBottomMargin);
++    );
+   }
+ 
+   Widget keyboardShortcuts() {
+@@ -474,6 +625,12 @@ class _GeneralState extends State<_General> {
+     }
+ 
+     final isOptFixed = isOptionFixed(kCommConfKeyTheme);
++    if (isWindows) {
++      return _SettingRow(ReachSettingIcon.theme, 'Theme',
++          _settingChoice('Theme', current, const {
++            'system': 'Follow System', 'light': 'Light', 'dark': 'Dark',
++          }, isOptFixed ? null : onChanged));
++    }
+     return _Card(title: 'Theme', children: [
+       _Radio<String>(context,
+           value: 'light',
+@@ -506,16 +663,17 @@ class _GeneralState extends State<_General> {
+         return const Offstage();
+       }
+ 
++      final stopped = serviceStop.value;
+       return _Card(title: 'Service', children: [
+-        _Button(serviceStop.value ? 'Start' : 'Stop', () {
+-          () async {
+-            serviceBtnEnabled.value = false;
+-            await start_service(serviceStop.value);
+-            // enable the button after 1 second
+-            Future.delayed(const Duration(seconds: 1), () {
+-              serviceBtnEnabled.value = true;
+-            });
+-          }();
++        _Button(stopped ? 'Start' : 'Stop', () async {
++          if (!serviceBtnEnabled.value) return;
++          serviceBtnEnabled.value = false;
++          try {
++            await start_service(stopped);
++            await Future.delayed(const Duration(seconds: 1));
++          } finally {
++            serviceBtnEnabled.value = true;
++          }
+         }, enabled: serviceBtnEnabled.value)
+       ]);
+     });
+@@ -559,7 +717,7 @@ class _GeneralState extends State<_General> {
+           kOptionOpenNewConnInTabs,
+           isServer: false,
+         ),
+-        Tooltip(
++        if (!isWindows) Tooltip(
+           message: translate('port-forward-mux-tip'),
+           child: _OptionCheckBox(
+             context,
+@@ -601,14 +759,14 @@ class _GeneralState extends State<_General> {
+             ),
+           ),
+       ],
+-      if (!isWeb && !bind.isCustomClient())
++      if (!isWindows && !isWeb && !bind.isCustomClient())
+         _OptionCheckBox(
+           context,
+           'Check for software update on startup',
+           kOptionEnableCheckUpdate,
+           isServer: false,
+         ),
+-      if (showAutoUpdate)
++      if (!isWindows && showAutoUpdate)
+         _OptionCheckBox(
+           context,
+           'Auto update',
+@@ -664,7 +822,7 @@ class _GeneralState extends State<_General> {
+       ));
+     }
+ 
+-    if (!bind.isDisableAccount()) {
++    if ((!isWindows || mainGetLocalBoolOptionSync(kOptionAllowAskForNoteAtEndOfConnection)) && !bind.isDisableAccount()) {
+       children.add(_OptionCheckBox(
+         context,
+         'note-at-conn-end-tip',
+@@ -720,7 +878,7 @@ class _GeneralState extends State<_General> {
+         ).marginOnly(left: _kCheckBoxLeftMargin * 3),
+       ));
+     }
+-    return _Card(title: 'Other', children: children);
++    return _Card(title: 'Other', icon: ReachSettingIcon.permissions, children: children);
+   }
+ 
+   Widget wallpaper() {
+@@ -762,26 +920,6 @@ class _GeneralState extends State<_General> {
+     });
+   }
+ 
+-  Widget hwcodec() {
+-    final hwcodec = bind.mainHasHwcodec();
+-    final vram = bind.mainHasVram();
+-    return Offstage(
+-      offstage: !(hwcodec || vram),
+-      child: _Card(title: 'Hardware Codec', children: [
+-        _OptionCheckBox(
+-          context,
+-          'Enable hardware codec',
+-          kOptionEnableHwcodec,
+-          update: (bool v) {
+-            if (v) {
+-              bind.mainCheckHwcodec();
+-            }
+-          },
+-        )
+-      ]),
+-    );
+-  }
+-
+   Widget audio(BuildContext context) {
+     if (bind.isOutgoingOnly()) {
+       return const Offstage();
+@@ -797,139 +935,49 @@ class _GeneralState extends State<_General> {
+           setState(() {});
+         },
+       ).marginOnly(left: _kContentHMargin);
+-      return _Card(title: 'Audio Input Device', children: [child]);
++      return _Card(title: 'Audio Input Device', icon: ReachSettingIcon.microphone, children: [child]);
+     }
+ 
+     return AudioInput(builder: builder, isCm: false, isVoiceCall: false);
+   }
+ 
+-  Widget record(BuildContext context) {
+-    final showRootDir = isWindows && bind.mainIsInstalled();
+-    return futureBuilder(future: () async {
+-      String user_dir = bind.mainVideoSaveDirectory(root: false);
+-      String root_dir =
+-          showRootDir ? bind.mainVideoSaveDirectory(root: true) : '';
+-      bool user_dir_exists = await Directory(user_dir).exists();
+-      bool root_dir_exists =
+-          showRootDir ? await Directory(root_dir).exists() : false;
+-      return {
+-        'user_dir': user_dir,
+-        'root_dir': root_dir,
+-        'user_dir_exists': user_dir_exists,
+-        'root_dir_exists': root_dir_exists,
+-      };
+-    }(), hasData: (data) {
+-      Map<String, dynamic> map = data as Map<String, dynamic>;
+-      String user_dir = map['user_dir']!;
+-      String root_dir = map['root_dir']!;
+-      bool root_dir_exists = map['root_dir_exists']!;
+-      bool user_dir_exists = map['user_dir_exists']!;
+-      return _Card(title: 'Recording', children: [
+-        if (!bind.isOutgoingOnly())
+-          _OptionCheckBox(context, 'Automatically record incoming sessions',
+-              kOptionAllowAutoRecordIncoming),
+-        if (!bind.isIncomingOnly())
+-          _OptionCheckBox(context, 'Automatically record outgoing sessions',
+-              kOptionAllowAutoRecordOutgoing,
+-              isServer: false),
+-        if (showRootDir && !bind.isOutgoingOnly())
+-          Row(
+-            children: [
+-              Text(
+-                  '${translate(bind.isIncomingOnly() ? "Directory" : "Incoming")}:'),
+-              Expanded(
+-                child: GestureDetector(
+-                    onTap: root_dir_exists
+-                        ? () => launchUrl(Uri.file(root_dir))
+-                        : null,
+-                    child: Text(
+-                      root_dir,
+-                      softWrap: true,
+-                      style: root_dir_exists
+-                          ? const TextStyle(
+-                              decoration: TextDecoration.underline)
+-                          : null,
+-                    )).marginOnly(left: 10),
+-              ),
+-            ],
+-          ).marginOnly(left: _kContentHMargin),
+-        if (!(showRootDir && bind.isIncomingOnly()))
+-          Row(
+-            children: [
+-              Text(
+-                  '${translate((showRootDir && !bind.isOutgoingOnly()) ? "Outgoing" : "Directory")}:'),
+-              Expanded(
+-                child: GestureDetector(
+-                    onTap: user_dir_exists
+-                        ? () => launchUrl(Uri.file(user_dir))
+-                        : null,
+-                    child: Text(
+-                      user_dir,
+-                      softWrap: true,
+-                      style: user_dir_exists
+-                          ? const TextStyle(
+-                              decoration: TextDecoration.underline)
+-                          : null,
+-                    )).marginOnly(left: 10),
+-              ),
+-              ElevatedButton(
+-                      onPressed: isOptionFixed(kOptionVideoSaveDirectory)
+-                          ? null
+-                          : () async {
+-                              String? initialDirectory;
+-                              if (await Directory.fromUri(
+-                                      Uri.directory(user_dir))
+-                                  .exists()) {
+-                                initialDirectory = user_dir;
+-                              }
+-                              String? selectedDirectory =
+-                                  await FilePicker.platform.getDirectoryPath(
+-                                      initialDirectory: initialDirectory);
+-                              if (selectedDirectory != null) {
+-                                await bind.mainSetLocalOption(
+-                                    key: kOptionVideoSaveDirectory,
+-                                    value: selectedDirectory);
+-                                setState(() {});
+-                              }
+-                            },
+-                      child: Text(translate('Change')))
+-                  .marginOnly(left: 5),
+-            ],
+-          ).marginOnly(left: _kContentHMargin),
+-      ]);
+-    });
+-  }
+-
+   Widget language() {
+-    return futureBuilder(future: () async {
+-      String langs = await bind.mainGetLangs();
+-      return {'langs': langs};
+-    }(), hasData: (res) {
+-      Map<String, String> data = res as Map<String, String>;
+-      List<dynamic> langsList = jsonDecode(data['langs']!);
+-      Map<String, String> langsMap = {for (var v in langsList) v[0]: v[1]};
+-      List<String> keys = langsMap.keys.toList();
+-      List<String> values = langsMap.values.toList();
+-      keys.insert(0, defaultOptionLang);
+-      values.insert(0, translate('Default'));
+-      String currentKey = bind.mainGetLocalOption(key: kCommConfKeyLang);
+-      if (!keys.contains(currentKey)) {
+-        currentKey = defaultOptionLang;
+-      }
+-      final isOptFixed = isOptionFixed(kCommConfKeyLang);
+-      return ComboBox(
+-        keys: keys,
+-        values: values,
+-        initialKey: currentKey,
+-        onChanged: (key) async {
+-          await bind.mainSetLocalOption(key: kCommConfKeyLang, value: key);
+-          if (isWeb) reloadCurrentWindow();
+-          if (!isWeb) reloadAllWindows();
+-          if (!isWeb) bind.mainChangeLanguage(lang: key);
+-        },
+-        enabled: !isOptFixed,
+-      ).marginOnly(left: _kContentHMargin);
+-    });
++    const choices = {'zh-cn': '简体中文', 'ja': '日本語', 'en': 'English'};
++    final stored = bind.mainGetLocalOption(key: kCommConfKeyLang);
++    final lang = (stored.isEmpty || stored == defaultOptionLang ? Platform.localeName : stored).toLowerCase();
++    final current = lang.startsWith('zh') ? 'zh-cn' : lang.startsWith('ja') ? 'ja' : 'en';
++    final fixed = isOptionFixed(kCommConfKeyLang);
++    Future<void> select(String selected) async {
++      if (selected == current) return;
++      await bind.mainSetLocalOption(key: kCommConfKeyLang, value: selected);
++      bind.mainChangeLanguage(lang: selected);
++      reloadAllWindows();
++    }
++    if (isWindows) {
++      return _SettingRow(ReachSettingIcon.language, 'Language',
++          _settingChoice('Language', current, choices, fixed ? null : select));
++    }
++    return PopupMenuButton<String>(
++      enabled: !fixed,
++      tooltip: translate('Language'),
++      position: PopupMenuPosition.under,
++      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
++      itemBuilder: (_) => choices.entries.map((choice) => PopupMenuItem<String>(
++        height: 36,
++        value: choice.key,
++        child: Row(children: [
++          Expanded(child: Text(choice.value)),
++          if (current == choice.key) const Icon(Icons.check, size: 16),
++        ]),
++      )).toList(),
++      onSelected: select,
++      child: ListTile(
++        enabled: !fixed,
++        leading: const Icon(Icons.language),
++        title: Text(choices[current]!),
++        trailing: const Icon(Icons.expand_more),
++      ),
++    );
+   }
+ 
+   // How long an already-connected relay is held back to give the direct WebRTC
+@@ -1012,6 +1060,26 @@ class _GeneralState extends State<_General> {
+   }
+ }
+ 
++Widget _hardwareCodec(BuildContext context) {
++  final hwcodec = bind.mainHasHwcodec();
++  final vram = bind.mainHasVram();
++  return Offstage(
++    offstage: !(hwcodec || vram),
++    child: _Card(title: 'Hardware Codec', children: [
++      _OptionCheckBox(
++        context,
++        'Enable hardware codec',
++        kOptionEnableHwcodec,
++        update: (bool v) {
++          if (v) {
++            bind.mainCheckHwcodec();
++          }
++        },
++      )
++    ]),
++  );
++}
++
+ enum _AccessMode {
+   custom,
+   full,
+@@ -1031,30 +1099,140 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+   bool locked = bind.mainIsInstalled();
+   final scrollController = ScrollController();
+ 
++  void editSecurity({VoidCallback? afterUnlock}) {
++    void proceed() {
++      if (!mounted) return;
++      setState(() => locked = false);
++      afterUnlock?.call();
++    }
++    if (locked) {
++      _authorizeSettingsChange(proceed);
++    } else {
++      afterUnlock?.call();
++    }
++  }
++
++  bool showAdvanced = false;
++  bool showPinDetails = false;
++
++  void openManager(String section) {
++    final pin = bind.mainGetUnlockPin();
++    if (locked && pin.isNotEmpty && !isUnlockPinDisabled()) {
++      checkUnlockPinDialog(pin, () { if (mounted) manage(section); });
++    } else {
++      manage(section); // The manager requests its own Windows elevation.
++    }
++  }
++
++  Future<void> manage(String section) async {
++    final stored = bind.mainGetLocalOption(key: 'lang');
++    try {
++      final exe = File(Platform.resolvedExecutable).parent;
++      final result = await Process.run('${exe.path}/ReachPairing.exe', [section],
++          environment: {'REACH_UI_LANGUAGE':
++              stored.isEmpty || stored == 'default' ? Platform.localeName : stored});
++      if (mounted && result.exitCode != 0) showToast(translate('Could not open authorization settings.'));
++    } on ProcessException {
++      if (mounted) showToast(translate('Could not open authorization settings.'));
++    }
++  }
++
++  Widget windowsSecurity() {
++    final mode = bind.mainGetOptionSync(key: kOptionAccessMode);
++    final custom = mode != 'full' && mode != 'view';
++    final transfers = custom ? mainGetBoolOptionSync(kOptionEnableFileTransfer) : mode == 'full';
++    void setOption(String key, String value) => editSecurity(afterUnlock: () async {
++      await bind.mainSetOption(key: key, value: value);
++      if (mounted) setState(() {});
++    });
++    final pin = bind.mainGetUnlockPin();
++    const paired = 'Allow paired computers';
++    const incoming = 'Accept remote assistance';
++    const files = 'Enable file transfer';
++    return ListView(controller: scrollController, padding: _settingsPadding, children: [
++      if (bind.mainIsInstalled())
++        _SettingRow(ReachSettingIcon.paired, paired,
++          _settingSwitch(paired, mainGetBoolOptionSync(_pairedKey),
++            isOptionFixed(_pairedKey) ? null : (on) => setOption(_pairedKey, on ? '' : 'N')),
++          detail: 'Applies to previously authorized computers.'),
++      _SettingRow(ReachSettingIcon.assist, incoming,
++        _settingSwitch(incoming, mainGetBoolOptionSync(_incomingKey),
++            isOptionFixed(_incomingKey) ? null : (on) => setOption(_incomingKey, on ? '' : 'N')),
++      ),
++      _SettingRow(ReachSettingIcon.permissions, 'Session permissions',
++        _settingChoice('Session permissions', custom ? '' : mode, const {
++          '': 'Custom', 'full': 'Full Access', 'view': 'Screen Share',
++        }, isOptionFixed(kOptionAccessMode) ? null : (value) => setOption(kOptionAccessMode, value))),
++      _SettingRow(ReachSettingIcon.files, files,
++        _settingSwitch(files, transfers, !custom || isOptionFixed(kOptionEnableFileTransfer)
++            ? null : (on) => setOption(kOptionEnableFileTransfer, on ? '' : 'N')),
++        detail: custom ? null : 'Choose Custom to change individual permissions.'),
++      if (bind.mainIsInstalled() && !isUnlockPinDisabled())
++        _SettingRow(ReachSettingIcon.lock, 'Settings PIN',
++          Row(mainAxisSize: MainAxisSize.min, children: [
++            _settingSwitch('Settings PIN', pin.isNotEmpty,
++              isOptionFixed(kOptionWhitelist) ? null : (on) => editSecurity(afterUnlock: () {
++                if (on) {
++                  changeUnlockPinDialog('', () { if (mounted) setState(() => locked = true); });
++                } else {
++                  final error = bind.mainSetUnlockPin(pin: '');
++                  if (error.isNotEmpty) showToast(translate(error));
++                  if (mounted) setState(() => showPinDetails = false);
++                }
++              })),
++            if (pin.isNotEmpty)
++              IconButton(tooltip: translate('Set PIN'), icon: Icon(showPinDetails ? Icons.expand_less : Icons.expand_more),
++                onPressed: () => setState(() => showPinDetails = !showPinDetails)),
++          ]),
++          body: pin.isNotEmpty && showPinDetails ? Align(alignment: Alignment.centerRight,
++            child: TextButton(onPressed: isOptionFixed(kOptionWhitelist) ? null :
++              () => editSecurity(afterUnlock: () => changeUnlockPinDialog(pin, () {
++                if (mounted) setState(() => locked = true);
++              })), child: Text(translate('Set PIN')))) : null),
++      _SettingRow(ReachSettingIcon.permissions, 'Advanced security',
++        IconButton(tooltip: translate('Advanced security'),
++          icon: Icon(showAdvanced ? Icons.expand_less : Icons.expand_more),
++          onPressed: () {
++            if (showAdvanced) {
++              setState(() => showAdvanced = false);
++            } else {
++              editSecurity(afterUnlock: () => setState(() => showAdvanced = true));
++            }
++          })),
++      if (showAdvanced) ...[
++      if (bind.mainIsInstalled()) ...[
++        for (final entry in const {'manage': 'Manage authorized computers', 'apps': 'Shared quick launch apps'}.entries)
++          _SettingRow(entry.key == 'manage' ? ReachSettingIcon.paired : ReachSettingIcon.apps, entry.value,
++            IconButton(tooltip: translate(entry.value), icon: const Icon(Icons.chevron_right),
++              onPressed: () => openManager(entry.key))),
++      ],
++        permissions(context),
++        _Card(title: '2FA', children: [tfa()]),
++        if (!isChangeIdDisabled()) _Card(title: 'ID', children: [changeId()]),
++        more(context),
++      ],
++    ]);
++  }
++
++  @override
++  void dispose() {
++    scrollController.dispose();
++    super.dispose();
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     super.build(context);
+-    return SingleChildScrollView(
+-        controller: scrollController,
+-        child: Column(
+-          children: [
+-            _lock(locked, 'Unlock Security Settings', () {
+-              locked = false;
+-              setState(() => {});
+-            }),
+-            preventMouseKeyBuilder(
+-              block: locked,
+-              child: Column(children: [
+-                permissions(context),
+-                password(context),
+-                _Card(title: '2FA', children: [tfa()]),
+-                if (!isChangeIdDisabled())
+-                  _Card(title: 'ID', children: [changeId()]),
+-                more(context),
+-              ]),
+-            ),
+-          ],
+-        )).marginOnly(bottom: _kListViewBottomMargin);
++    if (isWindows) return windowsSecurity();
++    return SingleChildScrollView(controller: scrollController, child: Column(children: [
++      _lock(locked, 'Unlock Security Settings', () => setState(() => locked = false)),
++      permissions(context),
++      preventMouseKeyBuilder(block: locked, child: password(context)),
++      _Card(title: '2FA', children: [preventMouseKeyBuilder(block: locked, child: tfa())]),
++      if (!isChangeIdDisabled())
++        _Card(title: 'ID', children: [preventMouseKeyBuilder(block: locked, child: changeId())]),
++      preventMouseKeyBuilder(block: locked, child: more(context)),
++    ])).marginOnly(bottom: _kListViewBottomMargin);
+   }
+ 
+   Widget tfa() {
+@@ -1178,7 +1356,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+       return Column(
+         children: [
+           tfa,
+-          bot,
++          if (!isWindows || hasBot.value) bot,
+           trust,
+           if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
+             trustedDeviceExpiration(
+@@ -1259,10 +1437,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+             _OptionCheckBox(
+                 context, 'Enable keyboard/mouse', kOptionEnableKeyboard,
+                 enabled: enabled, fakeValue: fakeValue),
+-            if (isWindows)
+-              _OptionCheckBox(
+-                  context, 'Enable remote printer', kOptionEnableRemotePrinter,
+-                  enabled: enabled, fakeValue: fakeValue),
+             _OptionCheckBox(context, 'Enable clipboard', kOptionEnableClipboard,
+                 enabled: enabled, fakeValue: fakeValue),
+             _OptionCheckBox(
+@@ -1270,6 +1444,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+                 enabled: enabled, fakeValue: fakeValue),
+             _OptionCheckBox(context, 'Enable audio', kOptionEnableAudio,
+                 enabled: enabled, fakeValue: fakeValue),
++            ExpansionTile(title: Text(translate('More permissions')), children: [
+             _OptionCheckBox(context, 'Enable camera', kOptionEnableCamera,
+                 enabled: enabled, fakeValue: fakeValue),
+             _OptionCheckBox(context, 'Enable terminal', kOptionEnableTerminal,
+@@ -1280,9 +1455,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+             _OptionCheckBox(
+                 context, 'Enable remote restart', kOptionEnableRemoteRestart,
+                 enabled: enabled, fakeValue: fakeValue),
+-            _OptionCheckBox(
+-                context, 'Enable recording session', kOptionEnableRecordSession,
+-                enabled: enabled, fakeValue: fakeValue),
+             if (isWindows)
+               _OptionCheckBox(context, 'Enable blocking user input',
+                   kOptionEnableBlockInput,
+@@ -1294,6 +1466,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+             _OptionCheckBox(context, 'Enable remote configuration modification',
+                 kOptionAllowRemoteConfigModification,
+                 enabled: enabled, fakeValue: fakeValue),
++            ]),
+           ],
+         ),
+       ]);
+@@ -1476,7 +1649,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+         _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
+             'allow-only-conn-window-open',
+             reverse: false, enabled: enabled),
+-      if (bind.mainIsInstalled() && !isUnlockPinDisabled()) unlockPin()
++      if (!isWindows && bind.mainIsInstalled() && !isUnlockPinDisabled()) unlockPin()
+     ]);
+   }
+ 
+@@ -1823,6 +1996,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+   @override
+   Widget build(BuildContext context) {
+     super.build(context);
++    if (isWindows) {
++      return ListView(padding: _settingsPadding, children: [
++        if (bind.mainGetBuildinOption(key: kOptionHideProxySetting) != 'Y')
++          _ProxyRow((change) {
++            if (!locked) { change(); return; }
++            _authorizeSettingsChange(() {
++              if (!mounted) return;
++              locked = false;
++              change();
++            });
++          }),
++      ]);
++    }
+     return ListView(controller: scrollController, children: [
+       _lock(locked, 'Unlock Network Settings', () {
+         locked = false;
+@@ -1933,19 +2119,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+           child: Column(
+             crossAxisAlignment: CrossAxisAlignment.start,
+             children: [
++              if (!hideProxy)
++                listTile(icon: Icons.network_ping_outlined, title: 'Socks5/Http(s) Proxy', onTap: changeSocks5Proxy),
++              ExpansionTile(title: Text(translate('Advanced settings')), children: [
+               if (!hideServer)
+                 listTile(
+                   icon: Icons.dns_outlined,
+                   title: 'ID/Relay Server',
+                   onTap: () => showServerSettings(gFFI.dialogManager, setState),
+                 ),
+-              if (!hideProxy && !hideServer) divider,
+-              if (!hideProxy)
+-                listTile(
+-                  icon: Icons.network_ping_outlined,
+-                  title: 'Socks5/Http(s) Proxy',
+-                  onTap: changeSocks5Proxy,
+-                ),
+               if (!hideWebSocket && (!hideServer || !hideProxy)) divider,
+               if (!hideWebSocket)
+                 switchWidget(
+@@ -1997,6 +2179,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+                     }
+                   },
+                 ),
++              ]),
+             ],
+           ),
+         ),
+@@ -2022,6 +2205,49 @@ bool shouldShowKeyboardModeSetting() {
+   }
+ }
+ 
++mixin _InputSettings<T extends StatefulWidget> on State<T> {
++  Widget trackpadSpeed(BuildContext context) {
++    final initSpeed =
++        (int.tryParse(bind.mainGetUserDefaultOption(key: kKeyTrackpadSpeed)) ??
++            kDefaultTrackpadSpeed);
++    final curSpeed = SimpleWrapper(initSpeed);
++    void onDebouncer(int v) {
++      bind.mainSetUserDefaultOption(
++          key: kKeyTrackpadSpeed, value: v.toString());
++      // It's better to notify all sessions that the default speed is changed.
++      // But it may also be ok to take effect in the next connection.
++    }
++
++    return _Card(title: 'Default trackpad speed', icon: ReachSettingIcon.permissions, children: [
++      TrackpadSpeedWidget(
++        value: curSpeed,
++        onDebouncer: onDebouncer,
++      ),
++    ]);
++  }
++
++  Widget keyboardMode() {
++    return _Card(title: 'Keyboard mode', icon: ReachSettingIcon.keyboard, children: [
++      ComboBox(
++        keys: [kKeyMapMode, kKeyTranslateMode, kKeyLegacyMode],
++        values: [
++          translate('Map mode'),
++          translate('Translate mode'),
++          translate('Legacy mode'),
++        ],
++        initialKey: bind.mainGetUserDefaultOption(key: kOptionKeyboardMode),
++        enabled: !isOptionFixed(kOptionKeyboardMode),
++        onChanged: (mode) async {
++          await bind.mainSetUserDefaultOption(
++              key: kOptionKeyboardMode, value: mode);
++          if (mounted) setState(() {});
++        },
++      ).marginOnly(left: _kContentHMargin),
++    ]);
++  }
++
++}
++
+ class _Display extends StatefulWidget {
+   const _Display({Key? key}) : super(key: key);
+ 
+@@ -2029,11 +2255,19 @@ class _Display extends StatefulWidget {
+   State<_Display> createState() => _DisplayState();
+ }
+ 
+-class _DisplayState extends State<_Display> {
++class _DisplayState extends State<_Display> with _InputSettings<_Display> {
+   @override
+   Widget build(BuildContext context) {
+-    final scrollController = ScrollController();
+-    return ListView(controller: scrollController, children: [
++    if (isWindows) {
++      return ListView(padding: _settingsPadding, children: [
++        viewStyle(context), imageQuality(context),
++        ExpansionTile(leading: ReachSettingIcon.permissions.build(context), title: Text(translate('Advanced settings')), children: [
++          scrollStyle(context), _hardwareCodec(context), codec(context),
++          privacyModeImpl(context), other(context),
++        ]),
++      ]);
++    }
++    return ListView(padding: _settingsPadding, children: [
+       viewStyle(context),
+       scrollStyle(context),
+       imageQuality(context),
+@@ -2042,7 +2276,7 @@ class _DisplayState extends State<_Display> {
+       if (shouldShowKeyboardModeSetting()) keyboardMode(),
+       if (!isWeb) privacyModeImpl(context),
+       other(context),
+-    ]).marginOnly(bottom: _kListViewBottomMargin);
++    ]);
+   }
+ 
+   Widget viewStyle(BuildContext context) {
+@@ -2053,6 +2287,12 @@ class _DisplayState extends State<_Display> {
+     }
+ 
+     final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
++    if (isWindows) {
++      return _SettingRow(ReachSettingIcon.display, 'Default View Style',
++        _settingChoice('Default View Style', groupValue, const {
++          kRemoteViewStyleOriginal: 'Scale original', kRemoteViewStyleAdaptive: 'Scale adaptive',
++        }, isOptFixed ? null : onChanged));
++    }
+     return _Card(title: 'Default View Style', children: [
+       _Radio(context,
+           value: kRemoteViewStyleOriginal,
+@@ -2123,6 +2363,16 @@ class _DisplayState extends State<_Display> {
+ 
+     final isOptFixed = isOptionFixed(kOptionImageQuality);
+     final groupValue = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
++    if (isWindows) {
++      return Column(children: [
++        _SettingRow(ReachSettingIcon.quality, 'Default Image Quality',
++          _settingChoice('Default Image Quality', groupValue, const {
++            kRemoteImageQualityBest: 'Good image quality', kRemoteImageQualityBalanced: 'Balanced',
++            kRemoteImageQualityLow: 'Optimize reaction time', kRemoteImageQualityCustom: 'Custom',
++          }, isOptFixed ? null : onChanged)),
++        if (groupValue == kRemoteImageQualityCustom) customImageQualitySetting(),
++      ]);
++    }
+     return _Card(title: 'Default Image Quality', children: [
+       _Radio(context,
+           value: kRemoteImageQualityBest,
+@@ -2151,46 +2401,6 @@ class _DisplayState extends State<_Display> {
+     ]);
+   }
+ 
+-  Widget trackpadSpeed(BuildContext context) {
+-    final initSpeed =
+-        (int.tryParse(bind.mainGetUserDefaultOption(key: kKeyTrackpadSpeed)) ??
+-            kDefaultTrackpadSpeed);
+-    final curSpeed = SimpleWrapper(initSpeed);
+-    void onDebouncer(int v) {
+-      bind.mainSetUserDefaultOption(
+-          key: kKeyTrackpadSpeed, value: v.toString());
+-      // It's better to notify all sessions that the default speed is changed.
+-      // But it may also be ok to take effect in the next connection.
+-    }
+-
+-    return _Card(title: 'Default trackpad speed', children: [
+-      TrackpadSpeedWidget(
+-        value: curSpeed,
+-        onDebouncer: onDebouncer,
+-      ),
+-    ]);
+-  }
+-
+-  Widget keyboardMode() {
+-    return _Card(title: 'Keyboard mode', children: [
+-      ComboBox(
+-        keys: [kKeyMapMode, kKeyTranslateMode, kKeyLegacyMode],
+-        values: [
+-          translate('Map mode'),
+-          translate('Translate mode'),
+-          translate('Legacy mode'),
+-        ],
+-        initialKey: bind.mainGetUserDefaultOption(key: kOptionKeyboardMode),
+-        enabled: !isOptionFixed(kOptionKeyboardMode),
+-        onChanged: (mode) async {
+-          await bind.mainSetUserDefaultOption(
+-              key: kOptionKeyboardMode, value: mode);
+-          if (mounted) setState(() {});
+-        },
+-      ).marginOnly(left: _kContentHMargin),
+-    ]);
+-  }
+-
+   Widget codec(BuildContext context) {
+     onChanged(String value) async {
+       await bind.mainSetUserDefaultOption(
+@@ -2461,153 +2671,6 @@ class _CheckboxState extends State<_Checkbox> {
+   }
+ }
+ 
+-class _Printer extends StatefulWidget {
+-  const _Printer({super.key});
+-
+-  @override
+-  State<_Printer> createState() => __PrinterState();
+-}
+-
+-class __PrinterState extends State<_Printer> {
+-  @override
+-  Widget build(BuildContext context) {
+-    final scrollController = ScrollController();
+-    return ListView(controller: scrollController, children: [
+-      outgoing(context),
+-      incoming(context),
+-    ]).marginOnly(bottom: _kListViewBottomMargin);
+-  }
+-
+-  Widget outgoing(BuildContext context) {
+-    final isSupportPrinterDriver =
+-        bind.mainGetCommonSync(key: 'is-support-printer-driver') == 'true';
+-
+-    Widget tipOsNotSupported() {
+-      return Align(
+-        alignment: Alignment.topLeft,
+-        child: Text(translate('printer-os-requirement-tip')),
+-      ).marginOnly(left: _kCardLeftMargin);
+-    }
+-
+-    Widget tipClientNotInstalled() {
+-      return Align(
+-        alignment: Alignment.topLeft,
+-        child:
+-            Text(translate('printer-requires-installed-{$appName}-client-tip')),
+-      ).marginOnly(left: _kCardLeftMargin);
+-    }
+-
+-    Widget tipPrinterNotInstalled() {
+-      final failedMsg = ''.obs;
+-      platformFFI.registerEventHandler(
+-          'install-printer-res', 'install-printer-res', (evt) async {
+-        if (evt['success'] as bool) {
+-          setState(() {});
+-        } else {
+-          failedMsg.value = evt['msg'] as String;
+-        }
+-      }, replace: true);
+-      return Column(children: [
+-        Obx(
+-          () => failedMsg.value.isNotEmpty
+-              ? Offstage()
+-              : Align(
+-                  alignment: Alignment.topLeft,
+-                  child: Text(translate('printer-{$appName}-not-installed-tip'))
+-                      .marginOnly(bottom: 10.0),
+-                ),
+-        ),
+-        Obx(
+-          () => failedMsg.value.isEmpty
+-              ? Offstage()
+-              : Align(
+-                  alignment: Alignment.topLeft,
+-                  child: Text(failedMsg.value,
+-                          style: DefaultTextStyle.of(context)
+-                              .style
+-                              .copyWith(color: Colors.red))
+-                      .marginOnly(bottom: 10.0)),
+-        ),
+-        _Button('Install {$appName} Printer', () {
+-          failedMsg.value = '';
+-          bind.mainSetCommon(key: 'install-printer', value: '');
+-        })
+-      ]).marginOnly(left: _kCardLeftMargin, bottom: 2.0);
+-    }
+-
+-    Widget tipReady() {
+-      return Align(
+-        alignment: Alignment.topLeft,
+-        child: Text(translate('printer-{$appName}-ready-tip')),
+-      ).marginOnly(left: _kCardLeftMargin);
+-    }
+-
+-    final installed = bind.mainIsInstalled();
+-    // `is-printer-installed` may fail, but it's rare case.
+-    // Add additional error message here if it's really needed.
+-    final isPrinterInstalled =
+-        bind.mainGetCommonSync(key: 'is-printer-installed') == 'true';
+-
+-    final List<Widget> children = [];
+-    if (!isSupportPrinterDriver) {
+-      children.add(tipOsNotSupported());
+-    } else {
+-      children.addAll([
+-        if (!installed) tipClientNotInstalled(),
+-        if (installed && !isPrinterInstalled) tipPrinterNotInstalled(),
+-        if (installed && isPrinterInstalled) tipReady()
+-      ]);
+-    }
+-    return _Card(title: 'Outgoing Print Jobs', children: children);
+-  }
+-
+-  Widget incoming(BuildContext context) {
+-    onRadioChanged(String value) async {
+-      await bind.mainSetLocalOption(
+-          key: kKeyPrinterIncomingJobAction, value: value);
+-      setState(() {});
+-    }
+-
+-    PrinterOptions printerOptions = PrinterOptions.load();
+-    return _Card(title: 'Incoming Print Jobs', children: [
+-      _Radio(context,
+-          value: kValuePrinterIncomingJobDismiss,
+-          groupValue: printerOptions.action,
+-          label: 'Dismiss',
+-          onChanged: onRadioChanged),
+-      _Radio(context,
+-          value: kValuePrinterIncomingJobDefault,
+-          groupValue: printerOptions.action,
+-          label: 'use-the-default-printer-tip',
+-          onChanged: onRadioChanged),
+-      _Radio(context,
+-          value: kValuePrinterIncomingJobSelected,
+-          groupValue: printerOptions.action,
+-          label: 'use-the-selected-printer-tip',
+-          onChanged: onRadioChanged),
+-      if (printerOptions.printerNames.isNotEmpty)
+-        ComboBox(
+-          initialKey: printerOptions.printerName,
+-          keys: printerOptions.printerNames,
+-          values: printerOptions.printerNames,
+-          enabled: printerOptions.action == kValuePrinterIncomingJobSelected,
+-          onChanged: (value) async {
+-            await bind.mainSetLocalOption(
+-                key: kKeyPrinterSelected, value: value);
+-            setState(() {});
+-          },
+-        ).marginOnly(left: 10),
+-      _OptionCheckBox(
+-        context,
+-        'auto-print-tip',
+-        kKeyPrinterAllowAutoPrint,
+-        isServer: false,
+-        enabled: printerOptions.action != kValuePrinterIncomingJobDismiss,
+-      )
+-    ]);
+-  }
+-}
+-
+ class _About extends StatefulWidget {
+   const _About({Key? key}) : super(key: key);
+ 
+@@ -2720,17 +2783,24 @@ class _AboutState extends State<_About> {
+ Widget _Card(
+     {required String title,
+     required List<Widget> children,
++    ReachSettingIcon? icon,
+     List<Widget>? title_suffix}) {
+   return Row(
+     children: [
+       Flexible(
+         child: SizedBox(
+-          width: _kCardFixedWidth,
+-          child: Card(
++          width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
++          child: Builder(builder: (context) => Card(
++            margin: isWindows ? const EdgeInsets.only(bottom: 6) : null,
++            color: Theme.of(context).brightness == Brightness.light ? Colors.white : Theme.of(context).cardColor,
++            elevation: 0,
++            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8),
++                side: BorderSide(color: const Color(0x40868e98))),
+             child: Column(
+               children: [
+                 Row(
+                   children: [
++                    if (isWindows && icon != null) ...[icon.build(context), const SizedBox(width: 12)],
+                     Expanded(
+                         child: Text(
+                       translate(title),
+@@ -2746,7 +2816,7 @@ Widget _Card(
+                     .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
+               ],
+             ).marginOnly(bottom: 10),
+-          ).marginOnly(left: _kCardLeftMargin, top: 15),
++          )).marginOnly(left: isWindows ? 0 : _kCardLeftMargin, top: isWindows ? 0 : 10),
+         ),
+       ),
+     ],
+@@ -2799,6 +2869,21 @@ Widget _OptionCheckBox(
+     enabled = false;
+   }
+ 
++  if (isWindows && checkedIcon == null) {
++    const permissionIcons = {
++      kOptionEnableKeyboard: ReachSettingIcon.keyboard,
++      kOptionEnableFileTransfer: ReachSettingIcon.files,
++      kOptionEnableClipboard: ReachSettingIcon.clipboard,
++      kOptionEnableAudio: ReachSettingIcon.audio,
++    };
++    final icon = permissionIcons[key];
++    return Obx(() => ListTile(
++      leading: icon?.build(context),
++      title: Text(translate(label)),
++      subtitle: trailing,
++      trailing: _settingSwitch(label, ref.value, enabled && !isOptFixed ? onChanged : null),
++    ));
++  }
+   return GestureDetector(
+     child: Obx(
+       () => Row(
+@@ -3095,6 +3180,15 @@ Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
+   ).marginOnly(left: _kContentHSubMargin);
+ }
+ 
++Future<void> _authorizeSettingsChange(Function() onUnlock) async {
++  final pin = bind.mainGetUnlockPin();
++  if (pin.isNotEmpty && !isUnlockPinDisabled()) {
++    checkUnlockPinDialog(pin, onUnlock);
++  } else if (await callMainCheckSuperUserPermission()) {
++    onUnlock();
++  }
++}
++
+ Widget _lock(
+   bool locked,
+   String label,
+@@ -3106,7 +3200,7 @@ Widget _lock(
+         children: [
+           Flexible(
+             child: SizedBox(
+-              width: _kCardFixedWidth,
++              width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
+               child: Card(
+                 child: ElevatedButton(
+                   child: SizedBox(
+@@ -3121,15 +3215,7 @@ Widget _lock(
+                             Text(translate(label)).marginOnly(left: 5),
+                           ]).marginSymmetric(vertical: 2)),
+                   onPressed: () async {
+-                    final unlockPin = bind.mainGetUnlockPin();
+-                    if (unlockPin.isEmpty || isUnlockPinDisabled()) {
+-                      bool checked = await callMainCheckSuperUserPermission();
+-                      if (checked) {
+-                        onUnlock();
+-                      }
+-                    } else {
+-                      checkUnlockPinDialog(unlockPin, onUnlock);
+-                    }
++                    await _authorizeSettingsChange(onUnlock);
+                   },
+                 ).marginSymmetric(horizontal: 2, vertical: 4),
+               ).marginOnly(left: _kCardLeftMargin),
+@@ -3282,7 +3368,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
+ 
+ //#region dialogs
+ 
+-void changeSocks5Proxy() async {
++Future<void> changeSocks5Proxy() async {
+   var socks = await bind.mainGetSocks();
+ 
+   String proxy = '';
+@@ -3305,7 +3391,7 @@ void changeSocks5Proxy() async {
+   final isOptFixed = isOptionFixed(optionProxyUrl);
+ 
+   var isInProgress = false;
+-  gFFI.dialogManager.show((setState, close, context) {
++  await gFFI.dialogManager.show((setState, close, context) {
+     submit() async {
+       setState(() {
+         proxyMsg = '';
+diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
+index 6440e55..c954c0f 100644
+--- a/flutter/lib/desktop/pages/desktop_tab_page.dart
++++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
+@@ -1,4 +1,6 @@
++import 'dart:ffi' as ffi;
+ import 'package:flutter/material.dart';
++import 'package:url_launcher/url_launcher_string.dart';
+ import 'package:flutter_hbb/common.dart';
+ import 'package:flutter_hbb/consts.dart';
+ import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
+@@ -11,6 +13,7 @@ import 'package:window_manager/window_manager.dart';
+ // import 'package:flutter/services.dart';
+ 
+ import '../../common/shared_state.dart';
++import '../../common/widgets/login.dart';
+ 
+ class DesktopTabPage extends StatefulWidget {
+   const DesktopTabPage({Key? key}) : super(key: key);
+@@ -18,8 +21,20 @@ class DesktopTabPage extends StatefulWidget {
+   @override
+   State<DesktopTabPage> createState() => _DesktopTabPageState();
+ 
++  static bool get usesSidebarSettings => isWindows && !bind.isIncomingOnly();
++  static Color shellColor(ThemeData theme) => theme.brightness == Brightness.dark
++      ? const Color(0xFF20272E) : const Color(0xFFEFF4F7);
++  static Color panelColor(ThemeData theme) => theme.brightness == Brightness.dark
++      ? const Color(0xFF161C22) : const Color(0xFFF9FBFC);
++  static final settingsSection = ValueNotifier<SettingsTabKey?>(null);
++
+   static void onAddSetting(
+       {SettingsTabKey initialPage = SettingsTabKey.general}) {
++    if (usesSidebarSettings) {
++      final tabs = DesktopSettingPage.tabKeys;
++      settingsSection.value = tabs.contains(initialPage) ? initialPage : tabs.first;
++      return;
++    }
+     try {
+       DesktopTabController tabController = Get.find<DesktopTabController>();
+       tabController.add(TabInfo(
+@@ -89,22 +104,108 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+     super.dispose();
+   }
+ 
++  Widget reachMenu() {
++    const help = 'https://reach-remote.dicedclef4.chatgpt.site';
++    final entries = <String, IconData>{
++      'Lock this Windows desktop': Icons.lock_outline,
++      'Help and feedback': Icons.help_outline,
++      'How to add a device': Icons.add_circle_outline,
++      'About': Icons.info_outline,
++      'Check for updates': Icons.system_update_alt,
++    };
++    return Builder(builder: (anchor) => ActionIcon(
++      message: 'Menu', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
++      onTap: () async {
++        final button = anchor.findRenderObject() as RenderBox;
++        final overlay = Navigator.of(anchor).overlay!.context.findRenderObject() as RenderBox;
++        final origin = button.localToGlobal(Offset(0, button.size.height), ancestor: overlay);
++        final action = await showMenu<String>(
++          context: anchor,
++          position: RelativeRect.fromRect(Rect.fromLTWH(origin.dx, origin.dy, button.size.width, 0),
++              Offset.zero & overlay.size),
++          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
++          constraints: const BoxConstraints(minWidth: 144, maxWidth: 218),
++          items: entries.entries.map((entry) => PopupMenuItem<String>(
++            value: entry.key, height: 34,
++            padding: const EdgeInsets.symmetric(horizontal: 12),
++            child: Row(mainAxisSize: MainAxisSize.min, children: [
++              Icon(entry.value, size: 15), const SizedBox(width: 8),
++              Flexible(child: Text(translate(entry.key), style: const TextStyle(fontSize: 13))),
++            ]),
++          )).toList(),
++        );
++        if (!mounted || action == null) return;
++        switch (action) {
++          case 'Lock this Windows desktop':
++            final lock = ffi.DynamicLibrary.open('user32.dll')
++                .lookupFunction<ffi.Int32 Function(), int Function()>('LockWorkStation');
++            if (lock() == 0) showToast(translate('Failed'));
++            break;
++          case 'Help and feedback':
++            final link = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
++              title: Text(translate('Help and feedback')), children: [
++                ListTile(leading: const Icon(Icons.help_outline), title: Text(translate('Help')),
++                  onTap: () => Navigator.pop(ctx, '$help/faq.html')),
++                ListTile(leading: const Icon(Icons.feedback_outlined), title: Text(translate('Feedback')),
++                  onTap: () => Navigator.pop(ctx, 'https://github.com/RIKUASA318/ReachDesk/issues')),
++              ]));
++            if (link != null) await launchUrlString(link);
++            break;
++          case 'How to add a device':
++            await launchUrlString('$help/guide.html#connect');
++            break;
++          case 'About':
++            DesktopTabPage.onAddSetting(initialPage: SettingsTabKey.about);
++            break;
++          case 'Check for updates':
++            try { await ReachUpdateSettings.launch(); }
++            catch (_) { showToast(translate('Could not open the updater. Reinstall Reach.')); }
++            break;
++        }
++      },
++    ));
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     final tabWidget = Container(
+         child: Scaffold(
+-            backgroundColor: Theme.of(context).colorScheme.background,
++            backgroundColor: DesktopTabPage.usesSidebarSettings
++                ? DesktopTabPage.shellColor(Theme.of(context))
++                : Theme.of(context).colorScheme.background,
+             body: DesktopTab(
+               controller: tabController,
+-              tail: Offstage(
+-                offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
+-                child: ActionIcon(
+-                  message: 'Settings',
+-                  icon: IconFont.menu,
+-                  onTap: DesktopTabPage.onAddSetting,
+-                  isClose: false,
+-                ),
+-              ),
++              tail: Row(mainAxisSize: MainAxisSize.min, children: [
++                if (isWindows && !bind.isDisableAccount())
++                  Obx(() {
++                    final user = gFFI.userModel;
++                    final signedIn = user.userName.value.isNotEmpty;
++                    final label = signedIn ? "${translate('Account')} · ${user.accountLabelWithHandle}" : translate('Sign in to Reach');
++                    return Semantics(button: true, label: label, child: ActionIcon(
++                      message: label, icon: Icons.person_outline_rounded, iconSize: 17, boxSize: 38,
++                      onTap: () {
++                        if (!signedIn) {
++                          loginDialog();
++                          return;
++                        }
++                        showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
++                          title: Text(translate('Current account')),
++                          content: SelectableText(user.accountLabelWithHandle),
++                          actions: [
++                            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(translate('Close'))),
++                            TextButton(onPressed: () {
++                              Navigator.pop(dialogContext);
++                              logOutConfirmDialog();
++                            }, child: Text(translate('Log out'))),
++                          ],
++                        ));
++                      },
++                    ));
++                  }),
++                if (!bind.isIncomingOnly() && !bind.isDisableSettings())
++                  if (isWindows) reachMenu() else ActionIcon(message: 'Settings', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
++                    onTap: DesktopTabPage.onAddSetting),
++              ]),
+             )));
+     return isMacOS || kUseCompatibleUiMode
+         ? tabWidget
+diff --git a/flutter/lib/desktop/pages/remote_page.dart b/flutter/lib/desktop/pages/remote_page.dart
+index 15a6ce6..aa974ea 100644
+--- a/flutter/lib/desktop/pages/remote_page.dart
++++ b/flutter/lib/desktop/pages/remote_page.dart
+@@ -53,6 +53,7 @@ class RemotePage extends StatefulWidget {
+   }
+ 
+   final String id;
++  final elapsed = Stopwatch();
+   final SessionID? sessionId;
+   final int? tabWindowId;
+   final int? display;
+@@ -160,11 +161,10 @@ class _RemotePageState extends State<RemotePage>
+     }
+     Get.put<FFI>(_ffi, tag: widget.id);
+     _ffi.imageModel.addCallbackOnFirstImage((String peerId) {
++      widget.elapsed.start();
+       _ffi.canvasModel.activateLocalCursor();
+       showKBLayoutTypeChooserIfNeeded(
+           _ffi.ffiModel.pi.platform, _ffi.dialogManager);
+-      _ffi.recordingModel
+-          .updateStatus(bind.sessionGetIsRecording(sessionId: _ffi.sessionId));
+       // Seed shortcut action callbacks once the session is ready, so that
+       // global keyboard shortcuts work even if the user never opens the
+       // toolbar menu. The returned list is intentionally discarded — the
+@@ -193,7 +193,7 @@ class _RemotePageState extends State<RemotePage>
+     WidgetsBinding.instance.addPostFrameCallback((_) {
+       SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
+       _ffi.dialogManager
+-          .showLoading(translate('Connecting...'), onCancel: closeConnection);
++          .showLoading(translate('Connecting...'), reachPeer: widget.id, onCancel: closeConnection);
+     });
+     WakelockManager.enable(_uniqueKey);
+ 
+@@ -785,7 +785,7 @@ class _RemotePageState extends State<RemotePage>
+               // Use Overlay to enable rebuild every time on menu button click.
+               // Hide toolbar when relative mouse mode is active to prevent
+               // cursor from escaping to toolbar area.
+-              Obx(() => _ffi.inputModel.relativeMouseMode.value
++              Obx(() => (isWindows && stateGlobal.showTabBar.value) || _ffi.inputModel.relativeMouseMode.value
+                   ? const Offstage()
+                   : _ffi.ffiModel.pi.isSet.isTrue
+                       ? Overlay(initialEntries: [
+@@ -843,7 +843,6 @@ class _RemotePageState extends State<RemotePage>
+           ChangeNotifierProvider.value(value: _ffi.imageModel),
+           ChangeNotifierProvider.value(value: _ffi.cursorModel),
+           ChangeNotifierProvider.value(value: _ffi.canvasModel),
+-          ChangeNotifierProvider.value(value: _ffi.recordingModel),
+         ], child: buildBody(context)));
+   }
+ 
+diff --git a/flutter/lib/desktop/pages/remote_tab_page.dart b/flutter/lib/desktop/pages/remote_tab_page.dart
+index acd46db..0bf2260 100644
+--- a/flutter/lib/desktop/pages/remote_tab_page.dart
++++ b/flutter/lib/desktop/pages/remote_tab_page.dart
+@@ -22,6 +22,7 @@ import 'package:bot_toast/bot_toast.dart';
+ 
+ import '../../common/widgets/dialog.dart';
+ import '../../models/platform_model.dart';
++import '../../models/model.dart';
+ 
+ class _MenuTheme {
+   static const Color blueColor = MyTheme.button;
+@@ -141,6 +142,26 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+           children: [
+             _RelativeMouseModeHint(tabController: tabController),
+             const AddButton(),
++            if (isWindows) Obx(() {
++              final tabs = tabController.state.value;
++              if (tabs.tabs.isEmpty || tabs.selected >= tabs.tabs.length) return const SizedBox.shrink();
++              final tab = tabs.selectedTabInfo;
++              final page = tab.page;
++              if (page is! RemotePage || !ConnectionTypeState.find(tab.key).isValid()) {
++                return const SizedBox.shrink();
++              }
++              final ffi = page.ffi;
++              if (!ffi.ffiModel.pi.isSet.value || ffi.inputModel.relativeMouseMode.value) {
++                return const SizedBox.shrink();
++              }
++              return Row(mainAxisSize: MainAxisSize.min, children: [
++                if (MediaQuery.sizeOf(context).width >= 850)
++                  _SessionCaption(key: ValueKey(tab.key), id: tab.key, elapsed: page.elapsed),
++                ReachControlCenter(key: ValueKey('controls-${tab.key}'), id: tab.key,
++                    ffi: ffi, state: page.toolbarState),
++              ]);
++            }),
++
+           ],
+         ),
+         selectedBorderColor: MyTheme.accent,
+@@ -254,7 +275,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+     final perms = ffi.ffiModel.permissions;
+     final sessionId = ffi.sessionId;
+     final toolbarState = remotePage.toolbarState;
+-    menu.addAll([
++    if (!isWindows || !stateGlobal.showTabBar.value) menu.addAll([
+       MenuEntryButton<String>(
+         childBuilder: (TextStyle? style) => Obx(() => Text(
+               translate(
+@@ -418,6 +439,15 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+     }
+   }
+ 
++  Future<void> _applyViewMode(String id, bool watch) async {
++    if (!Get.isRegistered<FFI>(tag: id)) return;
++    final ffi = Get.find<FFI>(tag: id);
++    if (bind.sessionGetToggleOptionSync(sessionId: ffi.sessionId, arg: kOptionToggleViewOnly) != watch) {
++      await bind.sessionToggleOption(sessionId: ffi.sessionId, value: kOptionToggleViewOnly);
++    }
++    ffi.ffiModel.setViewOnly(id, watch);
++  }
++
+   _update_remote_count() =>
+       RemoteCountState.find().value = tabController.length;
+ 
+@@ -425,6 +455,25 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+     debugPrint(
+         "[Remote Page] call ${call.method} with args ${call.arguments} from window $fromWindowId");
+ 
++    if (call.method == 'reachAppCatalog' || call.method == 'reachOpenApp') {
++      if (fromWindowId != kMainWindowId) return false;
++      final launch = call.method == 'reachOpenApp';
++      final args = launch ? jsonDecode(call.arguments) : null;
++      final id = launch ? args['peer'] : call.arguments;
++      if (!Get.isRegistered<FFI>(tag: id)) return null;
++      final ffi = Get.find<FFI>(tag: id);
++      final model = ffi.ffiModel;
++      if (!model.pi.isSet.value || model.waitForFirstImage.value) return null;
++      final apps = model.pi.platformAdditions['reach_quick_apps'];
++      if (model.viewOnly || model.permissions['keyboard'] == false || apps is! Map) {
++        return launch ? false : 'null';
++      }
++      if (!launch) return jsonEncode(apps);
++      final app = args['app'];
++      if (app is! String || !apps.containsKey(app)) return false;
++      await bind.sessionPeerOption(sessionId: ffi.sessionId, name: 'reach-open-app', value: app);
++      return true;
++    }
+     dynamic returnValue;
+     // for simplify, just replace connectionId
+     if (call.method == kWindowEventNewRemoteDesktop) {
+@@ -436,6 +485,9 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+       final display = args['display'];
+       final displays = args['displays'];
+       final screenRect = parseParamScreenRect(args);
++      if (args['reachViewOnly'] is bool) {
++        await _applyViewMode(id, args['reachViewOnly']);
++      }
+       final prePeerCount = tabController.length;
+       Future.delayed(Duration.zero, () async {
+         if (stateGlobal.fullscreen.isTrue) {
+@@ -486,7 +538,12 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+     } else if (call.method == kWindowActionRebuild) {
+       reloadCurrentWindow();
+     } else if (call.method == kWindowEventActiveSession) {
+-      final jumpOk = tabController.jumpToByKey(call.arguments);
++      final args = call.arguments;
++      final String id = args is Map ? args['id'] : args;
++      if (args is Map && args['reachViewOnly'] is bool) {
++        await _applyViewMode(id, args['reachViewOnly']);
++      }
++      final jumpOk = tabController.jumpToByKey(id);
+       if (jumpOk) {
+         windowOnTop(windowId());
+       }
+@@ -626,3 +683,36 @@ class _RelativeMouseModeHint extends StatelessWidget {
+     });
+   }
+ }
++
++class _SessionCaption extends StatefulWidget {
++  final String id;
++  final Stopwatch elapsed;
++  const _SessionCaption({required super.key, required this.id, required this.elapsed});
++  @override
++  State<_SessionCaption> createState() => _SessionCaptionState();
++}
++
++class _SessionCaptionState extends State<_SessionCaption> {
++  late final Timer _timer;
++  @override
++  void initState() {
++    super.initState();
++    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
++  }
++  @override
++  void dispose() {
++    _timer.cancel();
++    super.dispose();
++  }
++  @override
++  Widget build(BuildContext context) {
++    final duration = widget.elapsed.elapsed;
++    final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
++    return Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Obx(() {
++      final display = CurrentDisplayState.find(widget.id).value;
++      final screen = display < 0 ? translate('All displays') : "${translate('Display')} ${display + 1}";
++      return Text('$screen   ${duration.inMinutes}:$seconds',
++          style: Theme.of(context).textTheme.labelSmall);
++    }));
++  }
++}
+diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
+index eeb51b6..9a2dfed 100644
+--- a/flutter/lib/desktop/pages/server_page.dart
++++ b/flutter/lib/desktop/pages/server_page.dart
+@@ -1,7 +1,10 @@
+ // original cm window in Sciter version.
+ 
+ import 'dart:async';
++import 'package:flutter_hbb/common/widgets/reach_session.dart';
++
+ import 'dart:math';
++import 'dart:io' as io;
+ 
+ import 'package:flutter/material.dart';
+ import 'package:flutter_hbb/common/widgets/audio_input.dart';
+@@ -367,19 +370,17 @@ Widget buildConnectionCard(Client client) {
+       crossAxisAlignment: CrossAxisAlignment.start,
+       key: ValueKey(client.id),
+       children: [
+-        _CmHeader(client: client),
+-        client.type_() == ClientType.file ||
+-                client.type_() == ClientType.portForward ||
+-                client.type_() == ClientType.terminal ||
+-                client.disconnected
+-            ? Offstage()
+-            : _PrivilegeBoard(client: client),
+-        Expanded(
+-          child: Align(
+-            alignment: Alignment.bottomCenter,
+-            child: _CmControlPanel(client: client),
+-          ),
+-        )
++        Expanded(child: SingleChildScrollView(child: Column(children: [
++          _CmHeader(client: client),
++          if (client.type_() != ClientType.file &&
++              client.type_() != ClientType.portForward &&
++              client.type_() != ClientType.terminal && !client.disconnected)
++            _PrivilegeBoard(client: client),
++        ]))),
++        _CmControlPanel(
++          key: ValueKey((client.id, client.peerId, client.reachPairKey, client.authorized)),
++          client: client,
++        ),
+       ],
+     ).paddingSymmetric(vertical: 4.0, horizontal: 8.0),
+   );
+@@ -455,164 +456,42 @@ class _CmHeaderState extends State<_CmHeader>
+   @override
+   Widget build(BuildContext context) {
+     super.build(context);
+-    return Container(
+-      decoration: BoxDecoration(
+-        borderRadius: BorderRadius.circular(10.0),
+-        gradient: LinearGradient(
+-          begin: Alignment.topRight,
+-          end: Alignment.bottomLeft,
+-          colors: [
+-            Color(0xff00bfe1),
+-            Color(0xff0071ff),
+-          ],
+-        ),
+-      ),
+-      margin: EdgeInsets.symmetric(horizontal: 5.0, vertical: 10.0),
+-      padding: EdgeInsets.only(
+-        top: 10.0,
+-        bottom: 10.0,
+-        left: 10.0,
+-        right: 5.0,
+-      ),
+-      child: Row(
+-        crossAxisAlignment: CrossAxisAlignment.start,
+-        children: [
+-          _buildClientAvatar().marginOnly(right: 10.0),
+-          Expanded(
+-            child: Column(
+-              mainAxisAlignment: MainAxisAlignment.start,
+-              crossAxisAlignment: CrossAxisAlignment.start,
+-              children: [
+-                FittedBox(
+-                    child: Text(
+-                  client.name,
+-                  style: TextStyle(
+-                    color: Colors.white,
+-                    fontWeight: FontWeight.bold,
+-                    fontSize: 20,
+-                    overflow: TextOverflow.ellipsis,
+-                  ),
+-                  maxLines: 1,
+-                )),
+-                FittedBox(
+-                  child: Text(
+-                    "(${client.peerId})",
+-                    style: TextStyle(color: Colors.white, fontSize: 14),
+-                  ),
+-                ),
+-                if (client.type_() == ClientType.terminal)
+-                  FittedBox(
+-                    child: Text(
+-                      translate("Terminal"),
+-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+-                    ),
+-                  ),
+-                if (client.type_() == ClientType.file)
+-                  FittedBox(
+-                    child: Text(
+-                      translate("Transfer file"),
+-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+-                    ),
+-                  ),
+-                if (client.type_() == ClientType.camera)
+-                  FittedBox(
+-                    child: Text(
+-                      translate("View camera"),
+-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+-                    ),
+-                  ),
+-                if (client.portForward.isNotEmpty)
+-                  FittedBox(
+-                    child: Text(
+-                      "Port Forward: ${client.portForward}",
+-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+-                    ),
+-                  ),
+-                SizedBox(height: 10.0),
+-                FittedBox(
+-                    child: Row(
+-                  children: [
+-                    Text(
+-                      client.authorized
+-                          ? client.disconnected
+-                              ? translate("Disconnected")
+-                              : translate("Connected")
+-                          : "${translate("Request access to your device")}...",
+-                      style: TextStyle(color: Colors.white),
+-                    ).marginOnly(right: 8.0),
+-                    if (client.authorized)
+-                      Obx(
+-                        () => Text(
+-                          formatDurationToTime(
+-                            Duration(seconds: _time.value),
+-                          ),
+-                          style: TextStyle(color: Colors.white),
+-                        ),
+-                      )
+-                  ],
+-                ))
+-              ],
+-            ),
+-          ),
+-          Offstage(
+-            offstage: !client.authorized ||
+-                (client.type_() != ClientType.remote &&
+-                    client.type_() != ClientType.file &&
+-                    client.type_() != ClientType.camera),
+-            child: IconButton(
+-              onPressed: () => checkClickTime(client.id, () {
+-                if (client.type_() == ClientType.file) {
+-                  gFFI.chatModel.toggleCMFilePage();
+-                } else {
+-                  gFFI.chatModel
+-                      .toggleCMChatPage(MessageKey(client.peerId, client.id));
+-                }
+-              }),
+-              icon: SvgPicture.asset(client.type_() == ClientType.file
+-                  ? 'assets/file_transfer.svg'
+-                  : 'assets/chat2.svg'),
+-              splashRadius: kDesktopIconButtonSplashRadius,
+-            ),
+-          )
+-        ],
+-      ),
++    final type = client.type_();
++    final state = client.disconnected ? 'Session ended'
++        : client.authorized ? 'Assistance in progress' : 'Incoming request';
++    final mode = switch (type) {
++      ClientType.remote => translate('Remote desktop session'),
++      ClientType.file => translate('Transfer file'),
++      ClientType.camera => translate('View camera'),
++      ClientType.terminal => translate('Terminal'),
++      ClientType.portForward => '${translate("TCP tunneling")} · ${client.portForward}',
++    };
++    final showAction = client.authorized && !client.disconnected &&
++        (type == ClientType.file || type == ClientType.remote || type == ClientType.camera);
++    return ReachSessionIdentity(
++      state: translate(state), name: client.name, peer: client.peerId, mode: mode,
++      elapsed: client.authorized
++          ? Obx(() => Text(formatDurationToTime(Duration(seconds: _time.value))))
++          : null,
++      action: showAction ? IconButton(
++        tooltip: translate(type == ClientType.file ? 'Transfer file' : 'Chat'),
++        icon: Icon(type == ClientType.file ? Icons.folder_open : Icons.chat_bubble_outline),
++        onPressed: () => checkClickTime(client.id, () {
++          if (type == ClientType.file) {
++            gFFI.chatModel.toggleCMFilePage();
++          } else {
++            gFFI.chatModel.toggleCMChatPage(MessageKey(client.peerId, client.id));
++          }
++        }),
++      ) : null,
+     );
+   }
+ 
+   @override
+   bool get wantKeepAlive => true;
+-
+-  Widget _buildClientAvatar() {
+-    return buildAvatarWidget(
+-          avatar: client.avatar,
+-          size: 70,
+-          borderRadius: 15,
+-          fallback: _buildInitialAvatar(),
+-        ) ??
+-        _buildInitialAvatar();
+-  }
+-
+-  Widget _buildInitialAvatar() {
+-    return Container(
+-      width: 70,
+-      height: 70,
+-      alignment: Alignment.center,
+-      decoration: BoxDecoration(
+-        color: str2color(client.name),
+-        borderRadius: BorderRadius.circular(15.0),
+-      ),
+-      child: Text(
+-        client.name.isNotEmpty ? client.name[0] : '?',
+-        style: TextStyle(
+-          fontWeight: FontWeight.bold,
+-          color: Colors.white,
+-          fontSize: 55,
+-        ),
+-      ),
+-    );
+-  }
+ }
+ 
++
+ class _PrivilegeBoard extends StatefulWidget {
+   final Client client;
+ 
+@@ -623,80 +502,40 @@ class _PrivilegeBoard extends StatefulWidget {
+ }
+ 
+ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+-  late final client = widget.client;
++  Client get client => widget.client;
++
+   Widget buildPermissionIcon(bool enabled, IconData iconData,
+-      Function(bool)? onTap, String tooltipText,
++      Function(bool) onTap, String tooltipText, String label,
+       {required bool canModify}) {
+-    return Tooltip(
+-      message: "$tooltipText: ${enabled ? "ON" : "OFF"}",
+-      waitDuration: Duration.zero,
+-      child: Container(
+-        decoration: BoxDecoration(
+-          color: enabled
+-              ? (canModify ? MyTheme.accent : MyTheme.accent.withOpacity(0.6))
+-              : Colors.grey[700],
+-          borderRadius: BorderRadius.circular(10.0),
+-        ),
+-        padding: EdgeInsets.all(8.0),
+-        child: InkWell(
+-          onTap: canModify
+-              ? () =>
+-                  checkClickTime(widget.client.id, () => onTap?.call(!enabled))
+-              : null,
+-          child: Column(
+-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+-            children: [
+-              Expanded(
+-                child: Icon(
+-                  iconData,
+-                  color: Colors.white,
+-                ),
+-              ),
+-            ],
+-          ),
+-        ),
+-      ),
++    return ReachPermissionTile(
++      enabled: enabled, icon: iconData, label: translate(label), hint: tooltipText,
++      onTap: canModify
++          ? () => checkClickTime(widget.client.id, () => onTap(!enabled))
++          : null,
+     );
+   }
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final crossAxisCount = 4;
+-    final spacing = 10.0;
+     final canModifyPermission =
+-        bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) !=
+-            'N';
++        bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) != 'N';
+     return Container(
+-      width: double.infinity,
+-      height: 160.0,
+-      margin: EdgeInsets.all(5.0),
+-      padding: EdgeInsets.all(5.0),
++      width: double.infinity, height: 152,
++      margin: const EdgeInsets.fromLTRB(6, 3, 6, 4),
++      padding: const EdgeInsets.fromLTRB(9, 7, 9, 6),
+       decoration: BoxDecoration(
+-        borderRadius: BorderRadius.circular(10.0),
+-        color: Theme.of(context).colorScheme.background,
+-        boxShadow: [
+-          BoxShadow(
+-            color: Colors.black.withOpacity(0.2),
+-            spreadRadius: 1,
+-            blurRadius: 1,
+-            offset: Offset(0, 1.5),
+-          ),
+-        ],
++        color: Theme.of(context).colorScheme.surface,
++        border: Border.all(color: Theme.of(context).dividerColor),
++        borderRadius: BorderRadius.circular(12),
+       ),
+-      child: Column(
+-        crossAxisAlignment: CrossAxisAlignment.center,
+-        children: [
+-          Text(
+-            translate("Permissions"),
+-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+-            textAlign: TextAlign.center,
+-          ).marginOnly(left: 4.0, bottom: 8.0),
+-          Expanded(
+-            child: GridView.count(
+-              crossAxisCount: crossAxisCount,
+-              padding: EdgeInsets.symmetric(horizontal: spacing),
+-              mainAxisSpacing: spacing,
+-              crossAxisSpacing: spacing,
++      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
++          Text(translate('Session permissions'),
++              style: Theme.of(context).textTheme.labelLarge),
++          const SizedBox(height: 5),
++          Expanded(child: GridView(
++              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
++                  crossAxisCount: 4, mainAxisExtent: 45, mainAxisSpacing: 4, crossAxisSpacing: 4),
++              padding: EdgeInsets.zero,
+               children: client.type_() == ClientType.camera
+                   ? [
+                       buildPermissionIcon(
+@@ -711,22 +550,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.audio = enabled;
+                           });
+                         },
+-                        translate('Enable audio'),
+-                        canModify: canModifyPermission,
+-                      ),
+-                      buildPermissionIcon(
+-                        client.recording,
+-                        Icons.videocam_rounded,
+-                        (enabled) {
+-                          bind.cmSwitchPermission(
+-                              connId: client.id,
+-                              name: "recording",
+-                              enabled: enabled);
+-                          setState(() {
+-                            client.recording = enabled;
+-                          });
+-                        },
+-                        translate('Enable recording session'),
++                        translate('Enable audio'), 'Audio',
+                         canModify: canModifyPermission,
+                       ),
+                     ]
+@@ -743,7 +567,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.keyboard = enabled;
+                           });
+                         },
+-                        translate('Enable keyboard/mouse'),
++                        translate('Enable keyboard/mouse'), 'Keyboard & mouse',
+                         canModify: canModifyPermission,
+                       ),
+                       buildPermissionIcon(
+@@ -758,7 +582,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.clipboard = enabled;
+                           });
+                         },
+-                        translate('Enable clipboard'),
++                        translate('Enable clipboard'), 'Clipboard',
+                         canModify: canModifyPermission,
+                       ),
+                       buildPermissionIcon(
+@@ -773,7 +597,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.audio = enabled;
+                           });
+                         },
+-                        translate('Enable audio'),
++                        translate('Enable audio'), 'Audio',
+                         canModify: canModifyPermission,
+                       ),
+                       buildPermissionIcon(
+@@ -788,7 +612,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.file = enabled;
+                           });
+                         },
+-                        translate('Enable file copy and paste'),
++                        translate('Enable file copy and paste'), 'Copy files',
+                         canModify: canModifyPermission,
+                       ),
+                       buildPermissionIcon(
+@@ -803,22 +627,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                             client.restart = enabled;
+                           });
+                         },
+-                        translate('Enable remote restart'),
+-                        canModify: canModifyPermission,
+-                      ),
+-                      buildPermissionIcon(
+-                        client.recording,
+-                        Icons.videocam_rounded,
+-                        (enabled) {
+-                          bind.cmSwitchPermission(
+-                              connId: client.id,
+-                              name: "recording",
+-                              enabled: enabled);
+-                          setState(() {
+-                            client.recording = enabled;
+-                          });
+-                        },
+-                        translate('Enable recording session'),
++                        translate('Enable remote restart'), 'Restart',
+                         canModify: canModifyPermission,
+                       ),
+                       // only windows support block input
+@@ -835,7 +644,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                               client.blockInput = enabled;
+                             });
+                           },
+-                          translate('Enable blocking user input'),
++                          translate('Enable blocking user input'), 'Block input',
+                           canModify: canModifyPermission,
+                         ),
+                       if (bind.mainSupportedPrivacyModeImpls() != '[]')
+@@ -851,7 +660,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+                               client.privacyMode = enabled;
+                             });
+                           },
+-                          translate('Enable privacy mode'),
++                          translate('Enable privacy mode'), 'Privacy mode',
+                           canModify: canModifyPermission,
+                         )
+                     ],
+@@ -865,18 +674,53 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+ 
+ const double buttonBottomMargin = 8;
+ 
+-class _CmControlPanel extends StatelessWidget {
++class _CmControlPanel extends StatefulWidget {
+   final Client client;
+-
+   const _CmControlPanel({Key? key, required this.client}) : super(key: key);
+ 
++  @override
++  State<_CmControlPanel> createState() => _CmControlPanelState();
++}
++
++class _CmControlPanelState extends State<_CmControlPanel> {
++  Client get client => widget.client;
++  bool remember = false;
++  bool confirming = false;
++
++  Future<void> acceptRequest(BuildContext context, bool canRemember) async {
++    if (confirming) return;
++    if (remember && canRemember) {
++      final key = client.reachPairKey;
++      final id = client.id;
++      final peer = client.peerId;
++      setState(() => confirming = true);
++      try {
++        final folder = io.File(io.Platform.resolvedExecutable).parent;
++        final approval = await io.Process.run('${folder.path}/ReachPairing.exe',
++            ['add', key, peer, id.toString()], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
++            ? io.Platform.localeName : bind.mainGetLocalOption(key: 'lang')});
++        if (!mounted || approval.exitCode != 0) return;
++        final model = Provider.of<ServerModel>(context, listen: false);
++        if (!model.clients.any((pending) => pending.id == id &&
++            pending.peerId == peer && pending.reachPairKey == key &&
++            !pending.authorized && !pending.disconnected)) return;
++      } on io.ProcessException {
++        showToast(translate('Could not open device authorization. Check your Reach installation.'));
++        return;
++      } finally {
++        if (mounted) setState(() => confirming = false);
++      }
++    }
++    if (mounted) {
++      handleAccept(context);
++      windowManager.minimize();
++    }
++  }
++
+   @override
+   Widget build(BuildContext context) {
+-    return client.authorized
+-        ? client.disconnected
+-            ? buildDisconnected(context)
+-            : buildAuthorized(context)
+-        : buildUnAuthorized(context);
++    if (client.disconnected) return buildDisconnected(context);
++    return client.authorized ? buildAuthorized(context) : buildUnAuthorized(context);
+   }
+ 
+   buildAuthorized(BuildContext context) {
+@@ -886,6 +730,7 @@ class _CmControlPanel extends StatelessWidget {
+         model.showElevation &&
+         client.type_() == ClientType.remote;
+     return Column(
++      mainAxisSize: MainAxisSize.min,
+       mainAxisAlignment: MainAxisAlignment.end,
+       children: [
+         Offstage(
+@@ -1069,68 +914,28 @@ class _CmControlPanel extends StatelessWidget {
+   }
+ 
+   buildUnAuthorized(BuildContext context) {
+-    final bool canElevate = bind.cmCanElevate();
+     final model = Provider.of<ServerModel>(context);
+-    final showElevation = canElevate &&
+-        model.showElevation &&
+-        client.type_() == ClientType.remote &&
+-        bind.mainGetBuildinOption(
+-                key: kOptionHideElevateButtonInAcceptWindow) !=
+-            'Y';
+     final showAccept = model.approveMode != 'password';
+-    return Column(
+-      mainAxisAlignment: MainAxisAlignment.end,
+-      children: [
+-        Offstage(
+-          offstage: !showElevation || !showAccept,
+-          child: buildButton(context, color: Colors.green[700], onClick: () {
+-            handleAccept(context);
+-            handleElevate(context);
+-            windowManager.minimize();
+-          },
+-              text: 'Accept and Elevate',
+-              icon: Icon(
+-                Icons.security_rounded,
+-                color: Colors.white,
+-                size: 14,
+-              ),
+-              textColor: Colors.white,
+-              tooltip: 'accept_and_elevate_btn_tooltip'),
+-        ),
+-        Row(
+-          mainAxisAlignment: MainAxisAlignment.center,
+-          children: [
+-            if (showAccept)
+-              Expanded(
+-                child: Column(
+-                  children: [
+-                    buildButton(
+-                      context,
+-                      color: MyTheme.accent,
+-                      onClick: () {
+-                        handleAccept(context);
+-                        windowManager.minimize();
+-                      },
+-                      text: 'Accept',
+-                      textColor: Colors.white,
+-                    ),
+-                  ],
+-                ),
+-              ),
+-            Expanded(
+-              child: buildButton(
+-                context,
+-                color: Colors.transparent,
+-                border: Border.all(color: Colors.grey),
+-                onClick: handleDisconnect,
+-                text: 'Cancel',
+-                textColor: null,
+-              ),
+-            ),
+-          ],
+-        ),
+-      ],
+-    ).marginOnly(bottom: buttonBottomMargin);
++    final canRemember = showAccept && isWindows && client.reachPairKey.isNotEmpty &&
++        bind.mainIsInstalled();
++    final requestId = client.id;
++    void localAction(VoidCallback action) {
++      checkClickTime(requestId, () {
++        if (mounted && client.id == requestId && !client.authorized && !client.disconnected) {
++          action();
++        }
++      });
++    }
++    return ReachApprovalActions(
++      rejectLabel: translate('Reject'),
++      allowLabel: translate(remember && canRemember ? 'Allow and remember' : 'Allow this connection'),
++      rememberLabel: translate('Always allow this computer'),
++      remember: remember,
++      confirming: confirming,
++      onRemember: canRemember ? (value) => localAction(() => setState(() => remember = value)) : null,
++      onAllow: showAccept ? () => localAction(() => acceptRequest(context, canRemember)) : null,
++      onReject: () => localAction(handleDisconnect),
++    );
+   }
+ 
+   Widget buildButton(BuildContext context,
+diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
+index 725be58..f834e95 100644
+--- a/flutter/lib/desktop/widgets/remote_toolbar.dart
++++ b/flutter/lib/desktop/widgets/remote_toolbar.dart
+@@ -18,6 +18,7 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
+ import 'package:window_size/window_size.dart' as window_size;
+ 
+ import '../../common.dart';
++import '../../common/widgets/reach_session.dart';
+ import '../../models/model.dart';
+ import '../../models/platform_model.dart';
+ import '../../common/shared_state.dart';
+@@ -855,7 +856,6 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
+     if (!isWeb) {
+       toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
+     }
+-    if (!isWeb) toolbarItems.add(_RecordMenu());
+     toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
+     final toolbarBorderRadius = BorderRadius.all(Radius.circular(4.0));
+     // innerAxis: how the toolbar icons themselves flow.
+@@ -1083,7 +1083,7 @@ class _MonitorMenu extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final child = showMonitorsToolbar
++    final child = showMonitorsToolbar && !_ReachMenuEntry.of(context)
+         ? buildMultiMonitorMenu(context)
+         : Obx(() => buildMonitorMenu(context));
+     final quarterTurns = _monitorMenuQuarterTurns(edge);
+@@ -1715,13 +1715,16 @@ class ScreenAdjustor {
+   }
+ }
+ 
++enum _DisplaySection { all, quality, window, audio, security }
++
+ class _DisplayMenu extends StatefulWidget {
++  final _DisplaySection section;
+   final String id;
+   final FFI ffi;
+   final ToolbarState state;
+   final Function(bool) setFullscreen;
+   const _DisplayMenu(
+-      {required this.id,
++      {this.section = _DisplaySection.all, required this.id,
+       required this.ffi,
+       required this.state,
+       required this.setFullscreen});
+@@ -1748,6 +1751,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+   @override
+   void initState() {
+     super.initState();
++    if (widget.section != _DisplaySection.all && widget.section != _DisplaySection.window) return;
+     // Initialize custom percent from stored option once
+     WidgetsBinding.instance.addPostFrameCallback((_) async {
+       try {
+@@ -1763,28 +1767,39 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+   Widget build(BuildContext context) {
+     final colorScheme = Theme.of(context).colorScheme;
+     menuChildrenGetter(_IconSubmenuButtonState state) {
++      final section = widget.section;
++      if (section == _DisplaySection.quality) return <Widget>[
++        imageQuality(flat: true), frameRatePresets(), toggles(group: ReachToggleGroup.quality), codec(),
++      ];
++      if (section == _DisplaySection.audio) return <Widget>[toggles(group: ReachToggleGroup.audio)];
+       final menuChildren = <Widget>[
+-        _screenAdjustor.adjustWindow(context),
+-        viewStyle(customPercent: _customPercent),
+-        scrollStyle(state, colorScheme),
+-        imageQuality(),
+-        codec(),
+-        if (ffi.connType == ConnType.defaultConn)
+-          _ResolutionsMenu(
+-            id: widget.id,
+-            ffi: widget.ffi,
+-            screenAdjustor: _screenAdjustor,
+-          ),
+-        if (showVirtualDisplayMenu(ffi) && ffi.connType == ConnType.defaultConn)
+-          _SubmenuButton(
+-            ffi: widget.ffi,
+-            menuChildren: getVirtualDisplayMenuChildren(ffi, id, null),
+-            child: Text(translate("Virtual display")),
+-          ),
+-        if (ffi.connType == ConnType.defaultConn) cursorToggles(),
+-        Divider(),
+-        toggles(),
++        if (section != _DisplaySection.security) ...[
++          _screenAdjustor.adjustWindow(context),
++          viewStyle(customPercent: _customPercent),
++          scrollStyle(state, colorScheme),
++          if (section == _DisplaySection.all) ...[imageQuality(), codec()],
++          if (ffi.connType == ConnType.defaultConn)
++            _ResolutionsMenu(
++              id: widget.id,
++              ffi: widget.ffi,
++              screenAdjustor: _screenAdjustor,
++            ),
++          if (showVirtualDisplayMenu(ffi) && ffi.connType == ConnType.defaultConn)
++            _SubmenuButton(
++              ffi: widget.ffi,
++              menuChildren: getVirtualDisplayMenuChildren(ffi, id, null),
++              child: Text(translate("Virtual display")),
++            ),
++          if (ffi.connType == ConnType.defaultConn) cursorToggles(),
++          Divider(),
++        ],
++        toggles(group: switch (section) {
++          _DisplaySection.window => ReachToggleGroup.window,
++          _DisplaySection.security => ReachToggleGroup.security,
++          _ => null,
++        }),
+       ];
++      if (section == _DisplaySection.window) return menuChildren;
+       // privacy mode
+       final privacyModeState = PrivacyModeState.find(id);
+       if (ffi.connType == ConnType.defaultConn &&
+@@ -1818,7 +1833,13 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+     }
+ 
+     return _IconSubmenuButton(
+-      tooltip: 'Display Settings',
++      tooltip: switch (widget.section) {
++        _DisplaySection.quality => 'Picture quality',
++        _DisplaySection.window => 'Window',
++        _DisplaySection.audio => 'Audio',
++        _DisplaySection.security => 'Security',
++        _ => 'Display Settings',
++      },
+       svg: "assets/display.svg",
+       ffi: widget.ffi,
+       color: _ToolbarTheme.blueColor,
+@@ -1970,23 +1991,47 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+     });
+   }
+ 
+-  imageQuality() {
++  Widget frameRatePresets() {
++    Future<int?> selectedFps() async {
++      if (versionCmp(pi.version, '1.2.0') < 0 || await restrictQualityOnRelay(id)) {
++        return null;
++      }
++      final quality = await bind.sessionGetImageQuality(sessionId: ffi.sessionId);
++      if (quality != kRemoteImageQualityCustom) return kDefaultFps.toInt();
++      final saved = await bind.sessionGetOption(sessionId: ffi.sessionId, arg: 'custom-fps');
++      return int.tryParse(saved ?? '') ?? kDefaultFps.toInt();
++    }
++    return futureBuilder(future: selectedFps(), hasData: (data) {
++      final selected = data as int?;
++      if (selected == null) return const SizedBox.shrink();
++      return Column(mainAxisSize: MainAxisSize.min, children: [
++        const Divider(height: 1),
++        for (final fps in [120, 90, 60, 30])
++          RdoMenuButton<int>(value: fps, groupValue: selected, ffi: ffi,
++              onChanged: (value) async {
++                if (value == null) return;
++                final sessionId = ffi.sessionId;
++                final quality = await bind.sessionGetCustomImageQuality(sessionId: sessionId);
++                await bind.sessionSetCustomImageQuality(sessionId: sessionId,
++                    value: quality == null || quality.isEmpty ? kDefaultQuality.toInt() : quality.first);
++                await bind.sessionSetCustomFps(sessionId: sessionId, fps: value);
++              }, child: Text('$fps ${translate('FPS')}')),
++        const Divider(height: 1),
++      ]);
++    });
++  }
++
++  imageQuality({bool flat = false}) {
+     return futureBuilder(
+         future: toolbarImageQuality(context, widget.id, widget.ffi),
+         hasData: (data) {
+           final v = data as List<TRadioMenu<String>>;
+-          return _SubmenuButton(
+-            ffi: widget.ffi,
+-            child: Text(translate('Image Quality')),
+-            menuChildren: v
+-                .map((e) => RdoMenuButton<String>(
+-                    value: e.value,
+-                    groupValue: e.groupValue,
+-                    onChanged: e.onChanged,
+-                    child: e.child,
+-                    ffi: ffi))
+-                .toList(),
+-          );
++          final choices = v.map((e) => RdoMenuButton<String>(
++              value: e.value, groupValue: e.groupValue, onChanged: e.onChanged,
++              child: e.child, ffi: ffi)).toList();
++          if (flat) return Column(mainAxisSize: MainAxisSize.min, children: choices);
++          return _SubmenuButton(ffi: ffi, child: Text(translate('Image Quality')),
++              menuChildren: choices);
+         });
+   }
+ 
+@@ -2030,11 +2075,11 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+         });
+   }
+ 
+-  toggles() {
++  toggles({ReachToggleGroup? group}) {
+     return futureBuilder(
+         future: toolbarDisplayToggle(context, id, ffi),
+         hasData: (data) {
+-          final v = data as List<TToggleMenu>;
++          final v = (data as List<TToggleMenu>).where((e) => group == null || e.group == group);
+           if (v.isEmpty) return Offstage();
+           return Column(
+               children: v
+@@ -2977,31 +3022,9 @@ class _VoiceCallMenu extends StatelessWidget {
+   }
+ }
+ 
+-class _RecordMenu extends StatelessWidget {
+-  const _RecordMenu({Key? key}) : super(key: key);
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    var ffi = Provider.of<FfiModel>(context);
+-    var recordingModel = Provider.of<RecordingModel>(context);
+-    final hideRecordingButton =
+-        bind.mainGetLocalOption(key: kOptionHideRecordingButton) == 'Y';
+-    final visible = !hideRecordingButton &&
+-        (recordingModel.start || ffi.permissions['recording'] != false);
+-    if (!visible) return Offstage();
+-    return _IconMenuButton(
+-      assetName: 'assets/rec.svg',
+-      tooltip: recordingModel.start
+-          ? 'Stop session recording'
+-          : 'Start session recording',
+-      onPressed: () => recordingModel.toggle(),
+-      color: recordingModel.start
+-          ? _ToolbarTheme.redColor
+-          : _ToolbarTheme.blueColor,
+-      hoverColor: recordingModel.start
+-          ? _ToolbarTheme.hoverRedColor
+-          : _ToolbarTheme.hoverBlueColor,
+-    );
++Future<void> _closeRemoteSession(String id, FFI ffi) async {
++  if (!await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
++    closeConnection(id: id);
+   }
+ }
+ 
+@@ -3016,18 +3039,91 @@ class _CloseMenu extends StatelessWidget {
+     return _IconMenuButton(
+       assetName: 'assets/close.svg',
+       tooltip: 'Close',
+-      onPressed: () async {
+-        if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
+-          return;
+-        }
+-        closeConnection(id: id);
+-      },
++      onPressed: () => _closeRemoteSession(id, ffi),
+       color: _ToolbarTheme.redColor,
+       hoverColor: _ToolbarTheme.hoverRedColor,
+     );
+   }
+ }
+ 
++// Windows keeps the canvas origin at the native tab bar. The menu operates on
++// the active session only; full-screen continues to use its edge controls.
++class ReachControlCenter extends StatelessWidget {
++  final String id;
++  final FFI ffi;
++  final ToolbarState state;
++  const ReachControlCenter({super.key, required this.id, required this.ffi,
++    required this.state});
++
++  @override
++  Widget build(BuildContext context) {
++    Widget entry(Widget child) => MultiProvider(providers: [
++      ChangeNotifierProvider.value(value: ffi.ffiModel),
++    ], child: _ReachMenuEntry(child: child));
++    final pi = ffi.ffiModel.pi;
++    final allowDisplaySettings = bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) != 'Y';
++    Widget display(_DisplaySection section) => entry(_DisplayMenu(id: id, ffi: ffi, state: state,
++        section: section, setFullscreen: (v) => stateGlobal.setFullscreen(v)));
++    return ReachSessionBar(
++      label: translate('Control center'),
++      disconnectLabel: translate('End remote control'),
++      onOpen: () => ffi.inputModel.enterOrLeave(false),
++      onDisconnect: () => _closeRemoteSession(id, ffi),
++      controls: [
++        entry(Obx(() {
++          final display = CurrentDisplayState.find(id).value;
++          final count = pi.displaysCount.value;
++          final privacy = PrivacyModeState.find(id).value;
++          final canSwitch = count > 1 && (privacy.isEmpty || allowDisplaySwitchInPrivacyMode(pi, privacy));
++          final current = display >= 0 && display < pi.displays.length ? pi.displays[display] : null;
++          final label = current == null ? translate('All displays') :
++              "${translate('Display')} ${display + 1}  (${current.width} × ${current.height})";
++          final monitor = _MonitorMenu(id: id, ffi: ffi, edge: _ToolbarEdge.top, setRemoteState: (_) {});
++          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
++            children: [
++              if (canSwitch)
++                SubmenuButton(leadingIcon: const ReachMenuIcon(Icon(Icons.monitor_outlined)), child: Text(label),
++                    menuChildren: [monitor.buildMonitorSubmenuWidget(context)])
++              else MenuItemButton(leadingIcon: const ReachMenuIcon(Icon(Icons.monitor_outlined)), child: Text(label)),
++              MenuItemButton(onPressed: canSwitch ? _MonitorCycle(id, ffi).next : null,
++                leadingIcon: const ReachMenuIcon(Icon(Icons.switch_video_outlined)),
++                trailingIcon: Text(ShortcutDisplay.formatFor(kShortcutActionSwitchDisplayNext) ?? ''),
++                child: Text(translate('Next display'))),
++            ]);
++        })),
++        const Divider(height: 1),
++        if (allowDisplaySettings) ...[
++          display(_DisplaySection.quality),
++          display(_DisplaySection.window),
++          if (ffi.connType == ConnType.defaultConn && ffi.ffiModel.permissions['audio'] != false)
++            display(_DisplaySection.audio),
++          if (ffi.connType == ConnType.defaultConn &&
++              ((ffi.ffiModel.keyboard && !ffi.ffiModel.isPeerAndroid) || PrivacyModeState.find(id).isNotEmpty))
++            display(_DisplaySection.security),
++        ],
++        if (bind.mainGetBuildinOption(key: kOptionHideToolbarKeyboardSettings) != 'Y')
++          entry(_KeyboardMenu(id: id, ffi: ffi)),
++        entry(_ControlMenu(id: id, ffi: ffi, state: state)),
++        SubmenuButton(leadingIcon: const ReachMenuIcon(Icon(Icons.more_horiz)), child: Text(translate('More')),
++          menuChildren: [entry(_ChatMenu(id: id, ffi: ffi)), entry(_VoiceCallMenu(id: id, ffi: ffi))]),
++        const Divider(height: 1),
++        MenuItemButton(leadingIcon: const ReachMenuIcon(Icon(Icons.fullscreen)),
++            trailingIcon: Text(ShortcutDisplay.formatFor(kShortcutActionToggleFullscreen) ?? ''),
++            onPressed: () => stateGlobal.setFullscreen(!stateGlobal.fullscreen.value),
++            child: Text(translate('Fullscreen'))),
++      ],
++    );
++  }
++}
++
++class _ReachMenuEntry extends InheritedWidget {
++  const _ReachMenuEntry({required super.child});
++  static bool of(BuildContext context) =>
++      context.dependOnInheritedWidgetOfExactType<_ReachMenuEntry>() != null;
++  @override
++  bool updateShouldNotify(_ReachMenuEntry oldWidget) => false;
++}
++
+ class _IconMenuButton extends StatefulWidget {
+   final String? assetName;
+   final Widget? icon;
+@@ -3070,6 +3166,11 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
+           width: _ToolbarTheme.buttonSize,
+           height: _ToolbarTheme.buttonSize,
+         );
++    if (_ReachMenuEntry.of(context)) {
++      return MenuItemButton(onPressed: widget.onPressed,
++          leadingIcon: ReachMenuIcon(CircleAvatar(radius: 9, backgroundColor: widget.color, child: icon)),
++          child: Text(translate(widget.tooltip)));
++    }
+     var button = SizedBox(
+       width: widget.width ?? _ToolbarTheme.buttonSize,
+       height: _ToolbarTheme.buttonSize,
+@@ -3155,6 +3256,23 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
+           width: _ToolbarTheme.buttonSize,
+           height: _ToolbarTheme.buttonSize,
+         );
++    if (_ReachMenuEntry.of(context)) {
++      final (label, symbol) = switch (widget.tooltip) {
++        'Picture quality' => ('Picture quality', Icons.image_outlined),
++        'Window' => ('Window', Icons.crop_square),
++        'Audio' => ('Audio', Icons.volume_up_outlined),
++        'Security' => ('Security', Icons.shield_outlined),
++        'Control Actions' => ('Tools', Icons.handyman_outlined),
++        'Keyboard Settings' => ('Peripherals', Icons.mouse_outlined),
++        _ => (widget.tooltip, Icons.tune),
++      };
++      return SubmenuButton(
++        leadingIcon: ReachMenuIcon(Icon(symbol)),
++        menuChildren: widget.menuChildrenGetter(this)
++            .map((e) => _buildPointerTrackWidget(e, widget.ffi)).toList(),
++        child: Text(translate(label)),
++      );
++    }
+     final button = SizedBox(
+         width: widget.width ?? _ToolbarTheme.buttonSize,
+         height: _ToolbarTheme.buttonSize,
+diff --git a/flutter/lib/desktop/widgets/tabbar_widget.dart b/flutter/lib/desktop/widgets/tabbar_widget.dart
+index 76c9316..2079adc 100644
+--- a/flutter/lib/desktop/widgets/tabbar_widget.dart
++++ b/flutter/lib/desktop/widgets/tabbar_widget.dart
+@@ -479,6 +479,12 @@ class _DesktopTabState extends State<DesktopTab>
+ 
+     await _saveFrame(flush: true);
+ 
++    // Keep the main UI alive for the tray to restore.
++    if (isMainWindow && isWindows && bind.mainIsInstalled() &&
++        bind.mainGetLocalOption(key: 'reach-close-to-tray') == 'Y') {
++      await windowManager.hide();
++      return;
++    }
+     // hide window on close
+     if (isMainWindow) {
+       if (rustDeskWinManager.getActiveWindows().contains(kMainWindowId)) {
+@@ -528,13 +534,14 @@ class _DesktopTabState extends State<DesktopTab>
+         if (stateGlobal.showTabBar.isTrue &&
+             !(kUseCompatibleUiMode && isHideSingleItem())) {
+           final showBottomDivider = _showTabBarBottomDivider(tabType);
++          final barHeight = _kTabBarHeight + (isWindows && tabType == DesktopTabType.main ? 16.0 : 0.0);
+           return SizedBox(
+-            height: _kTabBarHeight,
++            height: barHeight,
+             child: Column(
+               children: [
+                 SizedBox(
+                   height:
+-                      showBottomDivider ? _kTabBarHeight - 1 : _kTabBarHeight,
++                      showBottomDivider ? barHeight - 1 : barHeight,
+                   child: _buildBar(),
+                 ),
+                 if (showBottomDivider)
+@@ -611,6 +618,7 @@ class _DesktopTabState extends State<DesktopTab>
+       children: [
+         Expanded(
+             child: GestureDetector(
++                behavior: HitTestBehavior.opaque,
+                 // custom double tap handler
+                 onTap: !isIncomingHomePage && showMaximize
+                     ? () {
+@@ -644,6 +652,16 @@ class _DesktopTabState extends State<DesktopTab>
+                         child: const SizedBox(
+                           width: 78,
+                         )),
++                    if (isWindows && tabType == DesktopTabType.main && !bind.isIncomingOnly())
++                      Padding(
++                        padding: const EdgeInsets.only(left: 16),
++                        child: Row(mainAxisSize: MainAxisSize.min, children: [
++                          loadIcon(21),
++                          const SizedBox(width: 9),
++                          Text(translate('ReachDesk'), style: TextStyle(fontWeight: FontWeight.w600)),
++                        ]),
++                      )
++                    else
+                     Offstage(
+                       offstage: kUseCompatibleUiMode || isMacOS,
+                       child: Row(children: [
+@@ -784,6 +802,8 @@ class WindowActionPanelState extends State<WindowActionPanel> {
+             children: [
+               if (widget.showMinimize && !isMacOS)
+                 ActionIcon(
++                  iconSize: isWindows && widget.isMainWindow ? 17 : _kActionIconSize,
++                  boxSize: isWindows && widget.isMainWindow ? 38 : _kTabBarHeight - 1,
+                   message: 'Minimize',
+                   icon: IconFont.min,
+                   onTap: () {
+@@ -797,7 +817,9 @@ class WindowActionPanelState extends State<WindowActionPanel> {
+                 ),
+               if (widget.showMaximize && !isMacOS)
+                 Obx(() => ActionIcon(
+-                      message: stateGlobal.isMaximized.isTrue
++                      iconSize: isWindows && widget.isMainWindow ? 17 : _kActionIconSize,
++                  boxSize: isWindows && widget.isMainWindow ? 38 : _kTabBarHeight - 1,
++                  message: stateGlobal.isMaximized.isTrue
+                           ? 'Restore'
+                           : 'Maximize',
+                       icon: stateGlobal.isMaximized.isTrue
+@@ -810,6 +832,8 @@ class WindowActionPanelState extends State<WindowActionPanel> {
+                     )),
+               if (widget.showClose && !isMacOS)
+                 ActionIcon(
++                  iconSize: isWindows && widget.isMainWindow ? 17 : _kActionIconSize,
++                  boxSize: isWindows && widget.isMainWindow ? 38 : _kTabBarHeight - 1,
+                   message: 'Close',
+                   icon: IconFont.close,
+                   onTap: () async {
+@@ -1288,6 +1312,16 @@ class ActionIcon extends StatefulWidget {
+ class _ActionIconState extends State<ActionIcon> {
+   final hover = false.obs;
+ 
++  Widget _glyph(Color? color) {
++    if (isWindows && _CaptionGlyph.icons.contains(widget.icon)) {
++      return Center(child: CustomPaint(
++        size: const Size.square(16),
++        painter: _CaptionGlyph(widget.icon, color ?? Theme.of(context).colorScheme.onSurface),
++      ));
++    }
++    return Icon(widget.icon, color: color, size: widget.iconSize);
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     return Tooltip(
+@@ -1304,26 +1338,50 @@ class _ActionIconState extends State<ActionIcon> {
+           height: widget.boxSize,
+           width: widget.boxSize,
+           child: widget.onTap == null
+-              ? Icon(
+-                  widget.icon,
+-                  color: Colors.grey,
+-                  size: widget.iconSize,
+-                )
+-              : Obx(
+-                  () => Icon(
+-                    widget.icon,
+-                    color: hover.value && widget.isClose
+-                        ? Colors.white
+-                        : MyTheme.tabbar(context).unSelectedIconColor,
+-                    size: widget.iconSize,
+-                  ),
+-                ),
++              ? _glyph(Colors.grey)
++              : Obx(() => _glyph(hover.value && widget.isClose
++                    ? Colors.white
++                    : MyTheme.tabbar(context).unSelectedIconColor)),
+         ),
+       ),
+     );
+   }
+ }
+ 
++// The strokes are drawn at logical size so Windows display scaling stays sharp.
++class _CaptionGlyph extends CustomPainter {
++  static final icons = {IconFont.min, IconFont.max, IconFont.restore, IconFont.close};
++  final IconData icon;
++  final Color color;
++  const _CaptionGlyph(this.icon, this.color);
++
++  @override
++  void paint(Canvas canvas, Size size) {
++    final pen = Paint()
++      ..color = color
++      ..style = PaintingStyle.stroke
++      ..strokeWidth = 1.35
++      ..strokeCap = StrokeCap.round
++      ..strokeJoin = StrokeJoin.round;
++    if (icon == IconFont.min) {
++      canvas.drawLine(const Offset(2, 8), const Offset(14, 8), pen);
++    } else if (icon == IconFont.max) {
++      canvas.drawRRect(RRect.fromLTRBR(2.25, 2.25, 13.75, 13.75, const Radius.circular(1)), pen);
++    } else if (icon == IconFont.restore) {
++      final back = Path()..moveTo(4.5, 3.5)..lineTo(4.5, 2)..lineTo(14, 2)
++        ..lineTo(14, 11.5)..lineTo(12.5, 11.5);
++      canvas.drawPath(back, pen);
++      canvas.drawRRect(RRect.fromLTRBR(2, 4.5, 11.5, 14, const Radius.circular(1)), pen);
++    } else {
++      canvas.drawLine(const Offset(2.5, 2.5), const Offset(13.5, 13.5), pen);
++      canvas.drawLine(const Offset(13.5, 2.5), const Offset(2.5, 13.5), pen);
++    }
++  }
++
++  @override
++  bool shouldRepaint(_CaptionGlyph old) => icon != old.icon || color != old.color;
++}
++
+ class AddButton extends StatelessWidget {
+   const AddButton({
+     Key? key,
+@@ -1442,7 +1500,8 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
+ }
+ 
+ bool _showTabBarBottomDivider(DesktopTabType tabType) {
+-  return tabType == DesktopTabType.main || tabType == DesktopTabType.install;
++  return tabType == DesktopTabType.install ||
++      (tabType == DesktopTabType.main && !(isWindows && !bind.isIncomingOnly()));
+ }
+ 
+ class TabbarTheme extends ThemeExtension<TabbarTheme> {
+diff --git a/flutter/lib/main.dart b/flutter/lib/main.dart
+index 09250a8..ee605de 100644
+--- a/flutter/lib/main.dart
++++ b/flutter/lib/main.dart
+@@ -139,7 +139,6 @@ void runMainApp(bool startService) async {
+   if (startService) {
+     gFFI.serverModel.startService();
+   }
+-  await Future.wait([gFFI.abModel.loadCache(), gFFI.groupModel.loadCache()]);
+   gFFI.userModel.refreshCurrentUser();
+   runApp(App());
+ 
+@@ -179,7 +178,6 @@ void runMobileApp() async {
+   if (isAndroid) androidChannelInit();
+   if (isAndroid) platformFFI.syncAndroidServiceAppDirConfigPath();
+   draggablePositions.load();
+-  await Future.wait([gFFI.abModel.loadCache(), gFFI.groupModel.loadCache()]);
+   gFFI.userModel.refreshCurrentUser();
+   runApp(App());
+   await initUniLinks();
+diff --git a/flutter/lib/models/ab_model.dart b/flutter/lib/models/ab_model.dart
+index 001887c..6064fac 100644
+--- a/flutter/lib/models/ab_model.dart
++++ b/flutter/lib/models/ab_model.dart
+@@ -83,16 +83,6 @@ class AbModel {
+         name: PeersModelName.addressBook,
+         getInitPeers: () => currentAbPeers,
+         loadEvent: LoadEvent.addressBook);
+-    if (desktopType == DesktopType.main) {
+-      Timer.periodic(Duration(milliseconds: 500), (timer) async {
+-        if (_timerCounter++ % 6 == 0) {
+-          if (!gFFI.userModel.isLogin) return;
+-          if (!listInitialized) return;
+-          if (!current.initialized || !current.canWrite()) return;
+-          _syncFromRecent();
+-        }
+-      });
+-    }
+   }
+ 
+   reset() async {
+diff --git a/flutter/lib/models/model.dart b/flutter/lib/models/model.dart
+index f20127f..32dc934 100644
+--- a/flutter/lib/models/model.dart
++++ b/flutter/lib/models/model.dart
+@@ -271,6 +271,7 @@ class FfiModel with ChangeNotifier {
+     cachedPeerData.streamType = streamType;
+     _secure = secure;
+     _direct = direct;
++    parent.target?.qualityMonitorModel.resetSamples();
+     try {
+       var connectionType = ConnectionTypeState.find(peerId);
+       connectionType.setSecure(secure);
+@@ -432,15 +433,6 @@ class FfiModel with ChangeNotifier {
+         parent.target?.serverModel.updateVoiceCallState(evt);
+       } else if (name == 'fingerprint') {
+         FingerprintState.find(peerId).value = evt['fingerprint'] ?? '';
+-      } else if (name == "sync_peer_hash_password_to_personal_ab") {
+-        if (desktopType == DesktopType.main || isWeb || isMobile) {
+-          final id = evt['id'];
+-          final hash = evt['hash'];
+-          if (id != null && hash != null) {
+-            gFFI.abModel
+-                .changePersonalHashPassword(id.toString(), hash.toString());
+-          }
+-        }
+       } else if (name == "cm_file_transfer_log") {
+         if (isDesktop) {
+           gFFI.cmFileModel.onFileTransferLog(evt);
+@@ -954,7 +946,7 @@ class FfiModel with ChangeNotifier {
+       _restartReconnectDelayTimer = null;
+       reconnect(dialogManager, sessionId, false);
+     } else if (type == 'wait-remote-accept-nook') {
+-      showWaitAcceptDialog(sessionId, type, title, text, dialogManager);
++      showWaitAcceptDialog(sessionId, type, title, text, dialogManager, peerId: peerId);
+     } else if (type == 'on-uac' || type == 'on-foreground-elevated') {
+       showOnBlockDialog(sessionId, type, title, text, dialogManager);
+     } else if (type == 'wait-uac') {
+@@ -1125,7 +1117,7 @@ class FfiModel with ChangeNotifier {
+     clearPermissions();
+     dialogManager.dismissAll();
+     dialogManager.showLoading(translate('Connecting...'),
+-        onCancel: closeConnection);
++        reachPeer: parent.target?.id, onCancel: closeConnection);
+   }
+ 
+   Future<void> showRelayHintDialog(
+@@ -1139,6 +1131,10 @@ class FfiModel with ChangeNotifier {
+     if (text.contains("10054") || text.contains("104")) {
+       hint = "";
+     }
++    final suggestRelay = isWindows && text.contains('10054');
++    if (suggestRelay) {
++      hint = "\n\n${translate('The direct connection was reset. Try reconnecting via relay.')}";
++    }
+     final text2 = "${translate(text)}$hint";
+ 
+     if (parent.target != null &&
+@@ -1166,14 +1162,15 @@ class FfiModel with ChangeNotifier {
+         content: msgboxContent(type, title, text2),
+         actions: [
+           dialogButton('Close', onPressed: onClose, isOutline: true),
+-          if (type == 'relay-hint')
++          if (type == 'relay-hint' && !suggestRelay)
+             dialogButton('Connect via relay',
+                 onPressed: () => reconnect(dialogManager, sessionId, true),
+                 buttonStyle: style,
+                 isOutline: true),
+           dialogButton('Retry',
+-              onPressed: () => reconnect(dialogManager, sessionId, false)),
+-          if (type == 'relay-hint2')
++              onPressed: () => reconnect(dialogManager, sessionId, false),
++              isOutline: suggestRelay),
++          if (type == 'relay-hint2' || suggestRelay)
+             dialogButton('Connect via relay',
+                 onPressed: () => reconnect(dialogManager, sessionId, true),
+                 buttonStyle: style),
+@@ -1193,7 +1190,10 @@ class FfiModel with ChangeNotifier {
+     // A second show under the same tag would orphan the first overlay: no dismiss can reach it.
+     clearWaitingForImage(dialogManager, sessionId);
+     dialogManager.show(
+-      (setState, close, context) => CustomAlertDialog(
++      (setState, close, context) => isWindows
++          ? dialogManager.reachProgressDialog('Receiving first picture',
++              parent.target?.id ?? '', onClose)
++          : CustomAlertDialog(
+           title: null,
+           content: SelectionArea(child: msgboxContent(type, title, text)),
+           actions: [
+@@ -3903,6 +3903,7 @@ class CursorModel with ChangeNotifier {
+ }
+ 
+ class QualityMonitorData {
++  String? peakQueue;
+   String? speed;
+   String? fps;
+   String? delay;
+@@ -3916,7 +3917,12 @@ class QualityMonitorModel with ChangeNotifier {
+ 
+   QualityMonitorModel(this.parent);
+   var _show = false;
+-  final _data = QualityMonitorData();
++  var _data = QualityMonitorData();
++
++  void resetSamples() {
++    _data = QualityMonitorData();
++    if (_show) notifyListeners();
++  }
+ 
+   bool get show => _show;
+   QualityMonitorData get data => _data;
+@@ -3969,6 +3975,10 @@ class QualityMonitorModel with ChangeNotifier {
+           _data.fps = null;
+         }
+       }
++      final peakQueue = evt['peak_queue'];
++      if (peakQueue is String && peakQueue.isNotEmpty) {
++        _data.peakQueue = peakQueue;
++      }
+       if (evt.containsKey('delay') && (evt['delay'] as String).isNotEmpty) {
+         _data.delay = evt['delay'];
+       }
+diff --git a/flutter/lib/models/server_model.dart b/flutter/lib/models/server_model.dart
+index 3e99be9..af129ce 100644
+--- a/flutter/lib/models/server_model.dart
++++ b/flutter/lib/models/server_model.dart
+@@ -815,6 +815,7 @@ class Client {
+   String portForward = "";
+   String name = "";
+   String avatar = "";
++  String reachPairKey = "";
+   String peerId = ""; // peer user's id,show at app
+   bool keyboard = false;
+   bool clipboard = false;
+@@ -845,6 +846,7 @@ class Client {
+     name = json['name'];
+     avatar = json['avatar'] ?? '';
+     peerId = json['peer_id'];
++    reachPairKey = json['reach_pair_key'] ?? '';
+     keyboard = json['keyboard'];
+     clipboard = json['clipboard'];
+     audio = json['audio'];
+@@ -870,6 +872,7 @@ class Client {
+     data['name'] = name;
+     data['avatar'] = avatar;
+     data['peer_id'] = peerId;
++    data['reach_pair_key'] = reachPairKey;
+     data['keyboard'] = keyboard;
+     data['clipboard'] = clipboard;
+     data['audio'] = audio;
+diff --git a/flutter/lib/models/shortcut_model.dart b/flutter/lib/models/shortcut_model.dart
+index 20014a5..3e7cbcb 100644
+--- a/flutter/lib/models/shortcut_model.dart
++++ b/flutter/lib/models/shortcut_model.dart
+@@ -94,6 +94,7 @@ class ShortcutModel {
+   /// belongs to RustDesk and is never forwarded to the remote.
+   void onTriggered(String actionId) {
+     if (parent.target?.closed != false) return;
++    if (actionId.startsWith('reach_local_only_')) return;
+     final option = _toolbarOptionForShortcut[actionId];
+     if (option != null && bind.mainGetBuildinOption(key: option) == 'Y') {
+       return;
+@@ -210,10 +211,6 @@ class ShortcutModel {
+   ///     toolbars don't surface either action.
+   ///   * Tab navigation / Close Tab: only native desktop ships
+   ///     `DesktopTabController`; Web's `RemotePage` is invoked without one.
+-  ///   * Recording: native desktop has the `_RecordMenu` widget +
+-  ///     `registerSessionShortcutActions` registration; native Android has
+-  ///     the `toolbarControls` entry; iOS short-circuits inside
+-  ///     `recordingModel.toggle()`; Web has no implementation.
+   ///   * Reset Canvas: only the mobile toolbar builds the menu entry
+   ///     (`isDefaultConn && isMobile` in `toolbarControls`).
+   ///   * Voice Call: iOS has no audio capture implementation; Web bridge throws
+@@ -230,7 +227,7 @@ class ShortcutModel {
+       includeToolbarShortcut: desktopLayout,
+       includeCloseTabShortcut: isDesktop,
+       includeSwitchSidesShortcut: isDesktop,
+-      includeRecordingShortcut: !isWeb && !isIOS,
++      includeRecordingShortcut: false,
+       includeResetCanvasShortcut: isMobile,
+       includePinToolbarShortcut: desktopLayout,
+       includeViewModeShortcut: true,
+@@ -338,19 +335,6 @@ void registerSessionShortcutActions(
+     });
+   }
+ 
+-  // Toggle Recording — desktop only here. Mobile already wires this through
+-  // `toolbarControls` (which adds a recording entry on `!(isDesktop||isWeb)`),
+-  // but the desktop toolbar uses a separate `_RecordMenu` widget that has no
+-  // `actionId`. Without this explicit registration a desktop user could bind
+-  // Toggle Recording in settings and the press would have no handler.
+-  // `recordingModel.toggle()` itself short-circuits on iOS and on sessions
+-  // without recording permission.
+-  if (isDesktop) {
+-    ffi.shortcutModel.register(kShortcutActionToggleRecording, () {
+-      ffi.recordingModel.toggle();
+-    });
+-  }
+-
+   void openDisplay(int display, PeerInfo pi, {bool updateCursorPos = true}) {
+     if (isDesktop &&
+         pi.isSupportMultiDisplay &&
+diff --git a/flutter/lib/models/user_model.dart b/flutter/lib/models/user_model.dart
+index 405a9fa..1ed2ba1 100644
+--- a/flutter/lib/models/user_model.dart
++++ b/flutter/lib/models/user_model.dart
+@@ -4,7 +4,6 @@ import 'dart:convert';
+ import 'package:bot_toast/bot_toast.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter_hbb/common/hbbs/hbbs.dart';
+-import 'package:flutter_hbb/models/ab_model.dart';
+ import 'package:get/get.dart';
+ 
+ import '../common.dart';
+@@ -56,7 +55,6 @@ class UserModel {
+     networkErrorFromServer.value = false;
+     final token = bind.mainGetLocalOption(key: 'access_token');
+     if (token == '') {
+-      await updateOtherModels();
+       return;
+     }
+     _updateLocalUserInfo();
+@@ -109,7 +107,6 @@ class UserModel {
+       }
+     } finally {
+       refreshingUser = false;
+-      await updateOtherModels();
+     }
+   }
+ 
+@@ -159,14 +156,6 @@ class UserModel {
+     }
+   }
+ 
+-  // update ab and group status
+-  static Future<void> updateOtherModels() async {
+-    await Future.wait([
+-      gFFI.abModel.pullAb(force: ForcePullAb.listAndCurrent, quiet: false),
+-      gFFI.groupModel.pull()
+-    ]);
+-  }
+-
+   Future<void> logOut({String? apiServer}) async {
+     final tag = gFFI.dialogManager.showLoading(translate('Waiting'));
+     try {
+diff --git a/flutter/lib/utils/multi_window_manager.dart b/flutter/lib/utils/multi_window_manager.dart
+index 09bcc1a..cfa892f 100644
+--- a/flutter/lib/utils/multi_window_manager.dart
++++ b/flutter/lib/utils/multi_window_manager.dart
+@@ -1,4 +1,5 @@
+ import 'dart:convert';
++import '../models/platform_model.dart';
+ 
+ import 'package:desktop_multi_window/desktop_multi_window.dart';
+ import 'package:flutter/foundation.dart';
+@@ -224,6 +225,7 @@ class RustDeskMultiWindowManager {
+     String methodName,
+     String remoteId,
+     List<int> windows, {
++    bool? viewOnly,
+     String? password,
+     String loginMethod = '',
+     bool? forceRelay,
+@@ -253,6 +255,17 @@ class RustDeskMultiWindowManager {
+     if (loginMethod.isNotEmpty) {
+       params['loginMethod'] = loginMethod;
+     }
++    if (viewOnly != null && type == WindowType.RemoteDesktop) {
++      for (final windowId in windows.toList()) {
++        if (await DesktopMultiWindow.invokeMethod(windowId, kWindowEventActiveSession,
++            {'id': remoteId, 'reachViewOnly': viewOnly}) == true) {
++          return MultiWindowCallResult(windowId, null);
++        }
++      }
++      params['reachViewOnly'] = viewOnly;
++      await bind.mainSetPeerOption(id: remoteId, key: 'reach-view-only',
++          value: viewOnly ? 'Y' : 'N');
++    }
+     final msg = jsonEncode(params);
+ 
+     // separate window for file transfer is not supported
+@@ -273,6 +286,7 @@ class RustDeskMultiWindowManager {
+ 
+   Future<MultiWindowCallResult> newRemoteDesktop(
+     String remoteId, {
++    bool? viewOnly,
+     String? password,
+     String loginMethod = '',
+     bool? isSharedPassword,
+@@ -284,6 +298,7 @@ class RustDeskMultiWindowManager {
+       kWindowEventNewRemoteDesktop,
+       remoteId,
+       _remoteDesktopWindows,
++      viewOnly: viewOnly,
+       password: password,
+       loginMethod: loginMethod,
+       forceRelay: forceRelay,
+diff --git a/flutter/test/id_formatter_test.dart b/flutter/test/id_formatter_test.dart
+index b1a271e..d75a652 100644
+--- a/flutter/test/id_formatter_test.dart
++++ b/flutter/test/id_formatter_test.dart
+@@ -41,4 +41,19 @@ void main() {
+     );
+     expect(formatted.text, '53 464 938');
+   });
++  test('whitespace-heavy paste keeps both selection ends inside the ID', () {
++    final value = IDTextInputFormatter().formatEditUpdate(TextEditingValue.empty,
++      const TextEditingValue(text: '12         34',
++        selection: TextSelection(baseOffset: 11, extentOffset: 1)));
++    expect(value.text, '1 234');
++    expect(value.selection, const TextSelection(baseOffset: 3, extentOffset: 1));
++  });
++
++  test('formatting waits until an IME composition finishes', () {
++    const input = TextEditingValue(text: '1234',
++      selection: TextSelection.collapsed(offset: 4), composing: TextRange(start: 0, end: 4));
++    expect(IDTextInputFormatter().formatEditUpdate(TextEditingValue.empty, input), input);
++    final committed = input.copyWith(composing: TextRange.empty);
++    expect(IDTextInputFormatter().formatEditUpdate(input, committed).text, '1 234');
++  });
+ }

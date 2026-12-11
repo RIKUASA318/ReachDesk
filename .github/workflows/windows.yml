@@ -139,8 +139,6 @@ jobs:
         persist-credentials: false
     - name: Apply Reach interface and update channel
       run: |
-        git apply reach-source/reach.patch
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
         python reach-source/updater/integrate.py . ${{ github.run_number }}
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - name: Compile and test the Windows updater
@@ -149,11 +147,11 @@ jobs:
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         $reachVersion = (Get-Content reach-source/VERSION -Raw).Trim()
         (Get-Content reach-source/updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER','${{ github.run_number }}').Replace('REACH_VERSION', $reachVersion) | Set-Content ReachUpdate.cs -Encoding utf8BOM
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /codepage:65001 /win32manifest:reach-source\updater\ReachUpdate.manifest /out:ReachUpdate.exe ReachUpdate.cs .\reach-source\installer\Maintenance.cs .\reach-source\installer\Language.cs .\reach-source\settings\TrayStartup.cs
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /codepage:65001 /win32manifest:reach-source\updater\ReachUpdate.manifest /out:ReachUpdate.exe ReachUpdate.cs .\reach-source\updater\SigstoreVerifier.cs .\reach-source\installer\Maintenance.cs .\reach-source\installer\Language.cs .\reach-source\settings\TrayStartup.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /main:TestDownload /codepage:65001 /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:TestDownload.exe ReachUpdate.cs .\reach-source\updater\TestDownload.cs .\reach-source\installer\Maintenance.cs .\reach-source\installer\Language.cs .\reach-source\settings\TrayStartup.cs
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /main:TestDownload /codepage:65001 /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:TestDownload.exe ReachUpdate.cs .\reach-source\updater\SigstoreVerifier.cs .\reach-source\updater\TestDownload.cs .\reach-source\installer\Maintenance.cs .\reach-source\installer\Language.cs .\reach-source\settings\TrayStartup.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        .\TestDownload.exe
+        .\TestDownload.exe .\reach-source\updater\testdata
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - name: Restore bridge files
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -180,14 +178,30 @@ jobs:
         "$sdk/bin" >> $env:GITHUB_PATH
         "FLUTTER_ROOT=$sdk" >> $env:GITHUB_ENV
         Remove-Item $archive
+    - name: Cache verified custom Flutter engine
+      id: engine-cache
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ runner.temp }}/reach-engine/windows-x64-release.zip
+        key: rustdesk-engine-windows-x64-ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e
     - name: Replace engine with rustdesk custom flutter engine
+      env:
+        REACH_ENGINE_MIRROR_URL: ${{ vars.REACH_ENGINE_MIRROR_URL }}
       run: |
         flutter doctor -v
         flutter precache --windows
-        Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
-        # The `main` release is re-uploaded in place: a new engine needs its hash here.
-        if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }
-        Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
+        $expectedHash = 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e'
+        $engineZip = Join-Path $env:RUNNER_TEMP 'reach-engine/windows-x64-release.zip'
+        if (!(Test-Path $engineZip)) {
+          New-Item -ItemType Directory -Force (Split-Path $engineZip) | Out-Null
+          $engineUrl = if ($env:REACH_ENGINE_MIRROR_URL) { $env:REACH_ENGINE_MIRROR_URL } else { 'https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip' }
+          Invoke-WebRequest -Uri $engineUrl -OutFile $engineZip
+        }
+        $actualHash = (Get-FileHash $engineZip -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actualHash -ne $expectedHash) {
+          throw "windows-x64-release.zip: SHA-256 mismatch (expected $expectedHash, got $actualHash). Upstream rustdesk/engine main may have been re-uploaded; verify the new binary or set repo variable REACH_ENGINE_MIRROR_URL."
+        }
+        Expand-Archive -Path $engineZip -DestinationPath windows-x64-release
         mv -Force windows-x64-release/*  "$env:FLUTTER_ROOT/bin/cache/artifacts/engine/windows-x64-release/"
     - name: Patch flutter
       shell: bash
@@ -298,9 +312,6 @@ jobs:
       run: |-
         Rename-Item rustdesk/rustdesk.exe ReachRemote.exe
         Copy-Item reach-source/LICENCE rustdesk/LICENCE.txt
-        $verifier = "rustdesk/reach-verifier.exe"
-        curl.exe --retry 3 --fail --location --output $verifier https://github.com/sigstore/cosign/releases/download/v2.5.3/cosign-windows-amd64.exe
-        if ($LASTEXITCODE -or (Get-FileHash $verifier).Hash -ne '545d87e096cab55e213f25b6ec5c9a74c958f72d05182cee1cd53a4eb6c2e561') { throw 'Signature verifier integrity check failed' }
         Move-Item ReachPairing.exe rustdesk/ReachPairing.exe
         Move-Item ReachUpdate.exe rustdesk/ReachUpdate.exe
         & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /out:reach-source\installer\ReachFolder.exe .\reach-source\installer\InstallFolder.cs

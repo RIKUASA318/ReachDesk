@@ -1,0 +1,3 @@
+# Keep unified diff patches with LF endings so `git apply` works cleanly on Windows runners.
+*.patch text eol=lf
+*.sh text eol=lf

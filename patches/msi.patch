@@ -1,0 +1,196 @@
+diff --git a/res/msi/Package/Components/Folders.wxs b/res/msi/Package/Components/Folders.wxs
+index 6911600..602b29b 100644
+--- a/res/msi/Package/Components/Folders.wxs
++++ b/res/msi/Package/Components/Folders.wxs
+@@ -5,7 +5,7 @@
+ 	<Fragment>
+ 		<!-- For compatibility with command line values from previous versions -->
+ 		<Property Id="INSTALLFOLDER" Secure="yes">
+-      		<RegistrySearch Id="InstallFolderSearch" Root="HKCR" Key="$(var.RegKeyRoot)" Name="INSTALLFOLDER" Type="raw" />
++      		<RegistrySearch Id="InstallFolderSearch" Root="HKLM" Key="Software\Classes\$(var.RegKeyRoot)" Name="INSTALLFOLDER" Type="raw" />
+     	</Property>
+ 
+ 		<!-- If a property value has been passed via the command line (which includes when set from the bundle), the registry search will
+@@ -28,7 +28,30 @@
+ 
+ 		<!-- INSTALLFOLDER_INNER is defined for compatibility with previous versions of the installer. -->
+ 		<!-- Because we need to use INSTALLFOLDER as the command line argument. -->
+-		<StandardDirectory Id="ProgramFiles6432Folder">
++		<Property Id="REACHLANG" Secure="yes" />
++        <Property Id="SAVEDREACHLANG" Secure="yes">
++            <RegistrySearch Id="FindREACHLANG" Root="HKLM" Bitness="always64"
++                Key="Software\ReachRemote\InstallState\ReachRemote" Name="SetupLanguage" Type="raw" />
++        </Property>
++        <SetProperty Id="REACHLANG" Value="[SAVEDREACHLANG]" After="AppSearch" Sequence="first"
++            Condition="NOT REACHLANG AND SAVEDREACHLANG" />
++        <Property Id="REACHBUNDLEID" Secure="yes" />
++        <Property Id="SAVEDREACHBUNDLEID" Secure="yes">
++            <RegistrySearch Id="FindREACHBUNDLEID" Root="HKLM" Bitness="always64"
++                Key="Software\ReachRemote\InstallState\ReachRemote" Name="BundleId" Type="raw" />
++        </Property>
++        <SetProperty Id="REACHBUNDLEID" Value="[SAVEDREACHBUNDLEID]" After="AppSearch" Sequence="first"
++            Condition="NOT REACHBUNDLEID AND SAVEDREACHBUNDLEID" />
++        <Property Id="REACHDESTINATION" Secure="yes" />
++        <Property Id="REACHREGISTERED" Secure="yes">
++            <RegistrySearch Id="ReachMachineLocation" Root="HKLM" Bitness="always64"
++                Key="Software\$(var.Product)\InstallState\$(var.Product)" Name="InstallLocation" Type="raw" />
++        </Property>
++        <SetProperty Id="INSTALLFOLDER_INNER" Action="ReachRestoreDestination" Value="[REACHREGISTERED]"
++            Before="CostInitialize" Sequence="first" Condition="REACHREGISTERED AND NOT REACHDESTINATION AND NOT SavedInstallFolderCmdLineValue" />
++        <SetProperty Id="INSTALLFOLDER_INNER" Action="ReachSelectDestination" Value="[REACHDESTINATION]"
++            Before="CostInitialize" Sequence="first" Condition="REACHDESTINATION" />
++        <StandardDirectory Id="ProgramFiles6432Folder">
+ 			<Directory Id="INSTALLFOLDER_INNER" Name="$(var.Product)" />
+ 		</StandardDirectory>
+ 
+@@ -37,7 +60,7 @@
+ 		</StandardDirectory>
+ 
+ 		<StandardDirectory Id="ProgramMenuFolder">
+-			<Directory Id="App.StartMenu" Name="$(var.Product)" />
++			<Directory Id="App.StartMenu" Name="ReachDesk" />
+ 		</StandardDirectory>
+ 
+ 		<StandardDirectory Id="DesktopFolder" />
+diff --git a/res/msi/Package/Components/Regs.wxs b/res/msi/Package/Components/Regs.wxs
+index ecc85ad..ae8ffdb 100644
+--- a/res/msi/Package/Components/Regs.wxs
++++ b/res/msi/Package/Components/Regs.wxs
+@@ -87,7 +87,9 @@
+ 				<RegistryKey Root="HKLM" Key="Software\$(var.Product)\InstallState\$(var.Product)" ForceDeleteOnUninstall="yes">
+ 					<RegistryValue Type="string" Name="BuildDate" Value="$(var.BuildDate)" />
+ 					<RegistryValue Type="string" Name="share_rdp" Value="[SHARE_RDP]" />
+-					<RegistryValue Type="string" Name="InstallLocation" Value="[INSTALLFOLDER_INNER]" />
++					<RegistryValue Type="string" Name="SetupLanguage" Value="[REACHLANG]" />
++                    <RegistryValue Type="string" Name="BundleId" Value="[REACHBUNDLEID]" />
++                    <RegistryValue Type="string" Name="InstallLocation" Value="[INSTALLFOLDER_INNER]" />
+ 					<RegistryValue Type="integer" Name="WindowsInstaller" Value="1" />
+ 					<RegistryValue Type="string" Name="MsiProductCode" Value="[ProductCode]" KeyPath="yes" />
+ 					<!--$InstallStateStart$-->
+diff --git a/res/msi/Package/Components/RustDesk.wxs b/res/msi/Package/Components/RustDesk.wxs
+index c847ef5..a456e4e 100644
+--- a/res/msi/Package/Components/RustDesk.wxs
++++ b/res/msi/Package/Components/RustDesk.wxs
+@@ -73,9 +73,6 @@
+ 			<!-- VersionNT >= 603 means can't differentiate between Windows 8.1 and Windows 10.
+ 			Some msi packages reset the `VersionNT` value to 1000 on Windows 10.
+ 			https://www.advancedinstaller.com/user-guide/qa-OS-dependent-install.html -->
+-			<!-- Remote printer also works on Win8.1 in my test. -->
+-			<Custom Action="InstallPrinter" Before="InstallFinalize" Condition="VersionNT &gt;= 603 AND (PRINTER = 1 OR PRINTER = &quot;Y&quot; OR PRINTER = &quot;y&quot;)" />
+-			<Custom Action="InstallPrinter.SetParam" Before="InstallPrinter" Condition="VersionNT &gt;= 603" />
+ 
+ 			<!--Workaround of "fire:FirewallException". If Outbound="Yes" or Outbound="true", the following error occurs.-->
+ 			<!--ExecFirewallExceptions: Error 0x80070057: failed to add app to the authorized apps list-->
+@@ -122,19 +119,23 @@
+ 			</Component>
+ 
+ 			<Component Id="App.StartMenu.ShortcutUninstall" Guid="E100D7F8-D607-4513-28DA-2C95E5EA698E" Condition="STARTMENUSHORTCUTS = 1 OR STARTMENUSHORTCUTS = &quot;Y&quot; OR STARTMENUSHORTCUTS = &quot;y&quot;">
+-				<Shortcut Id="App.StartMenu.ShortcutUninstall" Name="!(loc.SC_Uninstall)" Description="!(loc.SC_Uninstall_Desc)" Target="[System6432Folder]msiexec.exe" Arguments="/x [ProductCode]" Icon="AppIcon" />
++				<Shortcut Id="App.StartMenu.ShortcutUninstall" Name="!(loc.SC_Uninstall)" Description="!(loc.SC_Uninstall_Desc)" Target="[INSTALLFOLDER_INNER]ReachUpdate.exe" Arguments="--uninstall" Icon="AppIcon" />
+ 				<RegistryValue Root="HKCU" Key="Software\$(var.Product)" Name="App.StartMenu.ShortcutUninstall" Type="string" Value="1" KeyPath="yes" />
+ 			</Component>
+ 		</DirectoryRef>
+ 		<StandardDirectory Id="DesktopFolder">
+-			<Component Id="App.Desktop.Shortcut" Guid="CA8FB7AA-17F7-4E36-A58A-5A016A303709" Condition="DESKTOPSHORTCUTS = 1 OR DESKTOPSHORTCUTS = &quot;Y&quot; OR DESKTOPSHORTCUTS = &quot;y&quot;">
+-				<Shortcut Id="App.Desktop.Shortcut" Name="!(loc.SC_Client)" Description="!(loc.SC_Client_Desc)" Target="[!App.exe]" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER_INNER" />
++			<Component Id="App.Desktop.Shortcut" Guid="CA8FB7AA-17F7-4E36-A58A-5A016A303709" Transitive="yes" Condition="REACHLANG &lt;&gt; &quot;zh-cn&quot; AND (DESKTOPSHORTCUTS = 1 OR DESKTOPSHORTCUTS = &quot;Y&quot; OR DESKTOPSHORTCUTS = &quot;y&quot;)">
++				<Shortcut Id="App.Desktop.Shortcut" Name="ReachDesk" Description="!(loc.SC_Client_Desc)" Target="[!App.exe]" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER_INNER" />
+ 				<RegistryValue Root="HKCU" Key="Software\$(var.Product)" Name="App.Desktop.Shortcut" Type="string" Value="1" KeyPath="yes" />
+ 			</Component>
++            <Component Id="App.Desktop.ShortcutCN" Guid="D3457018-8950-4BFC-A8EC-CA261A369486" Transitive="yes" Condition="REACHLANG = &quot;zh-cn&quot; AND (DESKTOPSHORTCUTS = 1 OR DESKTOPSHORTCUTS = &quot;Y&quot; OR DESKTOPSHORTCUTS = &quot;y&quot;)">
++				<Shortcut Id="App.Desktop.ShortcutCN" Name="Reach 远程" Description="!(loc.SC_Client_Desc)" Target="[!App.exe]" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER_INNER" />
++				<RegistryValue Root="HKCU" Key="Software\$(var.Product)" Name="App.Desktop.ShortcutCN" Type="string" Value="1" KeyPath="yes" />
++			</Component>
+ 		</StandardDirectory>
+ 		<StandardDirectory Id="StartupFolder">
+ 			<Component Id="App.StartupFolder.ShortcutTray" Guid="B1D1E2BB-E53E-E159-DB7C-744D5C726A8C" Condition="STARTUPSHORTCUTS = 1 AND (NOT CC_CONNECTION_TYPE=&quot;outgoing&quot;)">
+-				<Shortcut Id="App.StartupFolder.ShortcutTray" Name="!(loc.SC_Client_Tray)" Description="!(loc.SC_Client_Tray_Desc)" Target="[!App.exe]" Arguments="--tray" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER_INNER" />
++				<Shortcut Id="App.StartupFolder.ShortcutTray" DisplayResourceDll="[!App.exe]" DisplayResourceId="4101" Name="!(loc.SC_Client_Tray)" Description="!(loc.SC_Client_Tray_Desc)" Target="[INSTALLFOLDER_INNER]ReachUpdate.exe" Arguments="--tray-startup login" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER_INNER" />
+ 				<RegistryValue Root="HKCU" Key="Software\$(var.Product)" Name="App.StartupFolder.ShortcutTray" Type="string" Value="1" KeyPath="yes" />
+ 			</Component>
+ 		</StandardDirectory>
+@@ -148,6 +149,7 @@
+ 		<ComponentGroup Id="Components" Directory="INSTALLFOLDER_INNER">
+ 			<ComponentRef Id="App.exe" />
+ 			<ComponentRef Id="App.Desktop.Shortcut" />
++            <ComponentRef Id="App.Desktop.ShortcutCN" />
+ 			<!--<ComponentRef Id="App.UninstallShortcut" />-->
+ 			<ComponentRef Id="App.StartMenu.Shortcut" />
+ 			<ComponentRef Id="App.StartMenu.ShortcutUninstall" />
+diff --git a/res/msi/Package/Language/Package.en-us.wxl b/res/msi/Package/Language/Package.en-us.wxl
+index 74919e0..71140be 100644
+--- a/res/msi/Package/Language/Package.en-us.wxl
++++ b/res/msi/Package/Language/Package.en-us.wxl
+@@ -1,7 +1,7 @@
+ ﻿<!--
+ This file contains the declaration of all the localizable strings.
+ -->
+-<WixLocalization Culture="en-us" Codepage="1252"
++<WixLocalization Culture="en-us" Codepage="936"
+ 	xmlns="http://wixtoolset.org/schemas/v4/wxl">
+ 
+ 	<String Id="SummaryCodepage" Value="1252" />
+@@ -15,8 +15,8 @@ This file contains the declaration of all the localizable strings.
+ 	<String Id="F_App" Value="RustDesk" />
+ 	<String Id="F_App_Desc" Value="RustDesk - Main programs installations." />
+ 
+-	<String Id="SC_Uninstall" Value="Uninstall RustDesk" />
+-	<String Id="SC_Uninstall_Desc" Value="Removes RustDesk or parts of it from the computer" />
++	<String Id="SC_Uninstall" Value="Uninstall ReachDesk" />
++	<String Id="SC_Uninstall_Desc" Value="Uninstall ReachDesk" />
+ 
+ 	<!-- Client related strings -->
+ 	<String Id="F_Client" Value="Client" />
+@@ -24,11 +24,11 @@ This file contains the declaration of all the localizable strings.
+ 	<String Id="F_LAVFilters" Value="LAV Filters" />
+ 	<String Id="F_LAVFilters_Desc" Value="Recommended directshow filters for best audio and video playback experience." />
+ 
+-	<String Id="SC_Client" Value="RustDesk" />
+-	<String Id="SC_Client_Desc" Value="Start RustDesk." />
++	<String Id="SC_Client" Value="ReachDesk" />
++	<String Id="SC_Client_Desc" Value="ReachDesk" />
+ 
+ 	<String Id="SC_Client_Tray" Value="RustDesk Tray" />
+-	<String Id="SC_Client_Tray_Desc" Value="Start RustDesk tray." />
++	<String Id="SC_Client_Tray_Desc" Value="ReachDesk" />
+ 
+ 	<!-- Server related strings -->
+ 	<String Id="F_Server" Value="Server" />
+diff --git a/res/msi/Package/Package.wxs b/res/msi/Package/Package.wxs
+index fa1660a..a9cbb75 100644
+--- a/res/msi/Package/Package.wxs
++++ b/res/msi/Package/Package.wxs
+@@ -4,7 +4,7 @@
+ 
+ 	<?include Includes.wxi?>
+ 
+-	<Package Name="$(var.Product)" Version="$(var.Version)" Manufacturer="$(var.Manufacturer)" Language="!(loc.ProductLanguage)" UpgradeCode="$(var.UpgradeCode)" Scope="perMachine">
++	<Package Name="ReachDesk" Codepage="936" Version="$(var.Version)" Manufacturer="$(var.Manufacturer)" Language="!(loc.ProductLanguage)" UpgradeCode="$(var.UpgradeCode)" Scope="perMachine">
+ 
+ 		<SummaryInformation Keywords="Installer" Description="$(var.Description)" Codepage="!(loc.SummaryCodepage)" />
+ 
+@@ -32,7 +32,11 @@
+ 			<Show Dialog="UI_AnotherAppDialog" Before="WelcomeDlg" Condition="NOT Installed AND (APP_WINDOWS_INSTALLER=&quot;#0&quot; OR APP_WINDOWS_INSTALLER32=&quot;#0&quot;)"/>
+ 		</InstallUISequence>
+ 
+-		<InstallExecuteSequence>
++		<Binary Id="ReachFolderHelper" SourceFile="Resources\ReachFolder.exe" />
++        <CustomAction Id="ReachPrepareFolder" BinaryRef="ReachFolderHelper"
++            ExeCommand='prepare "[INSTALLFOLDER_INNER]." "[REACHREGISTERED]#"' Execute="deferred" Impersonate="no" Return="check" />
++        <InstallExecuteSequence>
++            <Custom Action="ReachPrepareFolder" Before="CreateFolders" Condition='NOT (REMOVE~="ALL")' />
+ 			<Custom Action="BlockSelfInstalledApp" After="AppSearch" Condition="NOT Installed AND (APP_WINDOWS_INSTALLER=&quot;#0&quot; OR APP_WINDOWS_INSTALLER32=&quot;#0&quot;)" />
+ 			<InstallExecute After="RemoveExistingProducts" />
+ 
+diff --git a/res/msi/Package/UI/MyInstallDirDlg.wxs b/res/msi/Package/UI/MyInstallDirDlg.wxs
+index e4bad91..6e27e2b 100644
+--- a/res/msi/Package/UI/MyInstallDirDlg.wxs
++++ b/res/msi/Package/UI/MyInstallDirDlg.wxs
+@@ -25,7 +25,6 @@
+ 
+                 <Control Id="ChkBoxStartMenuShortcuts" Type="CheckBox" X="20" Y="140" Width="290" Height="17" Property="STARTMENUSHORTCUTS" CheckBoxValue="1" Text="!(loc.MyInstallDirDlgStartMenuShortcuts)" />
+                 <Control Id="ChkBoxDesktopShortcuts" Type="CheckBox" X="20" Y="160" Width="290" Height="17" Property="DESKTOPSHORTCUTS" CheckBoxValue="1" Text="!(loc.MyInstallDirDlgDesktopShortcuts)" />
+-                <Control Id="ChkBoxInstallPrinter" Type="CheckBox" X="20" Y="180" Width="290" Height="17" Property="PRINTER" CheckBoxValue="1" Text="!(loc.MyInstallDirDlgPrinter)" />
+             </Dialog>
+         </UI>
+     </Fragment>

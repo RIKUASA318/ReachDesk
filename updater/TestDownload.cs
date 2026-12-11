@@ -50,9 +50,53 @@ internal static class TestDownload {
         }
     }
 
-    static void Main() {
+    static void CheckReleaseTagParser() {
+        string tag;
+        int build;
+        if (!ReachUpdate.TryParseReleaseTag("https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-48", out tag, out build) ||
+            tag != "preview-48" || build != 48)
+            throw new Exception("Failed to parse valid release redirect URL");
+        if (!ReachUpdate.TryParseReleaseTag("/RIKUASA318/ReachDesk/releases/tag/preview-105?ref=latest", out tag, out build) ||
+            tag != "preview-105" || build != 105)
+            throw new Exception("Failed to parse relative release redirect URL");
+        if (ReachUpdate.TryParseReleaseTag("https://github.com/other/ReachDesk/releases/tag/preview-48", out tag, out build))
+            throw new Exception("Accepted release tag from foreign repository");
+        if (ReachUpdate.TryParseReleaseTag("https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-0", out tag, out build))
+            throw new Exception("Accepted invalid zero build number");
+    }
+
+    static void CheckOfflineSigstoreVerifier(string testdataDir) {
+        string manifestPath = Path.Combine(testdataDir, "preview-48.reach-update.txt");
+        string bundlePath = Path.Combine(testdataDir, "preview-48.reach-update.sigstore.json");
+        byte[] manifest = File.ReadAllBytes(manifestPath);
+        string bundle = File.ReadAllText(bundlePath);
+        string identity = "https://github.com/RIKUASA318/ReachDesk/.github/workflows/verify.yml@refs/heads/main";
+        string issuer = "https://token.actions.githubusercontent.com";
+
+        if (!SigstoreVerifier.Verify(manifest, bundle, identity, issuer))
+            throw new Exception("Real preview-48 Sigstore bundle failed offline verification");
+
+        byte[] tamperedManifest = (byte[])manifest.Clone();
+        tamperedManifest[0] ^= 0x01;
+        if (SigstoreVerifier.Verify(tamperedManifest, bundle, identity, issuer))
+            throw new Exception("Tampered manifest unexpectedly passed verification");
+
+        if (SigstoreVerifier.Verify(manifest, bundle, "https://github.com/RIKUASA318/ReachDesk/.github/workflows/other.yml@refs/heads/main", issuer))
+            throw new Exception("Mismatched workflow identity unexpectedly passed verification");
+
+        if (SigstoreVerifier.Verify(manifest, bundle, identity, "https://evil.example.com"))
+            throw new Exception("Mismatched OIDC issuer unexpectedly passed verification");
+
+        string tamperedSet = bundle.Replace("\"integratedTime\":\"1796910548\"", "\"integratedTime\":\"1796910549\"");
+        if (tamperedSet == bundle || SigstoreVerifier.Verify(manifest, tamperedSet, identity, issuer))
+            throw new Exception("Tampered Rekor integratedTime unexpectedly passed verification");
+    }
+
+    static void Main(string[] args) {
         Check(false);
         Check(true);
-        Console.WriteLine("Stalled response and user cancellation checks passed.");
+        CheckReleaseTagParser();
+        if (args.Length > 0) CheckOfflineSigstoreVerifier(args[0]);
+        Console.WriteLine("Updater download, release tag, and offline Sigstore verification checks passed.");
     }
 }

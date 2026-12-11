@@ -1,0 +1,2149 @@
+diff --git a/flutter/windows/runner/Runner.rc b/flutter/windows/runner/Runner.rc
+index 88d1854..d31dd1d 100644
+--- a/flutter/windows/runner/Runner.rc
++++ b/flutter/windows/runner/Runner.rc
+@@ -72,6 +72,11 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
+ #define VERSION_AS_STRING "1.0.0"
+ #endif
+ 
++STRINGTABLE
++BEGIN
++  4101 "ReachDesk"
++END
++
+ VS_VERSION_INFO VERSIONINFO
+  FILEVERSION VERSION_AS_NUMBER
+  PRODUCTVERSION VERSION_AS_NUMBER
+@@ -89,13 +94,13 @@ BEGIN
+     BEGIN
+         BLOCK "040904e4"
+         BEGIN
+-            VALUE "CompanyName", "Purslane Tech Pte. Ltd." "\0"
+-            VALUE "FileDescription", "RustDesk Remote Desktop" "\0"
++            VALUE "CompanyName", "ReachDesk" "\0"
++            VALUE "FileDescription", "ReachDesk" "\0"
+             VALUE "FileVersion", VERSION_AS_STRING "\0"
+-            VALUE "InternalName", "rustdesk" "\0"
++            VALUE "InternalName", "ReachDesk" "\0"
+             VALUE "LegalCopyright", "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved." "\0"
+-            VALUE "OriginalFilename", "rustdesk.exe" "\0"
+-            VALUE "ProductName", "RustDesk" "\0"
++            VALUE "OriginalFilename", "ReachRemote.exe" "\0"
++            VALUE "ProductName", "ReachDesk" "\0"
+             VALUE "ProductVersion", VERSION_AS_STRING "\0"
+         END
+     END
+diff --git a/flutter/windows/runner/main.cpp b/flutter/windows/runner/main.cpp
+index 4ac6b99..e410a10 100644
+--- a/flutter/windows/runner/main.cpp
++++ b/flutter/windows/runner/main.cpp
+@@ -84,7 +84,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
+         command_line_arguments.end());
+   }
+ 
+-  std::wstring app_name = L"RustDesk";
++  std::wstring app_name = L"ReachDesk";
+   FUNC_RUSTDESK_GET_APP_NAME get_rustdesk_app_name = (FUNC_RUSTDESK_GET_APP_NAME)GetProcAddress(hInstance, "get_rustdesk_app_name");
+   if (get_rustdesk_app_name) {
+     wchar_t app_name_buffer[512] = {0};
+diff --git a/libs/base/protos/message.proto b/libs/base/protos/message.proto
+index 5f920bc..43a2111 100644
+--- a/libs/base/protos/message.proto
++++ b/libs/base/protos/message.proto
+@@ -86,6 +86,8 @@ message LoginRequest {
+   string avatar = 17;
+   bytes trusted_device_v2_token = 18;
+   bool trusted_device_v2_supported = 19;
++  bytes reach_controller_key = 20;
++  bytes reach_controller_signature = 21;
+ }
+ 
+ message Terminal {
+@@ -333,6 +335,7 @@ message CursorPosition {
+ message Hash {
+   string salt = 1;
+   string challenge = 2;
++  bytes reach_pairing_nonce = 3;
+ }
+ 
+ enum ClipboardFormat {
+@@ -872,6 +875,8 @@ message Misc {
+     // is rebuilt, and held again, the next time it is shown, before any connection names it
+     // by id again, so the shape just selected is always there to give.
+     uint64 request_cursor_data = 39;
++    string reach_open_app = 51001;
++    bool reach_app_unavailable = 51002;
+   }
+ }
+ 
+diff --git a/src/client.rs b/src/client.rs
+index f66099d..b490c52 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -79,7 +79,6 @@ use base::{
+ pub use helper::*;
+ use scrap::{
+     codec::Decoder,
+-    record::{Recorder, RecorderContext},
+     CodecFormat, ImageFormat, ImageRgb, ImageTexture,
+ };
+ 
+@@ -2644,8 +2643,6 @@ pub struct VideoHandler {
+     decoder: Decoder,
+     pub rgb: ImageRgb,
+     pub texture: ImageTexture,
+-    recorder: Arc<Mutex<Option<Recorder>>>,
+-    record: bool,
+     _display: usize, // useful for debug
+     fail_counter: usize,
+     first_frame: bool,
+@@ -2676,8 +2673,6 @@ impl VideoHandler {
+             decoder: Decoder::new(format, luid),
+             rgb: ImageRgb::new(rgba_format, crate::get_dst_align_rgba()),
+             texture: Default::default(),
+-            recorder: Default::default(),
+-            record: false,
+             _display,
+             fail_counter: 0,
+             first_frame: true,
+@@ -2722,16 +2717,6 @@ impl VideoHandler {
+                     }
+                 }
+                 self.first_frame = false;
+-                if self.record {
+-                    self.recorder.lock().unwrap().as_mut().map(|r| {
+-                        let (w, h) = if *pixelbuffer {
+-                            (self.rgb.w, self.rgb.h)
+-                        } else {
+-                            (self.texture.w, self.texture.h)
+-                        };
+-                        r.write_frame(frame, w, h).ok();
+-                    });
+-                }
+                 res
+             }
+             _ => Ok(false),
+@@ -2753,25 +2738,6 @@ impl VideoHandler {
+         self.first_frame = true;
+     }
+ 
+-    /// Start or stop screen record.
+-    pub fn record_screen(&mut self, start: bool, id: String, display_idx: usize, camera: bool) {
+-        self.record = false;
+-        if start {
+-            self.recorder = Recorder::new(RecorderContext {
+-                server: false,
+-                id,
+-                dir: crate::ui_interface::video_save_directory(false),
+-                display_idx,
+-                camera,
+-                tx: None,
+-            })
+-            .map_or(Default::default(), |r| Arc::new(Mutex::new(Some(r))));
+-        } else {
+-            self.recorder = Default::default();
+-        }
+-
+-        self.record = start;
+-    }
+ }
+ 
+ // The source of sent password
+@@ -2883,8 +2849,6 @@ pub struct LoginConfigHandler {
+     password_source: PasswordSource, // where the sent password comes from
+     shared_password: Option<String>, // Store the shared password
+     pub enable_trusted_devices: bool,
+-    pub record_state: bool,
+-    pub record_permission: bool,
+ }
+ 
+ impl Deref for LoginConfigHandler {
+@@ -3009,8 +2973,6 @@ impl LoginConfigHandler {
+         self.adapter_luid = adapter_luid;
+         self.selected_windows_session_id = None;
+         self.shared_password = shared_password;
+-        self.record_state = false;
+-        self.record_permission = true;
+ 
+         // `std::env::remove_var("IS_TERMINAL_ADMIN");` is called in `session_add_sync()` - `flutter_ffi.rs`.
+         let is_terminal_admin = conn_type == ConnType::TERMINAL
+@@ -3717,24 +3679,6 @@ impl LoginConfigHandler {
+                 .options
+                 .insert("force-always-relay".to_owned(), "Y".to_owned());
+         }
+-        #[cfg(feature = "flutter")]
+-        {
+-            // sync connected password to personal ab automatically if it is not shared password
+-            if !self.skips_saved_password()
+-                && !config.password.is_empty()
+-                && !self.password_source.is_shared_ab(&password, &hash)
+-                && !self.password_source.is_personal_ab(&password)
+-            {
+-                let hash = base64::encode(config.password.clone(), base64::Variant::Original);
+-                let evt: HashMap<&str, String> = HashMap::from([
+-                    ("name", "sync_peer_hash_password_to_personal_ab".to_string()),
+-                    ("id", self.id.clone()),
+-                    ("hash", hash),
+-                ]);
+-                let evt = serde_json::ser::to_string(&evt).unwrap_or("".to_owned());
+-                crate::flutter::push_global_event(crate::flutter::APP_TYPE_MAIN, evt);
+-            }
+-        }
+         if config.keyboard_mode.is_empty() {
+             if is_keyboard_mode_supported(
+                 &KeyboardMode::Map,
+@@ -3983,7 +3927,6 @@ pub enum MediaData {
+     AudioFrame(Box<AudioFrame>),
+     AudioFormat(AudioFormat),
+     Reset,
+-    RecordScreen(bool),
+ }
+ 
+ pub type MediaSender = mpsc::Sender<MediaData>;
+@@ -4008,7 +3951,7 @@ pub fn start_video_thread<F, T>(
+ {
+     let mut video_callback = video_callback;
+     let mut last_chroma = None;
+-    let is_view_camera = session.is_view_camera();
++    let mut presenter = crate::reach_stream::Presenter::default();
+ 
+     std::thread::spawn(move || {
+         #[cfg(windows)]
+@@ -4046,14 +3989,7 @@ pub fn start_video_thread<F, T>(
+                         let start = std::time::Instant::now();
+                         let format = CodecFormat::from(&vf);
+                         if video_handler.is_none() {
+-                            let mut handler = VideoHandler::new(format, display);
+-                            let record_state = session.lc.read().unwrap().record_state;
+-                            let record_permission = session.lc.read().unwrap().record_permission;
+-                            let id = session.lc.read().unwrap().id.clone();
+-                            if record_state && record_permission {
+-                                handler.record_screen(true, id, display, is_view_camera);
+-                            }
+-                            video_handler = Some(handler);
++                            video_handler = Some(VideoHandler::new(format, display));
+                         }
+                         if let Some(handler) = video_handler.as_mut() {
+                             let mut pixelbuffer = true;
+@@ -4061,12 +3997,18 @@ pub fn start_video_thread<F, T>(
+                             let format_changed = handler.decoder.format() != format;
+                             match handler.handle_frame(vf, &mut pixelbuffer, &mut tmp_chroma) {
+                                 Ok(true) => {
+-                                    video_callback(
+-                                        display,
+-                                        &mut handler.rgb,
+-                                        handler.texture.texture,
+-                                        pixelbuffer,
+-                                    );
++                                    if format_changed {
++                                        presenter = crate::reach_stream::Presenter::default();
++                                    }
++                                    let waiting = video_queue.read().unwrap().len();
++                                    if presenter.should_present(waiting, std::time::Instant::now()) {
++                                        video_callback(
++                                            display,
++                                            &mut handler.rgb,
++                                            handler.texture.texture,
++                                            pixelbuffer,
++                                        );
++                                    }
+ 
+                                     // chroma
+                                     if tmp_chroma.is_some() && last_chroma != tmp_chroma {
+@@ -4125,16 +4067,11 @@ pub fn start_video_thread<F, T>(
+                         }
+                     }
+                     MediaData::Reset => {
++                        presenter = crate::reach_stream::Presenter::default();
+                         if let Some(handler) = video_handler.as_mut() {
+                             handler.reset(None);
+                         }
+                     }
+-                    MediaData::RecordScreen(start) => {
+-                        let id = session.lc.read().unwrap().id.clone();
+-                        if let Some(handler) = video_handler.as_mut() {
+-                            handler.record_screen(start, id, display, is_view_camera);
+-                        }
+-                    }
+                     _ => {}
+                 }
+             } else {
+@@ -4730,11 +4667,6 @@ pub async fn handle_hash(
+             lc.write().unwrap().password_source = Default::default();
+         }
+     }
+-    // personal ab password
+-    if password.is_empty() {
+-        try_get_password_from_personal_ab(lc.clone(), &mut password);
+-    }
+-
+     if password.is_empty() {
+         let p = crate::ui_interface::get_builtin_option(keys::OPTION_DEFAULT_CONNECT_PASSWORD);
+         if !p.is_empty() {
+@@ -4804,31 +4736,6 @@ pub async fn handle_hash(
+     true
+ }
+ 
+-#[inline]
+-fn try_get_password_from_personal_ab(lc: Arc<RwLock<LoginConfigHandler>>, password: &mut Vec<u8>) {
+-    let access_token = LocalConfig::get_option("access_token");
+-    let ab = config::Ab::load();
+-    if !access_token.is_empty() && access_token == ab.access_token {
+-        let id = lc.read().unwrap().id.clone();
+-        if let Some(ab) = ab.ab_entries.iter().find(|a| a.personal()) {
+-            if let Some(p) = ab
+-                .peers
+-                .iter()
+-                .find_map(|p| if p.id == id { Some(p) } else { None })
+-            {
+-                if let Ok(hash_password) = base64::decode(p.hash.clone(), base64::Variant::Original)
+-                {
+-                    if !hash_password.is_empty() {
+-                        *password = hash_password.clone();
+-                        lc.write().unwrap().password_source =
+-                            PasswordSource::PersonalAb(hash_password);
+-                    }
+-                }
+-            }
+-        }
+-    }
+-}
+-
+ /// Send login message to peer.
+ ///
+ /// # Arguments
+@@ -5059,7 +4966,6 @@ pub enum Data {
+     SetConfirmOverrideFile((i32, i32, bool, bool, bool)),
+     AddJob((i32, JobType, String, String, i32, bool, bool)),
+     ResumeJob((i32, bool)),
+-    RecordScreen(bool),
+     ElevateDirect,
+     ElevateWithLogon(String, String),
+     NewVoiceCall,
+diff --git a/src/client/helper.rs b/src/client/helper.rs
+index c4649a9..f2e6bd0 100644
+--- a/src/client/helper.rs
++++ b/src/client/helper.rs
+@@ -5,6 +5,7 @@ use std::collections::HashMap;
+ 
+ #[derive(Debug, Default)]
+ pub struct QualityStatus {
++    pub peak_queue: Option<usize>,
+     pub speed: Option<String>,
+     pub fps: HashMap<usize, i32>,
+     pub delay: Option<i32>,
+diff --git a/src/client/io_loop.rs b/src/client/io_loop.rs
+index 5fb8699..13bb23d 100644
+--- a/src/client/io_loop.rs
++++ b/src/client/io_loop.rs
+@@ -100,7 +100,6 @@ pub struct Remote<T: InvokeUiSession> {
+     video_threads: HashMap<usize, VideoThread>,
+     last_auto_fps: Option<usize>,
+     chroma: Arc<RwLock<Option<Chroma>>>,
+-    last_record_state: bool,
+     sent_close_reason: bool,
+     cursor_dedupe: CursorDedupe,
+     trusted_device: crate::trusted_devices::client::Session,
+@@ -154,7 +153,6 @@ impl<T: InvokeUiSession> Remote<T> {
+             video_threads: Default::default(),
+             last_auto_fps: None,
+             chroma: Default::default(),
+-            last_record_state: false,
+             sent_close_reason: false,
+             cursor_dedupe: Default::default(),
+             trusted_device: Default::default(),
+@@ -415,7 +413,10 @@ impl<T: InvokeUiSession> Remote<T> {
+                             } else {
+                                 Some(self.video_format.clone())
+                             };
++                            let peak_queue = self.video_threads.values_mut()
++                                .map(|v| std::mem::take(&mut v.peak_queue)).max();
+                             self.handler.update_quality_status(QualityStatus {
++                                peak_queue,
+                                 speed: Some(speed),
+                                 fps,
+                                 chroma,
+@@ -1334,10 +1335,6 @@ impl<T: InvokeUiSession> Remote<T> {
+                     self.handle_job_status(id, -1, err);
+                 }
+             }
+-            Data::RecordScreen(start) => {
+-                self.handler.lc.write().unwrap().record_state = start;
+-                self.update_record_state();
+-            }
+             Data::ElevateDirect => {
+                 let mut request = ElevationRequest::new();
+                 request.set_direct(true);
+@@ -1581,12 +1578,6 @@ impl<T: InvokeUiSession> Remote<T> {
+             custom_fps = 30;
+         }
+         let inactive_threshold = 15;
+-        let max_queue_len = self
+-            .video_threads
+-            .iter()
+-            .map(|v| v.1.video_queue.read().unwrap().len())
+-            .max()
+-            .unwrap_or_default();
+         let min_decode_fps = self
+             .video_threads
+             .iter()
+@@ -1607,6 +1598,7 @@ impl<T: InvokeUiSession> Remote<T> {
+         }
+         let last_auto_fps = self.last_auto_fps;
+         let displays = self.video_threads.keys().cloned().collect::<Vec<_>>();
++        let mut backlog_cap: Option<usize> = None;
+         let mut fps_trending = |display: usize| {
+             let thread = self.video_threads.get_mut(&display)?;
+             let ctl = &mut thread.fps_control;
+@@ -1614,8 +1606,16 @@ impl<T: InvokeUiSession> Remote<T> {
+             let decode_fps = thread.decode_fps.read().unwrap().clone()?;
+             let last_auto_fps = last_auto_fps.clone().unwrap_or(custom_fps as _);
+             if ctl.inactive_counter > inactive_threshold {
++                ctl.previous_pressure = false;
+                 return None;
+             }
++            if let Some(cap) = crate::reach_stream::backlog_limit(
++                len, last_auto_fps, limited_fps.min(decode_fps), &mut ctl.previous_pressure,
++            ) {
++                backlog_cap = Some(backlog_cap.map_or(cap, |previous| previous.min(cap)));
++                ctl.idle_counter = 0;
++                return Some(false);
++            }
+             if len > 1 && last_auto_fps > limited_fps || len > std::cmp::max(1, decode_fps / 2) {
+                 ctl.idle_counter = 0;
+                 return Some(false);
+@@ -1637,8 +1637,11 @@ impl<T: InvokeUiSession> Remote<T> {
+         if last_auto_fps.is_none() || should_decrease || should_increase {
+             // limited_fps to ensure decoding is faster than encoding
+             let mut auto_fps = limited_fps;
+-            if should_decrease && limited_fps < max_queue_len {
+-                auto_fps = limited_fps / 2;
++            if should_decrease {
++                auto_fps = auto_fps.min(last_auto_fps.unwrap_or(custom_fps));
++                if let Some(cap) = backlog_cap {
++                    auto_fps = auto_fps.min(cap);
++                }
+             }
+             if auto_fps < 1 {
+                 auto_fps = 1;
+@@ -1741,6 +1744,9 @@ impl<T: InvokeUiSession> Remote<T> {
+                             .ok();
+                     } else {
+                         let video_queue = thread.video_queue.read().unwrap();
++                        thread.peak_queue = thread.peak_queue.max(
++                            (video_queue.len() + 1).min(video_queue.capacity()),
++                        );
+                         if video_queue.force_push(vf).is_some() {
+                             drop(video_queue);
+                             self.handler.refresh_video(display as _);
+@@ -1750,6 +1756,14 @@ impl<T: InvokeUiSession> Remote<T> {
+                     }
+                 }
+                 Some(message::Union::Hash(hash)) => {
++                    #[cfg(windows)]
++                    {
++                        self.trusted_device.reach_nonce = if hash.reach_pairing_nonce.len() == 32 {
++                            hash.reach_pairing_nonce.to_vec()
++                        } else {
++                            Vec::new()
++                        };
++                    }
+                     if !self
+                         .handler
+                         .handle_hash(
+@@ -1770,6 +1784,12 @@ impl<T: InvokeUiSession> Remote<T> {
+                     .union
+                 {
+                     Some(login_response::Union::Error(err)) => {
++                        #[cfg(windows)]
++                        if err == crate::client::LOGIN_MSG_NO_PASSWORD_ACCESS && !self.trusted_device.reach_fingerprint.is_empty() {
++                            let text = format!("{}: {}", crate::lang::translate("Waiting for approval. For permanent access, compare the fingerprint on both computers".into()), self.trusted_device.reach_fingerprint);
++                            self.handler.msgbox("wait-remote-accept-nook", "Prompt", &text, "");
++                            return true;
++                        }
+                         if !self.handler.handle_login_error(&err) {
+                             return false;
+                         }
+@@ -2290,6 +2310,9 @@ impl<T: InvokeUiSession> Remote<T> {
+                     Some(misc::Union::AudioFormat(f)) => {
+                         self.audio_sender.send(MediaData::AudioFormat(f)).ok();
+                     }
++                    Some(misc::Union::ReachAppUnavailable(true)) => {
++                        self.handler.msgbox("info", "Quick launch", "The app is unavailable. Check the remote desktop and its shared apps.", "");
++                    }
+                     Some(misc::Union::ChatMessage(c)) => {
+                         self.handler.new_message(c.text);
+                     }
+@@ -2337,9 +2360,7 @@ impl<T: InvokeUiSession> Remote<T> {
+                                 self.handler.set_permission("restart", p.enabled);
+                             }
+                             Ok(Permission::Recording) => {
+-                                self.handler.lc.write().unwrap().record_permission = p.enabled;
+-                                self.update_record_state();
+-                                self.handler.set_permission("recording", p.enabled);
++                                self.handler.set_permission("recording", false);
+                             }
+                             Ok(Permission::BlockInput) => {
+                                 self.handler.set_permission("block_input", p.enabled);
+@@ -2915,6 +2936,7 @@ impl<T: InvokeUiSession> Remote<T> {
+         let frame_count = Arc::new(RwLock::new(0));
+         let discard_queue = Arc::new(RwLock::new(false));
+         let video_thread = VideoThread {
++            peak_queue: 0,
+             video_queue: video_queue.clone(),
+             video_sender,
+             decode_fps: decode_fps.clone(),
+@@ -2945,37 +2967,6 @@ impl<T: InvokeUiSession> Remote<T> {
+             },
+         );
+         self.video_threads.insert(display, video_thread);
+-        if self.video_threads.len() == 1 {
+-            let auto_record = LocalConfig::get_bool_option(keys::OPTION_ALLOW_AUTO_RECORD_OUTGOING);
+-            self.handler.lc.write().unwrap().record_state = auto_record;
+-            self.update_record_state();
+-        }
+-    }
+-
+-    fn update_record_state(&mut self) {
+-        // state
+-        let permission = self.handler.lc.read().unwrap().record_permission;
+-        if !permission {
+-            self.handler.lc.write().unwrap().record_state = false;
+-        }
+-        let state = self.handler.lc.read().unwrap().record_state;
+-        let start = state && permission;
+-        if self.last_record_state == start {
+-            return;
+-        }
+-        self.last_record_state = start;
+-        log::info!("record screen start: {start}");
+-        // update local
+-        for (_, v) in self.video_threads.iter_mut() {
+-            v.video_sender.send(MediaData::RecordScreen(start)).ok();
+-        }
+-        self.handler.update_record_status(start);
+-        // update remote
+-        let mut misc = Misc::new();
+-        misc.set_client_record_status(start);
+-        let mut msg = Message::new();
+-        msg.set_misc(misc);
+-        self.sender.send(Data::Message(msg)).ok();
+     }
+ 
+     /// A shape that decoded, for the UI to ask for again; see `Session::cursor_shapes`.
+@@ -3158,6 +3149,7 @@ impl RemoveJob {
+ 
+ #[derive(Debug, Default)]
+ struct FpsControl {
++    previous_pressure: bool,
+     refresh_times: usize,
+     last_refresh_instant: Option<Instant>,
+     idle_counter: usize,
+@@ -3165,6 +3157,7 @@ struct FpsControl {
+ }
+ 
+ struct VideoThread {
++    peak_queue: usize,
+     video_queue: Arc<RwLock<ArrayQueue<VideoFrame>>>,
+     video_sender: MediaSender,
+     decode_fps: Arc<RwLock<Option<usize>>>,
+@@ -3255,6 +3248,7 @@ mod tests {
+         remote.video_threads.insert(
+             0,
+             VideoThread {
++                peak_queue: 0,
+                 video_queue: Arc::new(RwLock::new(ArrayQueue::new(client::VIDEO_QUEUE_SIZE))),
+                 video_sender,
+                 decode_fps: Arc::new(RwLock::new(Some(23))),
+diff --git a/src/common.rs b/src/common.rs
+index b017dd1..9d07728 100644
+--- a/src/common.rs
++++ b/src/common.rs
+@@ -2516,6 +2516,17 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
+ }
+ 
+ pub fn load_custom_client() {
++    load_client_configuration();
++    #[cfg(windows)]
++    {
++        *config::APP_NAME.write().unwrap() = "ReachRemote".to_owned();
++        let mut overrides = config::OVERWRITE_SETTINGS.write().unwrap();
++        overrides.insert("approve-mode".to_owned(), "click".to_owned());
++        overrides.insert("enable-remote-printer".to_owned(), "N".to_owned());
++    }
++}
++
++fn load_client_configuration() {
+     #[cfg(debug_assertions)]
+     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
+         read_custom_client(data.trim());
+diff --git a/src/core_main.rs b/src/core_main.rs
+index b919b52..d96e1cc 100644
+--- a/src/core_main.rs
++++ b/src/core_main.rs
+@@ -145,6 +145,19 @@ pub fn core_main() -> Option<CoreMainAction> {
+     if _is_flutter_invoke_new_connection {
+         return core_main_invoke_new_connection(std::env::args()).map(CoreMainAction::StartUi);
+     }
++    #[cfg(windows)]
++    if args.is_empty() {
++        use winreg::{enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE}, RegKey};
++        if let Ok(settings) = RegKey::predef(HKEY_CURRENT_USER)
++            .open_subkey_with_flags(r"Software\ReachRemote", KEY_READ | KEY_SET_VALUE) {
++            if let Ok(language) = settings.get_value::<String, _>("PendingLanguage") {
++                if matches!(language.as_str(), "en" | "ja" | "zh-cn") {
++                    hbb_common::config::LocalConfig::set_option("lang".into(), language);
++                    let _ = settings.delete_value("PendingLanguage");
++                }
++            }
++        }
++    }
+     let click_setup = cfg!(windows) && args.is_empty() && crate::common::is_setup(&arg_exe);
+     if click_setup && !config::is_disable_installation() {
+         args.push("--install".to_owned());
+@@ -161,8 +174,18 @@ pub fn core_main() -> Option<CoreMainAction> {
+         flutter_args.retain(|arg| arg != "--install");
+     }
+     if args.len() > 0 {
++        #[cfg(windows)]
++        if args[0] == "--reach-pairing-check" {
++            let ok = args.len() == 4 && args[1].parse::<i32>().ok().map_or(false, |id|
++                crate::ipc::reach_pairing_check(id, args[2].clone(), args[3].clone()).unwrap_or(false));
++            std::process::exit(if ok { 0 } else { 2 });
++        }
++        #[cfg(windows)]
++        if args[0] == "--reach-update-idle" {
++            std::process::exit(if crate::ipc::reach_update_idle().unwrap_or(false) { 0 } else { 2 });
++        }
+         if args[0] == "--version" {
+-            println!("{}", crate::VERSION);
++            println!("REACH_VERSION");
+             return None;
+         } else if args[0] == "--build-date" {
+             println!("{}", crate::BUILD_DATE);
+@@ -834,8 +857,8 @@ fn core_main_invoke_new_connection(mut args: std::env::Args) -> Option<Vec<Strin
+     {
+         use winapi::um::winuser::WM_USER;
+         let res = crate::platform::send_message_to_hnwd(
+-            &crate::platform::FLUTTER_RUNNER_WIN32_WINDOW_CLASS,
+-            &crate::get_app_name(),
++            crate::platform::FLUTTER_RUNNER_WIN32_WINDOW_CLASS,
++            crate::platform::REACH_WINDOW_TITLE,
+             (WM_USER + 2) as _, // referred from unilinks desktop pub
+             uni_links.as_str(),
+             false,
+diff --git a/src/flutter.rs b/src/flutter.rs
+index 2f4efad..213d2b0 100644
+--- a/src/flutter.rs
++++ b/src/flutter.rs
+@@ -226,7 +226,7 @@ pub unsafe extern "C" fn free_c_args(ptr: *mut *mut c_char, len: c_int) {
+ #[cfg(windows)]
+ #[no_mangle]
+ pub unsafe extern "C" fn get_rustdesk_app_name(buffer: *mut u16, length: i32) -> i32 {
+-    let name = crate::platform::wide_string(&crate::get_app_name());
++    let name = crate::platform::wide_string(crate::platform::REACH_WINDOW_TITLE);
+     if length > name.len() as i32 {
+         std::ptr::copy_nonoverlapping(name.as_ptr(), buffer, name.len());
+         return 0;
+@@ -719,6 +719,7 @@ impl InvokeUiSession for FlutterHandler {
+         self.push_event(
+             "update_quality_status",
+             &[
++                ("peak_queue", &status.peak_queue.map_or(NULL, |it| it.to_string())),
+                 ("speed", &status.speed.map_or(NULL, |it| it)),
+                 (
+                     "fps",
+diff --git a/src/flutter_ffi.rs b/src/flutter_ffi.rs
+index 6969ace..6cffdaa 100644
+--- a/src/flutter_ffi.rs
++++ b/src/flutter_ffi.rs
+@@ -2572,7 +2572,7 @@ pub fn is_disable_settings() -> SyncReturn<bool> {
+ }
+ 
+ pub fn is_disable_ab() -> SyncReturn<bool> {
+-    SyncReturn(config::is_disable_ab())
++    SyncReturn(true)
+ }
+ 
+ pub fn is_disable_account() -> SyncReturn<bool> {
+@@ -2580,7 +2580,7 @@ pub fn is_disable_account() -> SyncReturn<bool> {
+ }
+ 
+ pub fn is_disable_group_panel() -> SyncReturn<bool> {
+-    SyncReturn(LocalConfig::get_option("disable-group-panel") == "Y")
++    SyncReturn(true)
+ }
+ 
+ // windows only
+@@ -2755,6 +2755,10 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
+ }
+ 
+ pub fn main_get_common(key: String) -> String {
++    #[cfg(windows)]
++    if key == "reach-active-desktop-devices" {
++        return crate::ipc::get_config(&key).ok().flatten().unwrap_or_default();
++    }
+     if key == "is-printer-installed" {
+         #[cfg(target_os = "windows")]
+         {
+@@ -2870,6 +2874,15 @@ fn verified_update_artifact_for_release_page_url(
+ }
+ 
+ pub fn main_set_common(_key: String, _value: String) {
++    #[cfg(windows)]
++    if _key == "reach-end-desktop" {
++        if let Ok(ids) = serde_json::from_str::<Vec<i32>>(&_value) {
++            if let Err(e) = crate::ipc::set_data(&crate::ipc::Data::ReachEndDesktop(ids)) {
++                log::warn!("Could not end the desktop session: {}", e);
++            }
++        }
++        return;
++    }
+     #[cfg(target_os = "windows")]
+     if _key == "install-printer" && crate::platform::is_win_10_or_greater() {
+         std::thread::spawn(move || {
+diff --git a/src/ipc.rs b/src/ipc.rs
+index 16e8590..6a1833d 100644
+--- a/src/ipc.rs
++++ b/src/ipc.rs
+@@ -349,11 +349,15 @@ pub enum SwitchSidesUuidAction {
+ #[derive(Debug, Serialize, Deserialize, Clone)]
+ #[serde(tag = "t", content = "c")]
+ pub enum Data {
++    #[cfg(windows)]
++    ReachEndDesktop(Vec<i32>),
+     Login {
+         id: i32,
+         is_file_transfer: bool,
+         is_view_camera: bool,
+         is_terminal: bool,
++        #[serde(default)]
++        reach_pair_key: String,
+         peer_id: String,
+         name: String,
+         avatar: String,
+@@ -382,6 +386,8 @@ pub enum Data {
+     #[cfg(not(any(target_os = "android", target_os = "ios")))]
+     MouseMoveTime(i64),
+     Authorize,
++    #[cfg(windows)]
++    ReachPairingCheck(i32, String, String, Option<bool>),
+     Close,
+     #[cfg(windows)]
+     SAS,
+@@ -524,7 +530,7 @@ pub enum Data {
+     #[cfg(target_os = "windows")]
+     PortForwardSessionCount(Option<usize>),
+     SocksWs(Option<Box<(Option<config::Socks5Server>, String)>>),
+-    #[cfg(target_os = "macos")]
++    #[cfg(any(windows, target_os = "macos"))]
+     HasNoActiveConns(Option<bool>),
+     #[cfg(not(any(target_os = "android", target_os = "ios")))]
+     Whiteboard((String, crate::whiteboard::CustomEvent)),
+@@ -982,10 +988,19 @@ async fn handle(data: Data, stream: &mut Connection) {
+                 .count();
+             allow_err!(stream.send(&Data::VideoConnCount(Some(n))).await);
+         }
++        #[cfg(windows)]
++        Data::ReachPairingCheck(id, key, peer, None) => {
++            let ok = crate::server::Connection::reach_can_pair(id, &key, &peer);
++            allow_err!(stream.send(&Data::ReachPairingCheck(id, key, peer, Some(ok))).await);
++        }
++        #[cfg(windows)]
++        Data::ReachEndDesktop(ids) => crate::server::end_desktop_sessions(&ids),
+         Data::Config((name, value)) => match value {
+             None => {
+                 let value;
+-                if name == "id" {
++                if name == "reach-active-desktop-devices" {
++                    value = Some(crate::server::active_desktop_devices());
++                } else if name == "id" {
+                     value = Some(Config::get_id());
+                 } else if name == "temporary-password" {
+                     value = Some(password::temporary_password());
+@@ -1250,7 +1265,7 @@ async fn handle(data: Data, stream: &mut Connection) {
+                     .await
+             );
+         }
+-        #[cfg(target_os = "macos")]
++        #[cfg(any(windows, target_os = "macos"))]
+         Data::HasNoActiveConns(None) => {
+             allow_err!(
+                 stream
+@@ -2059,6 +2074,22 @@ async fn sync_security_config_from_server(
+     .context("Host security update succeeded, but updating the local configuration failed")
+ }
+ 
++#[cfg(windows)]
++#[tokio::main(flavor = "current_thread")]
++pub async fn reach_pairing_check(id: i32, key: String, peer: String) -> ResultType<bool> {
++    let mut stream = connect(1500, "").await?;
++    stream.send(&Data::ReachPairingCheck(id, key, peer, None)).await?;
++    Ok(matches!(stream.next_timeout(1500).await?, Some(Data::ReachPairingCheck(_, _, _, Some(true)))))
++}
++
++#[cfg(windows)]
++#[tokio::main(flavor = "current_thread")]
++pub async fn reach_update_idle() -> ResultType<bool> {
++    let mut c = connect(1500, "").await?;
++    c.send(&Data::HasNoActiveConns(None)).await?;
++    Ok(matches!(c.next_timeout(1500).await?, Some(Data::HasNoActiveConns(Some(true)))))
++}
++
+ pub fn get_id() -> String {
+     // An empty id may come from a process that took over the main IPC with a
+     // config scope that has no id yet (e.g. a user GUI that became the server
+diff --git a/src/lib.rs b/src/lib.rs
+index f6e48a1..17a4db4 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -19,6 +19,9 @@ mod lan;
+ mod rendezvous_mediator;
+ #[cfg(not(any(target_os = "ios")))]
+ pub use self::rendezvous_mediator::*;
++mod reach_stream;
++#[cfg(windows)]
++mod reach_apps;
+ /// cbindgen:ignore
+ pub mod common;
+ #[cfg(not(any(target_os = "ios")))]
+@@ -44,6 +47,11 @@ pub mod flutter_ffi;
+ use common::*;
+ mod auth_2fa;
+ mod trusted_devices;
++#[cfg(windows)]
++mod reach_pairing {
++    use hbb_common::sodiumoxide;
++    include!("reach_pairing_proof.rs");
++}
+ #[cfg(not(target_os = "ios"))]
+ mod clipboard;
+ #[cfg(not(any(target_os = "android", target_os = "ios")))]
+diff --git a/src/platform/windows.rs b/src/platform/windows.rs
+index ade1629..14817f9 100644
+--- a/src/platform/windows.rs
++++ b/src/platform/windows.rs
+@@ -122,6 +122,7 @@ pub use verified_update::{
+     update_to_verified, VerifiedUpdateFile,
+ };
+ 
++pub const REACH_WINDOW_TITLE: &str = "ReachDesk";
+ pub const FLUTTER_RUNNER_WIN32_WINDOW_CLASS: &'static str = "FLUTTER_RUNNER_WIN32_WINDOW"; // main window, install window
+ pub const EXPLORER_EXE: &'static str = "explorer.exe";
+ pub const SET_FOREGROUND_WINDOW: &'static str = "SET_FOREGROUND_WINDOW";
+diff --git a/src/rendezvous_mediator.rs b/src/rendezvous_mediator.rs
+index 1b07201..0e4e679 100644
+--- a/src/rendezvous_mediator.rs
++++ b/src/rendezvous_mediator.rs
+@@ -319,6 +319,24 @@ impl RendezvousMediator {
+                 sleep(1.).await;
+             }
+         }
++        #[cfg(windows)]
++        if let Err(err) = std::thread::Builder::new().name("reach-idle-sleep".into()).spawn(|| {
++            // Windows execution-state requests belong to the thread that acquired them.
++            let mut request = None;
++            loop {
++                let enabled = Config::get_option("allow-reach-idle-wakelock") == "Y"
++                    && Config::get_option("enable-reach-incoming") != "N"
++                    && Config::get_option("stop-service") != "Y";
++                if enabled && request.is_none() {
++                    request = Some(crate::platform::get_wakelock(false));
++                } else if !enabled {
++                    request = None;
++                }
++                std::thread::sleep(std::time::Duration::from_secs(3));
++            }
++        }) {
++            log::warn!("Could not start idle sleep management: {err}");
++        }
+         crate::hbbs_http::sync::start();
+         #[cfg(target_os = "windows")]
+         if crate::platform::is_installed() && crate::is_server() {
+diff --git a/src/server/connection.rs b/src/server/connection.rs
+index d095d01..2a350c0 100644
+--- a/src/server/connection.rs
++++ b/src/server/connection.rs
+@@ -195,6 +195,7 @@ lazy_static::lazy_static! {
+     // decayed in `check_id_whitelist` and cleared on auth, never on a bare id match.
+     static ref LOGIN_FAILURES: [Arc::<Mutex<HashMap<String, (i32, i32, i32)>>>; 3] = Default::default();
+     static ref SESSIONS: Arc::<Mutex<HashMap<SessionKey, Session>>> = Default::default();
++    static ref REACH_PENDING: Mutex<HashMap<i32, (String, String)>> = Mutex::new(HashMap::new());
+     static ref ALIVE_CONNS: Arc::<Mutex<Vec<i32>>> = Default::default();
+     pub static ref AUTHED_CONNS: Arc::<Mutex<Vec<AuthedConn>>> = Default::default();
+     pub static ref CONTROL_PERMISSIONS_ARRAY: Arc::<Mutex<Vec<(i32, ControlPermissions)>>> = Default::default();
+@@ -340,6 +341,8 @@ enum ConnAuditPrimaryAuth {
+     TemporaryPassword = 2,
+     PermanentPassword = 3,
+     SwitchSides = 4,
++    #[cfg(windows)]
++    PairedController = 5,
+ }
+ 
+ impl ConnAuditPrimaryAuth {
+@@ -397,6 +400,10 @@ pub struct Connection<'a> {
+     port_forward_address: String,
+     tx_to_cm: mpsc::UnboundedSender<ipc::Data>,
+     authorized: bool,
++    #[cfg(windows)]
++    reach_app_controller: Option<String>,
++    #[cfg(windows)]
++    reach_last_launch: Option<Instant>,
+     // The place among the unauthorized connections; given back at authorization.
+     unauthorized_id: Option<UnauthorizedID>,
+     require_2fa: Option<totp_rs::TOTP>,
+@@ -600,6 +607,8 @@ impl Connection<'_> {
+         let hash = Hash {
+             salt,
+             challenge: Config::get_auto_password(6),
++            #[cfg(windows)]
++            reach_pairing_nonce: hbb_common::sodiumoxide::randombytes::randombytes(32).into(),
+             ..Default::default()
+         };
+         let (tx_from_cm_holder, mut rx_from_cm) = mpsc::unbounded_channel::<ipc::Data>();
+@@ -644,6 +653,10 @@ impl Connection<'_> {
+             port_forward_address: "".to_owned(),
+             tx_to_cm,
+             authorized: false,
++            #[cfg(windows)]
++            reach_app_controller: None,
++            #[cfg(windows)]
++            reach_last_launch: None,
+             unauthorized_id: Some(unauthorized),
+             keyboard: Self::permission(keys::OPTION_ENABLE_KEYBOARD, &control_permissions),
+             clipboard: Self::permission(keys::OPTION_ENABLE_CLIPBOARD, &control_permissions),
+@@ -651,7 +664,7 @@ impl Connection<'_> {
+             // to-do: make sure is the option correct here
+             file: Self::permission(keys::OPTION_ENABLE_FILE_TRANSFER, &control_permissions),
+             restart: Self::permission(keys::OPTION_ENABLE_REMOTE_RESTART, &control_permissions),
+-            recording: Self::permission(keys::OPTION_ENABLE_RECORD_SESSION, &control_permissions),
++            recording: false,
+             block_input: Self::permission(keys::OPTION_ENABLE_BLOCK_INPUT, &control_permissions),
+             privacy_mode: Self::permission(keys::OPTION_ENABLE_PRIVACY_MODE, &control_permissions),
+             #[cfg(windows)]
+@@ -928,8 +941,7 @@ impl Connection<'_> {
+                                 conn.restart = enabled;
+                                 conn.send_permission(Permission::Restart, enabled).await;
+                             } else if &name == "recording" {
+-                                conn.recording = enabled;
+-                                conn.send_permission(Permission::Recording, enabled).await;
++                                conn.send_permission(Permission::Recording, false).await;
+                             } else if &name == "block_input" {
+                                 conn.block_input = enabled;
+                                 conn.send_permission(Permission::BlockInput, enabled).await;
+@@ -1221,6 +1233,10 @@ impl Connection<'_> {
+                 },
+                 Some(data) = rx_from_authed.recv() => {
+                     match data {
++                        #[cfg(windows)]
++                        ipc::Data::ReachEndDesktop(_) => {
++                            let _ = tx_from_cm_holder.send(ipc::Data::Close);
++                        }
+                         ipc::Data::Close => {
+                             conn.send_before_close(crate::common::make_privacy_mode_msg(
+                                 back_notification::PrivacyModeState::PrvOnByOther,
+@@ -2000,6 +2016,13 @@ impl Connection<'_> {
+             return false;
+         }
+         self.lr.trusted_device_v2_token.clear();
++        #[cfg(windows)]
++        REACH_PENDING.lock().unwrap().remove(&self.inner.id());
++        #[cfg(windows)]
++        {
++            self.reach_app_controller = self.reach_verified_controller()
++                .filter(|key| crate::reach_apps::allowed_controller(key, &self.lr.my_id));
++        }
+         self.authorized = true;
+         self.unauthorized_id = None;
+         // One-time means gone once it has let a peer in, not once that peer
+@@ -2076,6 +2099,9 @@ impl Connection<'_> {
+         }
+         #[cfg(target_os = "windows")]
+         {
++            if self.may_launch_reach_app() {
++                platform_additions.insert("reach_quick_apps".into(), json!(crate::reach_apps::catalog()));
++            }
+             platform_additions.insert(
+                 "is_installed".into(),
+                 json!(crate::platform::is_installed()),
+@@ -2498,13 +2524,60 @@ impl Connection<'_> {
+             && crate::get_builtin_option(keys::OPTION_ONE_WAY_FILE_TRANSFER) != "Y"
+     }
+ 
++    #[cfg(windows)]
++    fn reach_verified_controller(&self) -> Option<String> {
++        if Config::get_option("enable-reach-paired-access") == "N"
++            || self.authorized || self.from_switch || !self.is_remote() || self.lr.union.is_some()
++            || password::approve_mode() != ApproveMode::Click
++            || !self.stream.is_secured() || self.require_2fa.is_some()
++            || !Config::get_option("2fa").is_empty()
++            || crate::common::is_direct_ip_access(&self.lr.username)
++            || self.lr.reach_controller_signature.len() != 64
++        {
++            return None;
++        }
++        let (_, host_key) = Config::get_key_pair();
++        crate::reach_pairing::verify(&self.hash.reach_pairing_nonce, &host_key,
++            &self.lr.my_id, &self.lr.reach_controller_key, &self.lr.reach_controller_signature)
++    }
++
++    #[cfg(windows)]
++    pub fn reach_can_pair(id: i32, key: &str, peer: &str) -> bool {
++        AUTHED_CONNS.lock().map(|c| c.is_empty()).unwrap_or(false)
++            && REACH_PENDING.lock().map(|pending| pending.get(&id)
++                .map_or(false, |(k, p)| k == key && p == peer)).unwrap_or(false)
++    }
++
++    #[cfg(windows)]
++    fn may_launch_reach_app(&self) -> bool {
++        self.authorized && self.is_remote() && self.stream.is_secured()
++            && self.peer_keyboard_enabled() && crate::platform::is_installed()
++            && self.reach_app_controller.as_ref().is_some_and(|key|
++                crate::reach_apps::allowed_controller(key, &self.lr.my_id))
++    }
++
+     fn try_start_cm(&mut self, peer_id: String, name: String, authorized: bool) {
++        #[cfg(windows)]
++        let reach_pair_key = {
++            let verified = self.reach_verified_controller().filter(|_| !authorized && peer_id == self.lr.my_id);
++            let mut pending = REACH_PENDING.lock().unwrap();
++            if let Some(key) = &verified {
++                pending.insert(self.inner.id(), (key.clone(), peer_id.clone()));
++            } else {
++                pending.remove(&self.inner.id());
++            }
++            verified.unwrap_or_default()
++        };
+         self.send_to_cm(ipc::Data::Login {
+             id: self.inner.id(),
+             is_file_transfer: self.file_transfer.is_some(),
+             is_view_camera: self.view_camera,
+             is_terminal: self.terminal,
+             port_forward: self.port_forward_address.clone(),
++            #[cfg(windows)]
++            reach_pair_key,
++            #[cfg(not(windows))]
++            reach_pair_key: String::new(),
+             peer_id,
+             name,
+             avatar: self.lr.avatar.clone(),
+@@ -3050,6 +3123,13 @@ impl Connection<'_> {
+         }
+         // After handling CloseReason messages, proceed to process other message types
+         if let Some(message::Union::LoginRequest(lr)) = msg.union {
++            #[cfg(windows)]
++            if Config::get_option("enable-reach-incoming") == "N" {
++                self.send_login_error_before_close("Connection not allowed").await;
++                return false;
++            }
++            #[cfg(windows)]
++            REACH_PENDING.lock().unwrap().remove(&self.inner.id());
+             if !self.check_login_scope(&lr).await {
+                 return false;
+             }
+@@ -3185,6 +3265,25 @@ impl Connection<'_> {
+                 crate::get_builtin_option(keys::OPTION_ALLOW_LOGON_SCREEN_PASSWORD) == "Y"
+                     && is_logon();
+ 
++            // A paired desktop still traverses the normal scope, whitelist, privacy,
++            // host identity, login response and connection-manager paths.
++            #[cfg(windows)]
++            if password::approve_mode() == ApproveMode::Click {
++                if let Some(fingerprint) = self.reach_verified_controller() {
++                    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
++                    let grant: Option<String> = RegKey::predef(HKEY_LOCAL_MACHINE)
++                        .open_subkey(r"SOFTWARE\ReachRemote\PairedControllers").ok()
++                        .and_then(|grants| grants.get_value(&fingerprint).ok());
++                    if grant.as_deref() == Some(self.lr.my_id.as_str()) {
++                        self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::PairedController);
++                        if !self.send_logon_response_and_keep_alive().await {
++                            return false;
++                        }
++                        self.try_start_cm(lr.my_id, lr.my_name, self.authorized);
++                        return true;
++                    }
++                }
++            }
+             if (password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
+                 || password::approve_mode() == ApproveMode::Both && !password::has_valid_password()
+             {
+@@ -3288,6 +3387,15 @@ impl Connection<'_> {
+                         .unwrap()
+                         .user_network_delay(self.inner.id(), new_delay);
+                     self.network_delay = new_delay;
++                    #[cfg(windows)]
++                    if self.is_authed_remote_conn() {
++                        if let Some(conn) = AUTHED_CONNS.lock().unwrap().iter_mut()
++                            .find(|c| c.conn_id == self.inner.id()) {
++                            let now = Instant::now();
++                            conn.rtt_samples.retain(|(at, _)| now.duration_since(*at) < HOST_RTT_WINDOW);
++                            conn.rtt_samples.push_back((now, new_delay));
++                        }
++                    }
+                 }
+             }
+         } else if let Some(message::Union::SwitchSidesResponse(_s)) = msg.union {
+@@ -4074,6 +4182,19 @@ impl Connection<'_> {
+                             self.toggle_privacy_mode(t).await;
+                         }
+                     }
++                    #[cfg(windows)]
++                    Some(misc::Union::ReachOpenApp(id)) => {
++                        let allowed = self.may_launch_reach_app()
++                            && self.reach_last_launch.map_or(true, |t| t.elapsed().as_secs() >= 2);
++                        if allowed { self.reach_last_launch = Some(Instant::now()); }
++                        if !allowed || !crate::reach_apps::open(&id) {
++                            let mut reply = Misc::new();
++                            reply.set_reach_app_unavailable(true);
++                            let mut message = Message::new();
++                            message.set_misc(reply);
++                            self.send(message).await;
++                        }
++                    }
+                     Some(misc::Union::ChatMessage(c)) => {
+                         self.send_to_cm(ipc::Data::ChatMessage { text: c.text });
+                         self.chat_unanswered = true;
+@@ -4187,7 +4308,7 @@ impl Connection<'_> {
+                     Some(misc::Union::ClientRecordStatus(status)) => video_service::VIDEO_QOS
+                         .lock()
+                         .unwrap()
+-                        .user_record(self.inner.id(), status),
++                        .user_record(self.inner.id(), status && self.recording),
+                     #[cfg(windows)]
+                     Some(misc::Union::SelectedSid(sid)) => {
+                         if let Some(current_process_sid) =
+@@ -7127,7 +7248,40 @@ pub fn get_control_permission_state(
+     }
+ }
+ 
++const HOST_RTT_WINDOW: Duration = Duration::from_secs(5);
++
++pub fn active_desktop_devices() -> String {
++    let connections = AUTHED_CONNS.lock().unwrap();
++    let now = Instant::now();
++    let mut devices = std::collections::BTreeMap::new();
++    for conn in connections.iter().filter(|c| c.conn_type == AuthConnType::Remote) {
++        devices.entry(&conn.session_key.peer_id).or_insert_with(Vec::new).push(conn);
++    }
++    let rows: Vec<_> = devices.into_iter().map(|(id, sessions)| {
++        let oldest = sessions.iter().min_by_key(|c| c.started).unwrap();
++        let ids: Vec<_> = sessions.iter().map(|c| c.conn_id).collect();
++        let (sum, count) = sessions.iter().flat_map(|c| c.rtt_samples.iter())
++            .filter(|(at, _)| now.duration_since(*at) < HOST_RTT_WINDOW)
++            .fold((0u64, 0u64), |(sum, count), (_, ms)| (sum + u64::from(*ms), count + 1));
++        let rtt = (sum + count / 2).checked_div(count);
++        json!({"id": id, "name": oldest.session_key.name, "connections": ids,
++               "seconds": oldest.started.elapsed().as_secs(), "rtt_ms": rtt})
++    }).collect();
++    serde_json::Value::Array(rows).to_string()
++}
++
++#[cfg(windows)]
++pub fn end_desktop_sessions(ids: &[i32]) {
++    for conn in AUTHED_CONNS.lock().unwrap().iter() {
++        if conn.conn_type == AuthConnType::Remote && ids.contains(&conn.conn_id) {
++            let _ = conn.sender.send(ipc::Data::ReachEndDesktop(vec![conn.conn_id]));
++        }
++    }
++}
++
+ pub struct AuthedConn {
++    rtt_samples: std::collections::VecDeque<(Instant, u32)>,
++    started: Instant,
+     pub conn_id: i32,
+     pub conn_type: AuthConnType,
+     pub session_key: SessionKey,
+@@ -7152,6 +7306,8 @@ mod raii {
+ 
+     impl Drop for ConnectionID {
+         fn drop(&mut self) {
++            #[cfg(windows)]
++            super::REACH_PENDING.lock().unwrap().remove(&self.0);
+             let mut active_conns_lock = ALIVE_CONNS.lock().unwrap();
+             active_conns_lock.retain(|&c| c != self.0);
+         }
+@@ -7186,6 +7342,8 @@ mod raii {
+                 && crate::is_support_remote_print(&lr.version)
+                 && lr.my_platform == hbb_common::whoami::Platform::Windows.to_string();
+             AUTHED_CONNS.lock().unwrap().push(AuthedConn {
++                rtt_samples: Default::default(),
++                started: Instant::now(),
+                 conn_id,
+                 conn_type,
+                 session_key,
+@@ -8237,6 +8395,8 @@ mod test {
+             session_id,
+         };
+         let conn = |conn_id, conn_type, session_key| AuthedConn {
++            rtt_samples: Default::default(),
++            started: Instant::now(),
+             conn_id,
+             conn_type,
+             session_key,
+diff --git a/src/server/video_qos.rs b/src/server/video_qos.rs
+index 96ffa63..0aa57c7 100644
+--- a/src/server/video_qos.rs
++++ b/src/server/video_qos.rs
+@@ -188,7 +188,7 @@ impl UserDelay {
+         let excess = delay.saturating_sub(self.rtt_calculator.get_rtt().unwrap_or_default());
+         // A low-load sample does not establish capacity: require two clean replies
+         // per step and abandon startup probing on the first sign of queue growth.
+-        if braked || excess >= 50 || current_fps >= cap {
++        if braked || !crate::reach_stream::can_probe_capacity(delay, excess) || current_fps >= cap {
+             self.startup_good_samples = u8::MAX;
+             return fps;
+         }
+@@ -228,6 +228,15 @@ impl UserDelay {
+         if !self.needs_bitrate_reduction() {
+             return None;
+         }
++        if let (Some(&older), Some(&newer), Some(baseline)) = (
++            self.delay_history.iter().rev().nth(1),
++            self.delay_history.back(),
++            self.rtt_calculator.get_rtt(),
++        ) {
++            if crate::reach_stream::severe_congestion(older, newer, baseline) {
++                return Some(0.3);
++            }
++        }
+         let excess = self.avg_delay();
+         let confirmed = self.consecutive_bad_samples >= 3;
+         Some(if excess < 200 {
+@@ -598,6 +607,29 @@ impl VideoQoS {
+     }
+ 
+     pub fn user_delay_response_elapsed(&mut self, id: i32, elapsed: u128) {
++        // Late probes and video share the same path. Keep a single early cut
++        // per episode; prolonged stalls can take another bounded step.
++        let cut = self.users.get(&id).and_then(|user| {
++            crate::reach_stream::overdue_bitrate_factor(
++                elapsed,
++                user.delay.rtt_calculator.get_rtt()?,
++                user.delay.delay_history.back().copied(),
++                user.delay.replies_after_bitrate_reduction.is_some(),
++            )
++        });
++        if let Some(factor) = cut.filter(|_| {
++            matches!(self.latest_quality(), Quality::Balanced | Quality::Low)
++                && self.can_reduce_bitrate()
++                && self.displays.values().any(|d| d.send_counter >= 6)
++                && self.since(self.adjust_ratio_instant) >= Duration::from_millis(900)
++        }) {
++            self.ratio = (self.ratio * factor).max(self.min_ratio());
++            self.adjust_ratio_instant = self.now();
++            self.reset_send_counters();
++            if let Some(user) = self.users.get_mut(&id) {
++                user.delay.replies_after_bitrate_reduction = Some(0);
++            }
++        }
+         let Some(user) = self.users.get_mut(&id) else {
+             return;
+         };
+@@ -685,7 +717,7 @@ impl VideoQoS {
+             .1
+     }
+ 
+-    // Lowest ratio the latest quality allows: keeps about 1Mbps at high resolutions.
++    // Bound the adaptation floor by the current resolution and quality preset.
+     fn min_ratio(&self) -> f32 {
+         let current_bitrate = self.bitrate();
+         let ratio_1mbps = if current_bitrate > 0 {
+@@ -704,13 +736,12 @@ impl VideoQoS {
+                 min.max(BR_MIN)
+             }
+             Quality::Balanced => {
+-                let mut min = (BR_BALANCED / 2.0).min(0.4);
+-                if let Some(ratio_1mbps) = ratio_1mbps {
+-                    if min > ratio_1mbps {
+-                        min = ratio_1mbps;
+-                    }
++                let floor = (BR_BALANCED / 2.0).min(0.4);
++                if current_bitrate == 0 {
++                    return floor;
+                 }
+-                min.max(BR_MIN_HIGH_RESOLUTION)
++                (self.ratio * 450.0 / current_bitrate as f32)
++                    .clamp(BR_MIN_HIGH_RESOLUTION, floor)
+             }
+             Quality::Low | Quality::Custom(_) => BR_MIN_HIGH_RESOLUTION,
+         }
+@@ -969,6 +1000,29 @@ mod tests {
+         assert_eq!(qos.fps(), FPS, "ordinary recovery can still reach the cap");
+     }
+ 
++    #[test]
++    fn busy_screen_cuts_once_for_an_overdue_probe_and_respects_abr() {
++        for abr in [false, true] {
++            let mut qos = stable_qos();
++            qos.new_display("screen".into());
++            qos.set_support_changing_quality("screen", true);
++            qos.abr_config = abr;
++            qos.store_bitrate(4000);
++            qos.advance_ms(1000);
++            qos.displays.get_mut("screen").unwrap().send_counter = 30;
++            let initial = qos.ratio();
++            qos.user_delay_response_elapsed(1, 850);
++            assert_eq!(qos.ratio(), initial);
++            qos.user_delay_response_elapsed(1, 1200);
++            let reduced = qos.ratio();
++            assert_eq!(reduced < initial, abr);
++            qos.advance_ms(1000);
++            qos.displays.get_mut("screen").unwrap().send_counter = 30;
++            qos.user_delay_response_elapsed(1, 1900);
++            assert_eq!(qos.ratio(), reduced);
++        }
++    }
++
+     mod adaptation;
+     mod baseline;
+     mod jitter;
+diff --git a/src/server/video_qos/tests/sim.rs b/src/server/video_qos/tests/sim.rs
+index 790f23b..f946a0f 100644
+--- a/src/server/video_qos/tests/sim.rs
++++ b/src/server/video_qos/tests/sim.rs
+@@ -908,3 +908,40 @@ fn replay_recorded_trace() {
+         trace.len()
+     );
+ }
++
++#[test]
++fn moving_desktop_recovers_from_a_bandwidth_drop_on_a_longer_path() {
++    for (dip_kbps, age_budget_ms) in [(2500.0, 550), (1200.0, 4000)] {
++        let mut ages = Vec::new();
++        for seed in SEEDS {
++            let mut sc = scenarios().into_iter().find(|s| s.name == "bandwidth_halved_30").unwrap();
++            sc.link.base_rtt_ms = 90.0;
++            sc.link.jitter_median_ms = 3.0;
++            sc.link.jitter_sigma = 0.5;
++            sc.link.wobble = 0.12;
++            sc.link.capacity_kbps = vec![(0, 8000.0), (60_000, dip_kbps), (120_000, 8000.0)];
++            sc.seed = seed;
++            ages.push(run(&sc).frame_age_p95_ms);
++        }
++        let age = percentile_u32(&ages, 0.5);
++        println!("30 FPS, baseline 90 ms, 8 Mbps to {dip_kbps} kbps: median frame-age p95 {age} ms");
++        assert!(age <= age_budget_ms, "{age} > {age_budget_ms} ms");
++    }
++}
++
++#[test]
++fn busy_long_distance_path_drains_after_a_capacity_drop() {
++    let mut ages = Vec::new();
++    for seed in SEEDS {
++        let mut sc = scenarios().into_iter().find(|s| s.name == "bandwidth_halved_30").unwrap();
++        sc.link.base_rtt_ms = 250.0;
++        sc.link.jitter_median_ms = 8.0;
++        sc.link.jitter_sigma = 0.5;
++        sc.link.wobble = 0.15;
++        sc.link.capacity_kbps = vec![(0, 8000.0), (60_000, 1500.0), (120_000, 8000.0)];
++        sc.seed = seed;
++        ages.push(run(&sc).frame_age_p95_ms);
++    }
++    let age = percentile_u32(&ages, 0.5);
++    assert!(age <= 900, "median frame age p95 was {age} ms");
++}
+diff --git a/src/server/video_service.rs b/src/server/video_service.rs
+index a13aebb..1332452 100644
+--- a/src/server/video_service.rs
++++ b/src/server/video_service.rs
+@@ -47,7 +47,6 @@ use scrap::Capturer;
+ use scrap::{
+     aom::AomEncoderConfig,
+     codec::{Encoder, EncoderCfg},
+-    record::{Recorder, RecorderContext},
+     vpxcodec::{VpxEncoderConfig, VpxVideoCodecId},
+     CodecFormat, Display, EncodeInput, TraitCapturer, TraitPixelBuffer,
+ };
+@@ -652,21 +651,15 @@ fn run(vs: VideoService) -> ResultType<()> {
+     let mut video_qos = VIDEO_QOS.lock().unwrap();
+     let mut spf = video_qos.spf();
+     let mut quality = video_qos.ratio();
+-    let record_incoming = config::option2bool(
+-        "allow-auto-record-incoming",
+-        &Config::get_option("allow-auto-record-incoming"),
+-    );
+     let client_record = video_qos.record();
+     drop(video_qos);
+-    let (mut encoder, encoder_cfg, codec_format, use_i444, recorder) = match setup_encoder(
++    let (mut encoder, encoder_cfg, codec_format, use_i444) = match setup_encoder(
+         &c,
+         sp.name(),
+         quality,
+         client_record,
+-        record_incoming,
+         last_portable_service_running,
+         vs.source,
+-        display_idx,
+     ) {
+         Ok(result) => result,
+         Err(err) => {
+@@ -683,10 +676,8 @@ fn run(vs: VideoService) -> ResultType<()> {
+                 sp.name(),
+                 quality,
+                 client_record,
+-                record_incoming,
+                 last_portable_service_running,
+                 vs.source,
+-                display_idx,
+             )?
+         }
+     };
+@@ -731,17 +722,12 @@ fn run(vs: VideoService) -> ResultType<()> {
+     let mut first_frame = true;
+     // Set once the encoder emits its first packet; until then it may legitimately return nothing.
+     let mut encoder_warmed_up = false;
+-    let capture_width = c.width;
+-    let capture_height = c.height;
+     let mut static_refresh = static_refresh::StaticRefresh::new(
+         vs.source,
+         codec_format,
+         &encoder_cfg,
+         &sp,
+-        &recorder,
+         display_idx,
+-        capture_width,
+-        capture_height,
+     );
+     let (mut second_instant, mut send_counter) = (Instant::now(), 0);
+ 
+@@ -874,12 +860,9 @@ fn run(vs: VideoService) -> ResultType<()> {
+                         frame,
+                         ms,
+                         &mut encoder,
+-                        recorder.clone(),
+                         &mut encode_fail_counter,
+                         &mut first_frame,
+                         &mut encoder_warmed_up,
+-                        capture_width,
+-                        capture_height,
+                     )?;
+                     static_refresh.on_frame_encoded(&result);
+                     frame_controller.set_send(now, result.send_conn_ids);
+@@ -940,12 +923,9 @@ fn run(vs: VideoService) -> ResultType<()> {
+                             EncodeInput::YUV(&yuv),
+                             ms,
+                             &mut encoder,
+-                            recorder.clone(),
+                             &mut encode_fail_counter,
+                             &mut first_frame,
+                             &mut encoder_warmed_up,
+-                            capture_width,
+-                            capture_height,
+                         )?
+                         .send_conn_ids;
+                         static_refresh.on_encoded(!send_conn_ids.is_empty());
+@@ -1069,31 +1049,27 @@ fn setup_encoder(
+     name: String,
+     quality: f32,
+     client_record: bool,
+-    record_incoming: bool,
+     last_portable_service_running: bool,
+     source: VideoSource,
+-    display_idx: usize,
+ ) -> ResultType<(
+     Encoder,
+     EncoderCfg,
+     CodecFormat,
+     bool,
+-    Arc<Mutex<Option<Recorder>>>,
+ )> {
+     let encoder_cfg = get_encoder_config(
+         &c,
+         name.to_string(),
+         quality,
+-        client_record || record_incoming,
++        client_record,
+         last_portable_service_running,
+         source,
+     );
+     Encoder::set_fallback(&encoder_cfg);
+     let codec_format = Encoder::negotiated_codec();
+-    let recorder = get_recorder(record_incoming, display_idx, source == VideoSource::Camera);
+     let use_i444 = Encoder::use_i444(&encoder_cfg);
+     let encoder = Encoder::new(encoder_cfg.clone(), use_i444)?;
+-    Ok((encoder, encoder_cfg, codec_format, use_i444, recorder))
++    Ok((encoder, encoder_cfg, codec_format, use_i444))
+ }
+ 
+ fn get_encoder_config(
+@@ -1173,41 +1149,6 @@ fn get_encoder_config(
+     }
+ }
+ 
+-fn get_recorder(
+-    record_incoming: bool,
+-    display_idx: usize,
+-    camera: bool,
+-) -> Arc<Mutex<Option<Recorder>>> {
+-    #[cfg(windows)]
+-    let root = crate::platform::is_root();
+-    #[cfg(not(windows))]
+-    let root = false;
+-    let recorder = if record_incoming {
+-        use crate::hbbs_http::record_upload;
+-
+-        let tx = if record_upload::is_enable() {
+-            let (tx, rx) = std::sync::mpsc::channel();
+-            record_upload::run(rx);
+-            Some(tx)
+-        } else {
+-            None
+-        };
+-        Recorder::new(RecorderContext {
+-            server: true,
+-            id: Config::get_id(),
+-            dir: crate::ui_interface::video_save_directory(root),
+-            display_idx,
+-            camera,
+-            tx,
+-        })
+-        .map_or(Default::default(), |r| Arc::new(Mutex::new(Some(r))))
+-    } else {
+-        Default::default()
+-    };
+-
+-    recorder
+-}
+-
+ #[cfg(target_os = "android")]
+ fn check_change_scale(hardware: bool) -> ResultType<()> {
+     use base::config::keys::OPTION_ENABLE_ANDROID_SOFTWARE_ENCODING_HALF_SCALE as SCALE_SOFT;
+@@ -1280,12 +1221,9 @@ fn handle_one_frame(
+     frame: EncodeInput,
+     ms: i64,
+     encoder: &mut Encoder,
+-    recorder: Arc<Mutex<Option<Recorder>>>,
+     encode_fail_counter: &mut usize,
+     first_frame: &mut bool,
+     encoder_warmed_up: &mut bool,
+-    width: usize,
+-    height: usize,
+ ) -> ResultType<static_refresh::FrameEncodeResult> {
+     sp.snapshot(|sps| {
+         // so that new sub and old sub share the same encoder after switch
+@@ -1307,11 +1245,6 @@ fn handle_one_frame(
+             vf.display = display as _;
+             let mut msg = Message::new();
+             msg.set_video_frame(vf);
+-            recorder
+-                .lock()
+-                .unwrap()
+-                .as_mut()
+-                .map(|r| r.write_message(&msg, width, height));
+             send_conn_ids = sp.send_video_frame(msg);
+         }
+         Err(e) => {
+diff --git a/src/server/video_service/static_refresh.rs b/src/server/video_service/static_refresh.rs
+index 32d4fec..d089f5e 100644
+--- a/src/server/video_service/static_refresh.rs
++++ b/src/server/video_service/static_refresh.rs
+@@ -3,12 +3,10 @@ use base::message_proto::Message;
+ use hbb_common::{bail, ResultType};
+ use scrap::{
+     codec::{Encoder, EncoderCfg, BR_BALANCED, BR_BEST, BR_SPEED},
+-    record::Recorder,
+     CodecFormat, EncodeInput,
+ };
+ use std::{
+     collections::HashSet,
+-    sync::{Arc, Mutex},
+     time::{Duration, Instant},
+ };
+ 
+@@ -73,10 +71,7 @@ pub(super) struct StaticRefresh<'a> {
+     codec_format: CodecFormat,
+     hardware_backend: HardwareBackend,
+     sp: &'a GenericService,
+-    recorder: &'a Arc<Mutex<Option<Recorder>>>,
+     display_idx: usize,
+-    width: usize,
+-    height: usize,
+     last_encode: Instant,
+     #[cfg(test)]
+     elapsed_since_encode: Duration,
+@@ -95,10 +90,7 @@ impl<'a> StaticRefresh<'a> {
+         codec_format: CodecFormat,
+         encoder_config: &EncoderCfg,
+         sp: &'a GenericService,
+-        recorder: &'a Arc<Mutex<Option<Recorder>>>,
+         display_idx: usize,
+-        width: usize,
+-        height: usize,
+     ) -> Self {
+         let hardware_backend = match encoder_config {
+             #[cfg(feature = "hwcodec")]
+@@ -126,10 +118,7 @@ impl<'a> StaticRefresh<'a> {
+             codec_format,
+             hardware_backend,
+             sp,
+-            recorder,
+             display_idx,
+-            width,
+-            height,
+             last_encode: Instant::now(),
+             #[cfg(test)]
+             elapsed_since_encode: Duration::ZERO,
+@@ -278,11 +267,6 @@ impl<'a> StaticRefresh<'a> {
+             vf.display = self.display_idx as _;
+             let mut msg = Message::new();
+             msg.set_video_frame(vf);
+-            self.recorder
+-                .lock()
+-                .unwrap()
+-                .as_mut()
+-                .map(|r| r.write_message(&msg, self.width, self.height));
+             let send_conn_ids = self.sp.send_video_frame(msg);
+             frame_controller.set_send(now, send_conn_ids);
+             // Static refinement must not count as motion for adaptive bitrate.
+@@ -308,7 +292,6 @@ mod tests {
+         source: VideoSource,
+         codec_format: CodecFormat,
+         sp: &'a GenericService,
+-        recorder: &'a Arc<Mutex<Option<Recorder>>>,
+         display_idx: usize,
+         width: usize,
+         height: usize,
+@@ -326,10 +309,7 @@ mod tests {
+             codec_format,
+             &config,
+             sp,
+-            recorder,
+             display_idx,
+-            width,
+-            height,
+         )
+     }
+ 
+@@ -412,12 +392,11 @@ mod tests {
+     #[test]
+     fn long_network_waits_preserve_budget_and_new_frames_restart_it() {
+         let sp = GenericService::new("static-refresh-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         let mut refresh = new_refresh(
+             VideoSource::Monitor,
+             CodecFormat::VP9,
+             &sp,
+-            &recorder,
+             0,
+             1,
+             1,
+@@ -447,12 +426,11 @@ mod tests {
+     #[test]
+     fn initial_delay_repeat_interval_and_qos_limit_refresh_rate() {
+         let sp = GenericService::new("static-refresh-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         let mut refresh = new_refresh(
+             VideoSource::Monitor,
+             CodecFormat::H264,
+             &sp,
+-            &recorder,
+             0,
+             1,
+             1,
+@@ -513,12 +491,11 @@ mod tests {
+     #[cfg(all(windows, feature = "vram"))]
+     fn texture_frames_request_repeats_without_accessing_capture_resources() {
+         let sp = GenericService::new("static-refresh-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         let mut refresh = new_refresh(
+             VideoSource::Monitor,
+             CodecFormat::H264,
+             &sp,
+-            &recorder,
+             0,
+             1,
+             1,
+@@ -550,14 +527,14 @@ mod tests {
+     #[test]
+     fn cameras_av1_and_missing_frames_are_not_refreshed() {
+         let sp = GenericService::new("static-refresh-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         let calls = Rc::new(Cell::new(0));
+         for (source, codec_format, yuv) in [
+             (VideoSource::Camera, CodecFormat::VP9, &[1][..]),
+             (VideoSource::Monitor, CodecFormat::AV1, &[1][..]),
+             (VideoSource::Monitor, CodecFormat::VP9, &[][..]),
+         ] {
+-            let mut refresh = new_refresh(source, codec_format, &sp, &recorder, 0, 1, 1);
++            let mut refresh = new_refresh(source, codec_format, &sp, 0, 1, 1);
+             refresh.on_frame(&EncodeInput::YUV(yuv));
+             refresh.on_encoded(true);
+             refresh.elapsed_since_encode = Duration::from_secs(60);
+@@ -600,12 +577,11 @@ mod tests {
+     #[test]
+     fn quality_changes_preserve_the_largest_budget_until_a_new_frame() {
+         let sp = GenericService::new("repeat-quality-change-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         let mut refresh = new_refresh(
+             VideoSource::Monitor,
+             CodecFormat::H264,
+             &sp,
+-            &recorder,
+             0,
+             1,
+             1,
+@@ -650,7 +626,7 @@ mod tests {
+     #[test]
+     fn quality_bands_stop_each_backend_at_its_output_budget() {
+         let sp = GenericService::new("repeat-quality-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         assert_eq!(
+             [0.1, BR_SPEED, BR_BALANCED, BR_BEST]
+                 .map(|q| { max_repeat_frames(CodecFormat::H264, q, HardwareBackend::Vaapi) }),
+@@ -681,7 +657,7 @@ mod tests {
+                 HardwareBackend::MediaCodec,
+                 HardwareBackend::Other,
+             ] {
+-                let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++                let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+                 refresh.hardware_backend = backend;
+                 for quality in [
+                     0.1,
+@@ -728,7 +704,7 @@ mod tests {
+     #[cfg(feature = "hwcodec")]
+     fn ram_config_selects_the_actual_backend_and_preserves_other_encoders() {
+         let sp = GenericService::new("repeat-backend-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         for (name, expected) in [
+             ("h264_nvenc", HardwareBackend::Nvenc),
+             ("hevc_nvenc", HardwareBackend::Nvenc),
+@@ -761,10 +737,7 @@ mod tests {
+                 codec_format,
+                 &config,
+                 &sp,
+-                &recorder,
+                 0,
+-                1920,
+-                1080,
+             );
+             for quality in [0.1, BR_SPEED, BR_BALANCED, BR_BEST] {
+                 let limit = max_repeat_frames(codec_format, quality, expected);
+@@ -777,7 +750,7 @@ mod tests {
+     #[cfg(feature = "vram")]
+     fn vram_config_resolves_ffmpeg_to_the_actual_hardware_backend() {
+         let sp = GenericService::new("repeat-vram-backend-test".to_owned(), false);
+-        let recorder = Arc::new(Mutex::new(None));
++
+         for (vendor, expected) in [
+             ("NV", HardwareBackend::Nvenc),
+             ("MFX", HardwareBackend::Qsv),
+@@ -803,10 +776,7 @@ mod tests {
+                 CodecFormat::H264,
+                 &config,
+                 &sp,
+-                &recorder,
+                 0,
+-                1920,
+-                1080,
+             );
+             for quality in [0.1, BR_SPEED, BR_BALANCED, BR_BEST] {
+                 let limit = max_repeat_frames(CodecFormat::H264, quality, expected);
+diff --git a/src/server/video_service/static_refresh/error_tests.rs b/src/server/video_service/static_refresh/error_tests.rs
+index 50eb3e2..a58de7e 100644
+--- a/src/server/video_service/static_refresh/error_tests.rs
++++ b/src/server/video_service/static_refresh/error_tests.rs
+@@ -109,12 +109,11 @@ fn failures_pause_refresh_until_a_real_frame_succeeds() {
+     let sp = GenericService::new("repeat-errors-test".to_owned(), false);
+     let (tx, rx) = mpsc::unbounded_channel();
+     sp.on_subscribe(ConnInner::new(1, None, Some(tx)));
+-    let recorder = Arc::new(Mutex::new(None));
++
+     let mut refresh = new_refresh(
+         VideoSource::Monitor,
+         CodecFormat::H264,
+         &sp,
+-        &recorder,
+         0,
+         1,
+         1,
+@@ -171,12 +170,11 @@ fn failures_pause_refresh_until_a_real_frame_succeeds() {
+ #[test]
+ fn empty_outputs_exhaust_the_no_output_budget_without_disabling_the_encoder() {
+     let sp = GenericService::new("repeat-empty-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     let mut refresh = new_refresh(
+         VideoSource::Monitor,
+         CodecFormat::H264,
+         &sp,
+-        &recorder,
+         0,
+         1,
+         1,
+@@ -194,9 +192,9 @@ fn empty_outputs_exhaust_the_no_output_budget_without_disabling_the_encoder() {
+ #[test]
+ fn vpx_drops_exhaust_the_no_output_budget_without_disabling_the_encoder() {
+     let sp = GenericService::new("repeat-vpx-drops-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for codec in [CodecFormat::VP8, CodecFormat::VP9] {
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let limit = MAX_REPEAT_NO_OUTPUTS;
+         let (mut encoder, state) = encoder(&vec![Outcome::Dropped; limit]);
+         refresh.on_frame(&EncodeInput::YUV(&[1]));
+@@ -214,11 +212,11 @@ fn vpx_dropped_capture_repeats_the_latest_frame() {
+     use super::super::handle_one_frame;
+     use Outcome::*;
+     let sp = GenericService::new("repeat-dropped-capture-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for codec in [CodecFormat::VP8, CodecFormat::VP9] {
+         let (tx, mut rx) = mpsc::unbounded_channel();
+         sp.on_subscribe(ConnInner::new(1, None, Some(tx)));
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let (mut encoder, state) = encoder(&[Frame, Dropped, Dropped, Frame]);
+         refresh.on_frame(&EncodeInput::YUV(&[1]));
+         refresh.on_encoded(true);
+@@ -236,12 +234,9 @@ fn vpx_dropped_capture_repeats_the_latest_frame() {
+             EncodeInput::YUV(&latest_yuv),
+             100,
+             &mut encoder,
+-            recorder.clone(),
+             &mut normal_failures,
+             &mut first_frame,
+             &mut encoder_warmed_up,
+-            1,
+-            1,
+         )
+         .unwrap();
+         assert!(result.send_conn_ids.is_empty());
+@@ -276,14 +271,14 @@ fn vpx_dropped_capture_repeats_the_latest_frame() {
+ fn captured_frame_errors_do_not_enable_repeat() {
+     use super::super::handle_one_frame;
+     let sp = GenericService::new("repeat-capture-error-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for (codec, outcome, vpx_no_output) in [
+         (CodecFormat::VP8, Outcome::Error, false),
+         (CodecFormat::VP9, Outcome::Error, false),
+         (CodecFormat::H264, Outcome::Dropped, true),
+         (CodecFormat::H265, Outcome::Dropped, true),
+     ] {
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let (mut encoder, state) = encoder(&[outcome, Outcome::Frame]);
+         refresh.on_frame(&EncodeInput::YUV(&[1]));
+         let mut normal_failures = 0;
+@@ -295,12 +290,9 @@ fn captured_frame_errors_do_not_enable_repeat() {
+             EncodeInput::YUV(&[1]),
+             0,
+             &mut encoder,
+-            recorder.clone(),
+             &mut normal_failures,
+             &mut first_frame,
+             &mut encoder_warmed_up,
+-            1,
+-            1,
+         )
+         .unwrap();
+         assert!(result.send_conn_ids.is_empty());
+@@ -315,11 +307,11 @@ fn captured_frame_errors_do_not_enable_repeat() {
+ #[test]
+ fn unsuccessful_repeats_preserve_the_frame_budget() {
+     let sp = GenericService::new("repeat-frame-budget-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for codec in [CodecFormat::VP8, CodecFormat::VP9] {
+         let (tx, rx) = mpsc::unbounded_channel();
+         sp.on_subscribe(ConnInner::new(1, None, Some(tx)));
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let limit = max_repeat_frames(codec, BR_BALANCED, HardwareBackend::Other);
+         let mut outcomes = vec![Outcome::Dropped; 40];
+         outcomes.extend(vec![Outcome::Empty; 40]);
+@@ -344,7 +336,7 @@ fn unsuccessful_repeats_preserve_the_frame_budget() {
+ #[test]
+ fn repeat_intervals_are_codec_specific_after_the_first_attempt() {
+     let sp = GenericService::new("repeat-interval-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for (codec, spf_ms, first_interval_ms, repeat_interval_ms) in [
+         (CodecFormat::VP8, 10, 100, 100),
+         (CodecFormat::VP9, 10, 100, 100),
+@@ -365,7 +357,7 @@ fn repeat_intervals_are_codec_specific_after_the_first_attempt() {
+             Outcome::Dropped,
+             Outcome::Error,
+         ] {
+-            let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++            let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+             let (mut encoder, state) = encoder(&[first, Outcome::Frame]);
+             refresh.on_frame(&EncodeInput::YUV(&[1]));
+             refresh.on_encoded(true);
+@@ -396,7 +388,7 @@ fn repeat_intervals_are_codec_specific_after_the_first_attempt() {
+ #[test]
+ fn repeat_timing_uses_the_capture_loop_start() {
+     let sp = GenericService::new("repeat-loop-clock-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     let spf = Duration::from_nanos(33_333_333);
+     let clock_start = Instant::now() + Duration::from_secs(1);
+     for first in [
+@@ -409,7 +401,6 @@ fn repeat_timing_uses_the_capture_loop_start() {
+             VideoSource::Monitor,
+             CodecFormat::H264,
+             &sp,
+-            &recorder,
+             0,
+             1,
+             1,
+@@ -447,9 +438,9 @@ fn repeat_timing_uses_the_capture_loop_start() {
+ #[test]
+ fn no_output_budget_is_cumulative_and_restarts_with_a_new_frame() {
+     let sp = GenericService::new("repeat-no-output-budget-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for codec in [CodecFormat::VP8, CodecFormat::VP9] {
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let mut outcomes = Vec::new();
+         for _ in 0..10 {
+             outcomes.push(Outcome::Frame);
+@@ -483,7 +474,7 @@ fn no_output_budget_is_cumulative_and_restarts_with_a_new_frame() {
+ #[test]
+ fn repeat_error_limits_are_codec_specific() {
+     let sp = GenericService::new("repeat-codec-errors-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     for (codec, expected_calls) in [
+         (CodecFormat::VP8, 100),
+         (CodecFormat::VP9, 100),
+@@ -491,7 +482,7 @@ fn repeat_error_limits_are_codec_specific() {
+         (CodecFormat::H264, 3),
+         (CodecFormat::H265, 3),
+     ] {
+-        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, &recorder, 0, 1, 1);
++        let mut refresh = new_refresh(VideoSource::Monitor, codec, &sp, 0, 1, 1);
+         let limit = MAX_REPEAT_NO_OUTPUTS;
+         let (mut encoder, state) = encoder(&vec![Outcome::Error; limit]);
+         refresh.on_frame(&EncodeInput::YUV(&[1]));
+@@ -509,12 +500,11 @@ fn repeats_leave_normal_failure_tracking_and_switching_intact() {
+     use super::super::handle_one_frame;
+     use Outcome::*;
+     let sp = GenericService::new("repeat-normal-errors-test".to_owned(), false);
+-    let recorder = Arc::new(Mutex::new(None));
++
+     let mut refresh = new_refresh(
+         VideoSource::Monitor,
+         CodecFormat::H264,
+         &sp,
+-        &recorder,
+         0,
+         1,
+         1,
+@@ -534,12 +524,9 @@ fn repeats_leave_normal_failure_tracking_and_switching_intact() {
+         EncodeInput::YUV(&[1]),
+         0,
+         &mut encoder,
+-        recorder.clone(),
+         &mut normal_failures,
+         &mut first_frame,
+         &mut encoder_warmed_up,
+-        1,
+-        1,
+     )
+     .unwrap();
+     attempt(&mut refresh, &mut encoder);
+@@ -552,12 +539,9 @@ fn repeats_leave_normal_failure_tracking_and_switching_intact() {
+             EncodeInput::YUV(&[1]),
+             0,
+             &mut encoder,
+-            recorder.clone(),
+             &mut normal_failures,
+             &mut first_frame,
+             &mut encoder_warmed_up,
+-            1,
+-            1,
+         )
+         .unwrap();
+     }
+@@ -567,12 +551,9 @@ fn repeats_leave_normal_failure_tracking_and_switching_intact() {
+         EncodeInput::YUV(&[1]),
+         0,
+         &mut encoder,
+-        recorder.clone(),
+         &mut normal_failures,
+         &mut first_frame,
+         &mut encoder_warmed_up,
+-        1,
+-        1,
+     );
+     assert_eq!(result.unwrap_err().to_string(), "SWITCH");
+     assert_eq!(state.borrow().disabled, 1);
+diff --git a/src/trusted_devices/client.rs b/src/trusted_devices/client.rs
+index 96a3ae9..9539bd4 100644
+--- a/src/trusted_devices/client.rs
++++ b/src/trusted_devices/client.rs
+@@ -12,6 +12,10 @@ use std::convert::TryInto;
+ 
+ #[derive(Default)]
+ pub struct Session {
++    #[cfg(windows)]
++    pub reach_nonce: Vec<u8>,
++    #[cfg(windows)]
++    pub reach_fingerprint: String,
+     credentials: Option<Credentials>,
+     supported: bool,
+     requested: bool,
+@@ -79,9 +83,24 @@ impl Session {
+         self.supported = false;
+         self.requested = false;
+         self.legacy = false;
++        #[cfg(windows)]
++        self.reach_fingerprint.clear();
+         if let (Some(credentials), Some(message::Union::LoginRequest(request))) =
+             (self.credentials.clone(), message.union.as_mut())
+         {
++            #[cfg(windows)]
++            if request.union.is_none() && self.reach_nonce.len() == 32 {
++                if let Some(host) = credentials.issuer.public_key.as_ref() {
++                    let (secret, _) = Config::get_key_pair();
++                    if let Some((key, sig)) = crate::reach_pairing::create(
++                        &self.reach_nonce, host, &request.my_id, &secret,
++                    ) {
++                        self.reach_fingerprint = key.iter().take(8).map(|b| format!("{b:02x}")).collect();
++                        request.reach_controller_key = key.into();
++                        request.reach_controller_signature = sig.into();
++                    }
++                }
++            }
+             request.trusted_device_v2_supported = true;
+             self.legacy = !request.hwid.is_empty();
+             if !request.password.is_empty() {
+diff --git a/src/ui.rs b/src/ui.rs
+index c95a8ec..de06146 100644
+--- a/src/ui.rs
++++ b/src/ui.rs
+@@ -313,7 +313,7 @@ impl UI {
+     }
+ 
+     pub fn is_disable_ab(&self) -> bool {
+-        hbb_common::config::is_disable_ab()
++        true
+     }
+ 
+     fn get_options(&self) -> Value {
+diff --git a/src/ui_cm_interface.rs b/src/ui_cm_interface.rs
+index 64e1370..a8246ad 100644
+--- a/src/ui_cm_interface.rs
++++ b/src/ui_cm_interface.rs
+@@ -138,6 +138,7 @@ pub struct Client {
+     pub name: String,
+     pub avatar: String,
+     pub peer_id: String,
++    pub reach_pair_key: String,
+     pub keyboard: bool,
+     pub clipboard: bool,
+     pub audio: bool,
+@@ -223,6 +224,7 @@ impl<T: InvokeUiCM> ConnectionManager<T> {
+         is_terminal: bool,
+         port_forward: String,
+         peer_id: String,
++        reach_pair_key: String,
+         name: String,
+         avatar: String,
+         authorized: bool,
+@@ -248,6 +250,7 @@ impl<T: InvokeUiCM> ConnectionManager<T> {
+             name: name.clone(),
+             avatar,
+             peer_id: peer_id.clone(),
++            reach_pair_key,
+             keyboard,
+             clipboard,
+             audio,
+@@ -554,9 +557,9 @@ impl<T: InvokeUiCM> IpcTaskRunner<T> {
+                         }
+                         Ok(Some(data)) => {
+                             match data {
+-                                Data::Login{id, is_file_transfer, is_view_camera, is_terminal, port_forward, peer_id, name, avatar, authorized, keyboard, clipboard, audio, file, file_transfer_enabled: _file_transfer_enabled, restart, recording, block_input, privacy_mode, from_switch} => {
++                                Data::Login{id, is_file_transfer, is_view_camera, is_terminal, port_forward, peer_id, reach_pair_key, name, avatar, authorized, keyboard, clipboard, audio, file, file_transfer_enabled: _file_transfer_enabled, restart, recording, block_input, privacy_mode, from_switch} => {
+                                     log::debug!("conn_id: {}", id);
+-                                    self.cm.add_connection(id, is_file_transfer, is_view_camera, is_terminal, port_forward, peer_id, name, avatar, authorized, keyboard, clipboard, audio, file, restart, recording, block_input, privacy_mode, from_switch, self.tx.clone());
++                                    self.cm.add_connection(id, is_file_transfer, is_view_camera, is_terminal, port_forward, peer_id, reach_pair_key, name, avatar, authorized, keyboard, clipboard, audio, file, restart, recording, block_input, privacy_mode, from_switch, self.tx.clone());
+                                     self.conn_id = id;
+                                     #[cfg(target_os = "windows")]
+                                     {
+@@ -896,6 +899,7 @@ pub async fn start_listen<T: InvokeUiCM>(
+                 is_terminal,
+                 port_forward,
+                 peer_id,
++                reach_pair_key,
+                 name,
+                 avatar,
+                 authorized,
+@@ -918,6 +922,7 @@ pub async fn start_listen<T: InvokeUiCM>(
+                     is_terminal,
+                     port_forward,
+                     peer_id,
++                    reach_pair_key,
+                     name,
+                     avatar,
+                     authorized,
+diff --git a/src/ui_interface.rs b/src/ui_interface.rs
+index 4f3a5ef..411e6a1 100644
+--- a/src/ui_interface.rs
++++ b/src/ui_interface.rs
+@@ -339,6 +339,13 @@ pub fn set_peer_flutter_option(id: String, name: String, value: String) {
+ #[inline]
+ pub fn set_peer_option(id: String, name: String, value: String) {
+     let mut c = PeerConfig::load(&id);
++    if name == "reach-view-only" {
++        if value == "Y" || value == "N" {
++            c.view_only.v = value == "Y";
++            c.store(&id);
++        }
++        return;
++    }
+     if value.is_empty() {
+         c.options.remove(&name);
+     } else {
+diff --git a/src/ui_session_interface.rs b/src/ui_session_interface.rs
+index d9146f2..15ea623 100644
+--- a/src/ui_session_interface.rs
++++ b/src/ui_session_interface.rs
+@@ -467,9 +467,8 @@ impl<T: InvokeUiSession> Session<T> {
+         self.send(Data::Message(LoginConfigHandler::refresh()));
+     }
+ 
+-    pub fn record_screen(&self, start: bool) {
+-        self.send(Data::RecordScreen(start));
+-    }
++    // Retain the upstream bridge ABI; ReachDesk does not create session recordings.
++    pub fn record_screen(&self, _start: bool) {}
+ 
+     pub fn is_screenshot_supported(&self) -> bool {
+         crate::common::is_support_screenshot_num(self.lc.read().unwrap().version)
+@@ -480,7 +479,7 @@ impl<T: InvokeUiSession> Session<T> {
+     }
+ 
+     pub fn is_recording(&self) -> bool {
+-        self.lc.read().unwrap().record_state
++        false
+     }
+ 
+     pub fn save_custom_image_quality(&self, custom_image_quality: i32) {
+@@ -641,6 +640,16 @@ impl<T: InvokeUiSession> Session<T> {
+     }
+ 
+     pub fn set_option(&self, k: String, mut v: String) {
++        if k == "reach-open-app" {
++            if v.len() == 32 && v.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
++                let mut misc = Misc::new();
++                misc.set_reach_open_app(v);
++                let mut message = Message::new();
++                message.set_misc(misc);
++                self.send(Data::Message(message));
++            }
++            return;
++        }
+         let mut lc = self.lc.write().unwrap();
+         if k.eq("remote_dir") {
+             v = lc.get_all_remote_dir(v);

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>连接指南 · ReachDesk</title>
+  <meta name="description" content="ReachDesk 安装、临时协助、无人值守配对、快捷应用与网络恢复使用指南。">
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="index.html">
+        <img src="assets/icon.png" alt="ReachDesk">
+        <span>ReachDesk · Reach 远程</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="index.html">首页</a>
+        <a class="active" href="guide.html">连接指南</a>
+        <a href="releases.html">更新日志</a>
+        <a href="faq.html">常见问题</a>
+        <a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1>连接与使用指南</h1>
+    <p class="lead">从安装到临时协助、无人值守配对与弱网恢复的完整说明。</p>
+
+    <div style="margin-top: 28px;">
+      <section class="prose-section">
+        <h2>1. 安装与选择目录</h2>
+        <p>下载 <code>ReachDesk.exe</code> 后双击运行，向导会自动识别系统语言（支持简体中文、English、日本語）。</p>
+        <ul>
+          <li>默认安装目录为 <code>C:\Program Files\ReachRemote</code>，也可以更改为本机固定 NTFS 硬盘上的任意新建或空文件夹（例如 <code>D:\ReachRemote</code>）。</li>
+          <li>为了防止后台服务程序被普通用户篡改，安装器会检查目录权限，禁止选择网络共享、符号链接或已有其他文件的目录。</li>
+          <li>后续升级会自动识别已注册的安装位置，并保留原有配置与授权记录。</li>
+        </ul>
+      </section>
+
+      <section class="prose-section">
+        <h2>2. 临时协助（单次人工授权）</h2>
+        <ol>
+          <li>被控端打开 ReachDesk，将「开始协助」中显示的<strong>设备码</strong>告知协助方。</li>
+          <li>控制端在伙伴设备码输入框粘贴设备码并点击<strong>连接</strong>。</li>
+          <li>被控端右侧会弹出授权卡片，显示对方设备信息与可切换的权限项（键鼠、剪贴板、音频、文件等），确认无误后点击<strong>允许本次连接</strong>即可开始。</li>
+          <li>会话过程中，被控端可随时查看会话时长、增减单项权限或一键断开连接。</li>
+        </ol>
+      </section>
+
+      <section class="prose-section">
+        <h2>3. 无人值守配对（自己的电脑）</h2>
+        <ul>
+          <li>当你连接自己的另一台电脑时，可在被控端确认窗口勾选<strong>「以后始终允许这台电脑」</strong>。</li>
+          <li>系统会请求本地 Windows 管理员确认，并展示 16 位<strong>设备密钥指纹</strong>供两端核对，核对一致后写入受保护的本机注册表授权列表。</li>
+          <li>随时可在<strong>「设置 → 安全 → 已授权电脑」</strong>中查看并撤销任意单台电脑的无人值守授权。</li>
+        </ul>
+      </section>
+
+      <section class="prose-section">
+        <h2>4. 快捷启动远端应用</h2>
+        <p>在被控端的<strong>「设置 → 安全」</strong>中管理允许共享的本机应用程序（支持本机固定硬盘上的 <code>.exe</code> 程序）。配对完成后，控制端设备卡片中即可一键启动这些应用，无需暴露真实路径，且启动时严格以当前交互用户权限运行。</p>
+      </section>
+
+      <section class="prose-section">
+        <h2>5. 直连中断与中继切换</h2>
+        <p>当两端 NAT 或运营商线路导致直连被重置（例如 Windows 错误 <code>10054</code>）时，弹窗会直接突出显示<strong>「中继连接」</strong>按钮，点击即可改走中继服务器重连。也可以在设备码后附加 <code>/r</code> 强制通过中继发起连接。</p>
+      </section>
+
+      <section class="prose-section">
+        <h2>6. 开机托盘自启与电源管理</h2>
+        <p>在<strong>「设置 → 常规」</strong>中可以按当前 Windows 账号独立开关「登录时启动」（无需管理员权限），并可开启「防止空闲休眠」，避免电脑长时间待机休眠后无法接收远程连接。</p>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>ReachDesk · <a href="index.html">返回首页</a> · <a href="faq.html">常见问题</a></span>
+      <span><a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener">GitHub 仓库</a></span>
+    </div>
+  </footer>
+</body>
+</html>

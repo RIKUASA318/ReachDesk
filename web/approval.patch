@@ -1,0 +1,30 @@
+diff --git a/core/src/session/login.ts b/core/src/session/login.ts
+index c69a540..79dbea9 100644
+--- a/core/src/session/login.ts
++++ b/core/src/session/login.ts
+@@ -82,14 +82,13 @@ export interface LoginParams {
+ export function buildLoginRequest(p: LoginParams): Message {
+   if (p.peerId === "")
+     throw new SessionError("INVALID_ARGUMENT", "peerId is empty");
+-  if (p.password === "")
+-    throw new SessionError("PASSWORD_REQUIRED", "password is empty");
+   return create(MessageSchema, {
+     union: {
+       case: "loginRequest",
+       value: create(LoginRequestSchema, {
+         username: p.peerId,
+-        password: hashPassword(p.password, p.hash.salt, p.hash.challenge),
++        // Empty proof requests interactive approval on the remote desktop.
++        password: p.password ? hashPassword(p.password, p.hash.salt, p.hash.challenge) : new Uint8Array(),
+         myId: p.myId ?? "web",
+         myName: p.myName ?? "web",
+         myPlatform: p.myPlatform ?? "Web",
+@@ -188,8 +187,6 @@ export async function login(
+ ): Promise<LoginResult> {
+   if (opts.peerId === "")
+     throw new SessionError("INVALID_ARGUMENT", "peerId is empty");
+-  if (opts.password === "")
+-    throw new SessionError("PASSWORD_REQUIRED", "password is empty");
+   const timeoutMs = opts.timeoutMs ?? DEFAULT_LOGIN_TIMEOUT_MS;
+   let deadline = Date.now() + timeoutMs;
+   let waiting = false;

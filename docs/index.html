@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ReachDesk · Reach 远程桌面</title>
+  <meta name="description" content="Reach 远程是一款 Windows x64 远程桌面客户端，通过设备码与本机授权连接电脑，支持屏幕、声音、键鼠操作与文件传输。">
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="index.html">
+        <img src="assets/icon.png" alt="ReachDesk">
+        <span>ReachDesk · Reach 远程</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a class="active" href="index.html">首页</a>
+        <a href="guide.html">连接指南</a>
+        <a href="releases.html">更新日志</a>
+        <a href="faq.html">常见问题</a>
+        <a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <!-- LATEST_BADGE_START -->
+      <span class="badge">最新版本 ReachDesk 1.6.9 · Windows x64</span>
+      <!-- LATEST_BADGE_END -->
+      <h1>安全、轻快的 Windows 远程桌面协助</h1>
+      <p class="lead">
+        Reach 远程基于开源 RustDesk 深度打磨，专为 Windows 桌面体验优化。临时协助需由被控端明确确认；自己的电脑可通过硬件指纹配对实现无人值守连接，并支持声音传输、文件收发与快捷应用启动。
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">下载 Windows x64 安装包</a>
+        <a class="btn btn-secondary" href="releases.html">查看更新日志</a>
+        <a class="btn btn-secondary" href="guide.html">快速上手指南</a>
+      </div>
+      <p class="meta-note">
+        支持 Windows 10 / 11 (x64) · 开源许可 GNU AGPL v3 · 内置离线 Sigstore 发布签名校验
+      </p>
+    </section>
+
+    <section>
+      <h2>核心特性</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>本机确认与独立配对密钥</h3>
+          <p>陌生设备发起临时协助必须经过被控端手动允许；勾选始终允许时，采用每主机独立派生的 Ed25519 密钥与指纹核对，可随时在安全设置中撤销单台授权。</p>
+        </article>
+        <article class="card">
+          <h3>弱网拥塞响应与中继恢复</h3>
+          <p>针对跨网与高延迟链路优化了帧率与码率调节，连续拥塞时更早降码率以消除画面积压；直连中断（10054）时自动提示一键切换中继线路。</p>
+        </article>
+        <article class="card">
+          <h3>快捷启动远端应用</h3>
+          <p>被控端管理员可挑选允许已配对电脑直接打开的本机应用程序，控制端只接收匿名 ID 与名称，启动时严格以普通用户权限运行，不暴露路径且不提权。</p>
+        </article>
+        <article class="card">
+          <h3>清晰可控的 Windows 设置</h3>
+          <p>重新梳理桌面设置分类与线性图标，支持无需管理员提权的当前用户登录自启、防止空闲休眠、自定义安装目录迁移以及简中/英文/日文三语安装引导。</p>
+        </article>
+        <article class="card">
+          <h3>离线验签的在线更新</h3>
+          <p>支持在「设置 → 关于」一键检查更新，下载后离线校验 GitHub Actions Sigstore 签名与 SHA-256 摘要，并确认当前无活跃远程会话后再安全升级。</p>
+        </article>
+        <article class="card">
+          <h3>透明构建与开源可审计</h3>
+          <p>所有改动以清晰补丁形式公开在 GitHub 仓库，由 GitHub Actions 自动完成固定上游版本构建、四模式安装矩阵测试与签名发布。</p>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <h2>三步完成第一次连接</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <h3>获取设备码</h3>
+          <p>在两台 Windows 电脑上安装并打开 ReachDesk，在被控电脑的「开始协助」页面查看本机设备码。</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h3>发起连接</h3>
+          <p>在控制端输入对方设备码并点击「连接」。若公共连接服务要求登录，可从顶部账户入口登录后重试。</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h3>确认授权</h3>
+          <p>被控端核对来访请求并点击「允许本次连接」。若是自己的电脑，可勾选「以后始终允许这台电脑」核对指纹完成配对。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>ReachDesk · 基于 <a href="https://github.com/rustdesk/rustdesk" target="_blank" rel="noopener">RustDesk</a> 构建 · <a href="https://github.com/RIKUASA318/ReachDesk/blob/main/LICENCE" target="_blank" rel="noopener">GNU AGPL v3</a></span>
+      <span><a href="https://github.com/RIKUASA318/ReachDesk/releases" target="_blank" rel="noopener">全部发布包</a> · <a href="https://github.com/RIKUASA318/ReachDesk/issues" target="_blank" rel="noopener">问题反馈</a></span>
+    </div>
+  </footer>
+</body>
+</html>
