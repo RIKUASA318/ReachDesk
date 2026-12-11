@@ -37,10 +37,46 @@ def fetch_releases(input_path: str | None) -> list[dict]:
     return releases
 
 
+def normalize_brand(text: str, *, is_title: bool = False) -> str:
+    text = text.replace("Windows x64 安装包为 ReachDesk.exe。", "")
+    text = text.replace("ReachDesk.exe", "YoriDesk 安装包")
+    text = text.replace("ReachRemote-Setup.exe", "YoriDesk 安装包")
+    text = text.replace("ReachRemote", "YoriDesk")
+    text = text.replace("ReachDesk", "YoriDesk")
+    text = text.replace("Reach 远程", "YoriDesk" if is_title else "Yori 远程")
+    text = re.sub(r"\bReach\b", "YoriDesk", text)
+    return text.strip()
+
+
+def normalize_url(url: str) -> str:
+    if url.startswith("https://reach-remote.dicedclef4.chatgpt.site/web-demo"):
+        return "web-demo/"
+    if url.startswith("https://reach-remote.dicedclef4.chatgpt.site"):
+        return "index.html"
+    if "ReachDesktop/releases/latest/download/ReachRemote-Setup.exe" in url:
+        return f"https://github.com/{REPO}/releases/latest/download/ReachDesk.exe"
+    return url
+
+
 def render_inline(text: str) -> str:
+    links: list[tuple[str, str]] = []
+
+    def stash_link(match: re.Match[str]) -> str:
+        label = normalize_brand(match.group(1))
+        url = normalize_url(match.group(2))
+        idx = len(links)
+        links.append((label, url))
+        return f"__MDLINK_{idx}__"
+
+    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", stash_link, text)
+    text = normalize_brand(text)
     escaped = html.escape(text)
     escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
     escaped = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", escaped)
+    for idx, (label, url) in enumerate(links):
+        attrs = ' target="_blank" rel="noopener"' if url.startswith("http") else ""
+        anchor = f'<a href="{html.escape(url, quote=True)}"{attrs}>{html.escape(label)}</a>'
+        escaped = escaped.replace(f"__MDLINK_{idx}__", anchor)
     return escaped
 
 
@@ -85,44 +121,31 @@ def render_releases_html(releases: list[dict]) -> str:
     recent_toc: list[str] = []
     for idx, rel in enumerate(visible):
         tag = rel.get("tag_name", "")
-        title = rel.get("name") or tag
+        title = normalize_brand(rel.get("name") or tag, is_title=True)
         published = (rel.get("published_at") or rel.get("created_at") or "")[:10]
         is_latest = tag == latest_tag
         is_pre = bool(rel.get("prerelease"))
-        html_url = rel.get("html_url") or f"https://github.com/{REPO}/releases/tag/{tag}"
 
         if idx < 8:
             recent_toc.append(f'        <li><a href="#{html.escape(tag)}">{html.escape(title)}</a></li>')
 
-        badges = [f'<span class="tag">{html.escape(tag)}</span>']
+        badges: list[str] = []
         if is_latest:
-            badges.insert(0, '<span class="tag tag-latest">最新正式版</span>')
+            badges.append('<span class="tag tag-latest">最新正式版</span>')
         elif is_pre:
             badges.append('<span class="tag tag-pre">测试版</span>')
-
-        assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets", [])}
-        links: list[str] = []
-        installer_url = assets.get("YoriDesk.exe") or assets.get("ReachDesk.exe") or assets.get("ReachRemote-Setup.exe")
-        if installer_url:
-            links.append(f'<a href="{html.escape(installer_url)}">下载 Windows 安装包</a>')
-        if "SHA256SUMS.txt" in assets:
-            links.append(f'<a href="{html.escape(assets["SHA256SUMS.txt"])}">SHA256 校验值</a>')
-        links.append(f'<a href="{html.escape(html_url)}" target="_blank" rel="noopener">GitHub Release 详情</a>')
+        badge_html = ("\n            " + " ".join(badges)) if badges else ""
 
         cards.append(
             f"""      <article class="release-card" id="{html.escape(tag)}">
         <div class="release-head">
           <div class="release-title">
-            <h2>{html.escape(title)}</h2>
-            {' '.join(badges)}
+            <h2>{html.escape(title)}</h2>{badge_html}
           </div>
           <span class="release-date">{html.escape(published)}</span>
         </div>
         <div class="release-body">
           {render_body(rel.get("body", ""))}
-        </div>
-        <div class="release-links">
-          {' '.join(links)}
         </div>
       </article>"""
         )
