@@ -546,11 +546,16 @@ internal static class SetupEngine {
         string appExe = Path.Combine(targetDir, "ReachRemote.exe");
         string uninstallExe = Path.Combine(targetDir, "ReachUninstall.exe");
 
+        string buildDate = string.IsNullOrWhiteSpace(SetupBuild.BuildDate)
+            ? DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm")
+            : SetupBuild.BuildDate.Trim();
+
         using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) {
             using (var state = machine.CreateSubKey(StateKey)) {
                 state.SetValue("InstallLocation", dirWithSlash, RegistryValueKind.String);
                 state.SetValue("SetupLanguage", lang, RegistryValueKind.String);
                 state.SetValue("Version", SetupBuild.Version, RegistryValueKind.String);
+                state.SetValue("BuildDate", buildDate, RegistryValueKind.String);
                 state.SetValue("DesktopShortcut", desktopShortcut ? "1" : "0", RegistryValueKind.String);
                 state.SetValue("StartupShortcut", startupShortcut ? "1" : "0", RegistryValueKind.String);
                 state.SetValue("WindowsInstaller", 0, RegistryValueKind.DWord);
@@ -561,6 +566,7 @@ internal static class SetupEngine {
             using (var uninst = machine.CreateSubKey(UninstallKey)) {
                 uninst.SetValue("DisplayName", "YoriDesk", RegistryValueKind.String);
                 uninst.SetValue("DisplayVersion", SetupBuild.Version, RegistryValueKind.String);
+                uninst.SetValue("BuildDate", buildDate, RegistryValueKind.String);
                 uninst.SetValue("Publisher", "YoriDesk", RegistryValueKind.String);
                 uninst.SetValue("DisplayIcon", "\"" + appExe + "\",0", RegistryValueKind.String);
                 uninst.SetValue("InstallLocation", dirWithSlash, RegistryValueKind.String);

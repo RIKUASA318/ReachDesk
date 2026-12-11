@@ -1236,7 +1236,7 @@ index 3064a91..830e822 100644
  const Duration kTabTransitionDuration = Duration.zero;
  const double kEmptyMarginTop = 50;
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index d5facfa..002c063 100644
+index d5facfa..12c5783 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
 @@ -1,10 +1,19 @@
@@ -1353,7 +1353,7 @@ index d5facfa..002c063 100644
      _idController.dispose();
      windowManager.removeListener(this);
      _allPeersLoader.clear();
-@@ -303,6 +349,297 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -303,6 +349,303 @@ class _ConnectionPageState extends State<ConnectionPage>
  
    @override
    Widget build(BuildContext context) {
@@ -1536,7 +1536,10 @@ index d5facfa..002c063 100644
 +    return Column(children: [
 +      Expanded(child: ListView(padding: EdgeInsets.all(compact ? 16 : 28), children: [
 +        Text(translate('Start assistance'),
-+            style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
++            style: theme.textTheme.headlineMedium?.copyWith(
++              fontWeight: FontWeight.w700,
++              color: theme.colorScheme.onSurface,
++            )),
 +        const SizedBox(height: 20),
 +        if (!bind.isOutgoingOnly()) ...[
 +          card(widget.localPane!(context)),
@@ -1569,7 +1572,10 @@ index d5facfa..002c063 100644
 +    }
 +    return ListView(padding: const EdgeInsets.all(28), children: [
 +      Text(deviceName(peer),
-+          style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
++          style: theme.textTheme.headlineMedium?.copyWith(
++            fontWeight: FontWeight.w700,
++            color: theme.colorScheme.onSurface,
++          )),
 +      const SizedBox(height: 6),
 +      SelectableText("${translate('Device ID')}   ${formatID(id)}",
 +          style: theme.textTheme.bodyMedium?.copyWith(
@@ -1651,7 +1657,7 @@ index d5facfa..002c063 100644
      final isOutgoingOnly = bind.isOutgoingOnly();
      return Column(
        children: [
-@@ -340,54 +677,19 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -340,54 +683,19 @@ class _ConnectionPageState extends State<ConnectionPage>
          isTcpTunneling: isTcpTunneling);
    }
  
@@ -1709,7 +1715,7 @@ index d5facfa..002c063 100644
              Row(
                children: [
                  Expanded(
-@@ -473,6 +775,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -473,6 +781,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                            controller: fieldTextEditingController,
                            inputFormatters: [IDTextInputFormatter()],
                            onChanged: (v) {
@@ -1717,7 +1723,7 @@ index d5facfa..002c063 100644
                              _idController.id = v;
                            },
                            onSubmitted: (_) {
-@@ -482,6 +785,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -482,6 +791,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                    },
                    onSelected: (option) {
                      setState(() {
@@ -1725,7 +1731,7 @@ index d5facfa..002c063 100644
                        _idController.id = option.id;
                        FocusScope.of(context).unfocus();
                      });
-@@ -504,18 +808,21 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -504,18 +814,21 @@ class _ConnectionPageState extends State<ConnectionPage>
                        alignment: Alignment.topLeft,
                        child: Container(
                            decoration: BoxDecoration(
@@ -1752,7 +1758,7 @@ index d5facfa..002c063 100644
                                  child: ConstrainedBox(
                                    constraints: BoxConstraints(
                                      maxHeight: maxHeight,
-@@ -551,36 +858,53 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -551,36 +864,53 @@ class _ConnectionPageState extends State<ConnectionPage>
                ],
              ),
              Padding(
@@ -1822,7 +1828,7 @@ index d5facfa..002c063 100644
                                onTapDown: (e) {
                                  offset = e.globalPosition;
                                },
-@@ -629,10 +953,6 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -629,10 +959,6 @@ class _ConnectionPageState extends State<ConnectionPage>
                                                      kDesktopMenuPadding.left),
                                              dismissOnClicked: true,
                                            ))
@@ -1834,7 +1840,7 @@ index d5facfa..002c063 100644
                                            context,
                                            const MenuConfig(
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3ede..6cb1776 100644
+index 71e3ede..a70ee7b 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -59,6 +59,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
@@ -1913,8 +1919,25 @@ index 71e3ede..6cb1776 100644
                      style: Theme.of(context).textTheme.titleLarge,
                    ),
                  ),
+@@ -625,12 +678,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+               0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
+           child: Container(
+               decoration: BoxDecoration(
+-                  gradient: LinearGradient(
++                  borderRadius: BorderRadius.circular(14),
++                  gradient: const LinearGradient(
+                 begin: Alignment.centerLeft,
+                 end: Alignment.centerRight,
+                 colors: [
+-                  Color.fromARGB(255, 226, 66, 188),
+-                  Color.fromARGB(255, 244, 114, 124),
++                  Color(0xFF5B3FD1),
++                  Color(0xFF7C5CFA),
+                 ],
+               )),
+               padding: EdgeInsets.all(20),
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 77d445f..64dffcf 100644
+index 77d445f..b3219a5 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -16,7 +16,6 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
@@ -2077,7 +2100,7 @@ index 77d445f..64dffcf 100644
            Container(
              color: Colors.black.withOpacity(0.5),
            )
-@@ -276,6 +301,52 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -276,6 +301,53 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -2089,7 +2112,8 @@ index 77d445f..64dffcf 100644
 +          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
 +            Padding(padding: const EdgeInsets.only(left: 8, bottom: 12),
 +              child: Text(translate('Settings'), style: theme.textTheme.headlineMedium?.copyWith(
-+                  fontWeight: FontWeight.bold))),
++                  fontWeight: FontWeight.w700,
++                  color: theme.colorScheme.onSurface))),
 +            SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
 +              for (final tab in _settingTabs())
 +                Semantics(selected: tab.key == widget.initialTabkey, child: InkWell(
@@ -2130,7 +2154,7 @@ index 77d445f..64dffcf 100644
      return Scaffold(
        backgroundColor: Theme.of(context).colorScheme.background,
        body: _buildBlock(
-@@ -396,14 +467,76 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -396,14 +468,76 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
  
  //#region pages
  
@@ -2209,7 +2233,7 @@ index 77d445f..64dffcf 100644
    final RxBool serviceStop =
        isWeb ? RxBool(false) : Get.find<RxBool>(tag: 'stop-service');
    RxBool serviceBtnEnabled = true.obs;
-@@ -411,21 +544,55 @@ class _GeneralState extends State<_General> {
+@@ -411,21 +545,55 @@ class _GeneralState extends State<_General> {
  
    @override
    Widget build(BuildContext context) {
@@ -2273,7 +2297,7 @@ index 77d445f..64dffcf 100644
    }
  
    Widget keyboardShortcuts() {
-@@ -474,6 +641,12 @@ class _GeneralState extends State<_General> {
+@@ -474,6 +642,12 @@ class _GeneralState extends State<_General> {
      }
  
      final isOptFixed = isOptionFixed(kCommConfKeyTheme);
@@ -2286,7 +2310,7 @@ index 77d445f..64dffcf 100644
      return _Card(title: 'Theme', children: [
        _Radio<String>(context,
            value: 'light',
-@@ -506,16 +679,17 @@ class _GeneralState extends State<_General> {
+@@ -506,16 +680,17 @@ class _GeneralState extends State<_General> {
          return const Offstage();
        }
  
@@ -2313,7 +2337,7 @@ index 77d445f..64dffcf 100644
          }, enabled: serviceBtnEnabled.value)
        ]);
      });
-@@ -559,7 +733,7 @@ class _GeneralState extends State<_General> {
+@@ -559,7 +734,7 @@ class _GeneralState extends State<_General> {
            kOptionOpenNewConnInTabs,
            isServer: false,
          ),
@@ -2322,7 +2346,7 @@ index 77d445f..64dffcf 100644
            message: translate('port-forward-mux-tip'),
            child: _OptionCheckBox(
              context,
-@@ -601,14 +775,14 @@ class _GeneralState extends State<_General> {
+@@ -601,14 +776,14 @@ class _GeneralState extends State<_General> {
              ),
            ),
        ],
@@ -2339,7 +2363,7 @@ index 77d445f..64dffcf 100644
          _OptionCheckBox(
            context,
            'Auto update',
-@@ -664,7 +838,7 @@ class _GeneralState extends State<_General> {
+@@ -664,7 +839,7 @@ class _GeneralState extends State<_General> {
        ));
      }
  
@@ -2348,7 +2372,7 @@ index 77d445f..64dffcf 100644
        children.add(_OptionCheckBox(
          context,
          'note-at-conn-end-tip',
-@@ -720,7 +894,7 @@ class _GeneralState extends State<_General> {
+@@ -720,7 +895,7 @@ class _GeneralState extends State<_General> {
          ).marginOnly(left: _kCheckBoxLeftMargin * 3),
        ));
      }
@@ -2357,7 +2381,7 @@ index 77d445f..64dffcf 100644
    }
  
    Widget wallpaper() {
-@@ -762,26 +936,6 @@ class _GeneralState extends State<_General> {
+@@ -762,26 +937,6 @@ class _GeneralState extends State<_General> {
      });
    }
  
@@ -2384,7 +2408,7 @@ index 77d445f..64dffcf 100644
    Widget audio(BuildContext context) {
      if (bind.isOutgoingOnly()) {
        return const Offstage();
-@@ -797,139 +951,49 @@ class _GeneralState extends State<_General> {
+@@ -797,139 +952,49 @@ class _GeneralState extends State<_General> {
            setState(() {});
          },
        ).marginOnly(left: _kContentHMargin);
@@ -2561,7 +2585,7 @@ index 77d445f..64dffcf 100644
    }
  
    // How long an already-connected relay is held back to give the direct WebRTC
-@@ -1012,6 +1076,26 @@ class _GeneralState extends State<_General> {
+@@ -1012,6 +1077,26 @@ class _GeneralState extends State<_General> {
    }
  }
  
@@ -2588,7 +2612,7 @@ index 77d445f..64dffcf 100644
  enum _AccessMode {
    custom,
    full,
-@@ -1031,30 +1115,140 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1031,30 +1116,140 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
    bool locked = bind.mainIsInstalled();
    final scrollController = ScrollController();
  
@@ -2750,7 +2774,7 @@ index 77d445f..64dffcf 100644
    }
  
    Widget tfa() {
-@@ -1178,7 +1372,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1178,7 +1373,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
        return Column(
          children: [
            tfa,
@@ -2759,7 +2783,7 @@ index 77d445f..64dffcf 100644
            trust,
            if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
              trustedDeviceExpiration(
-@@ -1259,10 +1453,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1259,10 +1454,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable keyboard/mouse', kOptionEnableKeyboard,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2770,7 +2794,7 @@ index 77d445f..64dffcf 100644
              _OptionCheckBox(context, 'Enable clipboard', kOptionEnableClipboard,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(
-@@ -1270,6 +1460,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1270,6 +1461,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable audio', kOptionEnableAudio,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2778,7 +2802,7 @@ index 77d445f..64dffcf 100644
              _OptionCheckBox(context, 'Enable camera', kOptionEnableCamera,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable terminal', kOptionEnableTerminal,
-@@ -1280,9 +1471,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1280,9 +1472,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable remote restart', kOptionEnableRemoteRestart,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2788,7 +2812,7 @@ index 77d445f..64dffcf 100644
              if (isWindows)
                _OptionCheckBox(context, 'Enable blocking user input',
                    kOptionEnableBlockInput,
-@@ -1294,6 +1482,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1294,6 +1483,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(context, 'Enable remote configuration modification',
                  kOptionAllowRemoteConfigModification,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2796,7 +2820,7 @@ index 77d445f..64dffcf 100644
            ],
          ),
        ]);
-@@ -1476,7 +1665,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1476,7 +1666,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
          _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
              'allow-only-conn-window-open',
              reverse: false, enabled: enabled),
@@ -2805,7 +2829,7 @@ index 77d445f..64dffcf 100644
      ]);
    }
  
-@@ -1823,6 +2012,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1823,6 +2013,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -2825,7 +2849,7 @@ index 77d445f..64dffcf 100644
      return ListView(controller: scrollController, children: [
        _lock(locked, 'Unlock Network Settings', () {
          locked = false;
-@@ -1933,19 +2135,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1933,19 +2136,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
            child: Column(
              crossAxisAlignment: CrossAxisAlignment.start,
              children: [
@@ -2848,7 +2872,7 @@ index 77d445f..64dffcf 100644
                if (!hideWebSocket && (!hideServer || !hideProxy)) divider,
                if (!hideWebSocket)
                  switchWidget(
-@@ -1997,6 +2195,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1997,6 +2196,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
                      }
                    },
                  ),
@@ -2856,7 +2880,7 @@ index 77d445f..64dffcf 100644
              ],
            ),
          ),
-@@ -2022,6 +2221,49 @@ bool shouldShowKeyboardModeSetting() {
+@@ -2022,6 +2222,49 @@ bool shouldShowKeyboardModeSetting() {
    }
  }
  
@@ -2906,7 +2930,7 @@ index 77d445f..64dffcf 100644
  class _Display extends StatefulWidget {
    const _Display({Key? key}) : super(key: key);
  
-@@ -2029,11 +2271,19 @@ class _Display extends StatefulWidget {
+@@ -2029,11 +2272,19 @@ class _Display extends StatefulWidget {
    State<_Display> createState() => _DisplayState();
  }
  
@@ -2929,7 +2953,7 @@ index 77d445f..64dffcf 100644
        viewStyle(context),
        scrollStyle(context),
        imageQuality(context),
-@@ -2042,7 +2292,7 @@ class _DisplayState extends State<_Display> {
+@@ -2042,7 +2293,7 @@ class _DisplayState extends State<_Display> {
        if (shouldShowKeyboardModeSetting()) keyboardMode(),
        if (!isWeb) privacyModeImpl(context),
        other(context),
@@ -2938,7 +2962,7 @@ index 77d445f..64dffcf 100644
    }
  
    Widget viewStyle(BuildContext context) {
-@@ -2053,6 +2303,12 @@ class _DisplayState extends State<_Display> {
+@@ -2053,6 +2304,12 @@ class _DisplayState extends State<_Display> {
      }
  
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
@@ -2951,7 +2975,7 @@ index 77d445f..64dffcf 100644
      return _Card(title: 'Default View Style', children: [
        _Radio(context,
            value: kRemoteViewStyleOriginal,
-@@ -2123,6 +2379,16 @@ class _DisplayState extends State<_Display> {
+@@ -2123,6 +2380,16 @@ class _DisplayState extends State<_Display> {
  
      final isOptFixed = isOptionFixed(kOptionImageQuality);
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
@@ -2968,7 +2992,7 @@ index 77d445f..64dffcf 100644
      return _Card(title: 'Default Image Quality', children: [
        _Radio(context,
            value: kRemoteImageQualityBest,
-@@ -2151,46 +2417,6 @@ class _DisplayState extends State<_Display> {
+@@ -2151,46 +2418,6 @@ class _DisplayState extends State<_Display> {
      ]);
    }
  
@@ -3015,7 +3039,7 @@ index 77d445f..64dffcf 100644
    Widget codec(BuildContext context) {
      onChanged(String value) async {
        await bind.mainSetUserDefaultOption(
-@@ -2461,153 +2687,6 @@ class _CheckboxState extends State<_Checkbox> {
+@@ -2461,153 +2688,6 @@ class _CheckboxState extends State<_Checkbox> {
    }
  }
  
@@ -3169,7 +3193,7 @@ index 77d445f..64dffcf 100644
  class _About extends StatefulWidget {
    const _About({Key? key}) : super(key: key);
  
-@@ -2720,17 +2799,24 @@ class _AboutState extends State<_About> {
+@@ -2720,17 +2800,24 @@ class _AboutState extends State<_About> {
  Widget _Card(
      {required String title,
      required List<Widget> children,
@@ -3196,7 +3220,7 @@ index 77d445f..64dffcf 100644
                      Expanded(
                          child: Text(
                        translate(title),
-@@ -2746,7 +2832,7 @@ Widget _Card(
+@@ -2746,7 +2833,7 @@ Widget _Card(
                      .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
                ],
              ).marginOnly(bottom: 10),
@@ -3205,7 +3229,7 @@ index 77d445f..64dffcf 100644
          ),
        ),
      ],
-@@ -2799,6 +2885,21 @@ Widget _OptionCheckBox(
+@@ -2799,6 +2886,21 @@ Widget _OptionCheckBox(
      enabled = false;
    }
  
@@ -3227,7 +3251,7 @@ index 77d445f..64dffcf 100644
    return GestureDetector(
      child: Obx(
        () => Row(
-@@ -3095,6 +3196,15 @@ Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
+@@ -3095,6 +3197,15 @@ Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
    ).marginOnly(left: _kContentHSubMargin);
  }
  
@@ -3243,7 +3267,7 @@ index 77d445f..64dffcf 100644
  Widget _lock(
    bool locked,
    String label,
-@@ -3106,7 +3216,7 @@ Widget _lock(
+@@ -3106,7 +3217,7 @@ Widget _lock(
          children: [
            Flexible(
              child: SizedBox(
@@ -3252,7 +3276,7 @@ index 77d445f..64dffcf 100644
                child: Card(
                  child: ElevatedButton(
                    child: SizedBox(
-@@ -3121,15 +3231,7 @@ Widget _lock(
+@@ -3121,15 +3232,7 @@ Widget _lock(
                              Text(translate(label)).marginOnly(left: 5),
                            ]).marginSymmetric(vertical: 2)),
                    onPressed: () async {
@@ -3269,7 +3293,7 @@ index 77d445f..64dffcf 100644
                    },
                  ).marginSymmetric(horizontal: 2, vertical: 4),
                ).marginOnly(left: _kCardLeftMargin),
-@@ -3282,7 +3384,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
+@@ -3282,7 +3385,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
  
  //#region dialogs
  
@@ -3278,7 +3302,7 @@ index 77d445f..64dffcf 100644
    var socks = await bind.mainGetSocks();
  
    String proxy = '';
-@@ -3305,7 +3407,7 @@ void changeSocks5Proxy() async {
+@@ -3305,7 +3408,7 @@ void changeSocks5Proxy() async {
    final isOptFixed = isOptionFixed(optionProxyUrl);
  
    var isInProgress = false;

@@ -136,9 +136,9 @@ Widget _settingChoice(String title, String current, Map<String, String> choices,
                             ])))),
             ],
             child: Container(
-                width: 148,
+                width: 196,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
                     color: theme.brightness == Brightness.dark
                         ? const Color(0xFF2B2A40)
@@ -149,10 +149,12 @@ Widget _settingChoice(String title, String current, Map<String, String> choices,
                 child: Row(children: [
                   Expanded(
                       child: Text(translate(choices[current] ?? current),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: change == null
                               ? TextStyle(color: theme.disabledColor)
                               : null)),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   const Icon(Icons.expand_more, size: 16),
                 ])),
           ));
