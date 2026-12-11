@@ -153,6 +153,11 @@ jobs:
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         .\TestDownload.exe .\reach-source\updater\testdata
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+        "internal static class SetupBuild { internal const string Version = `"$reachVersion`"; }" | Set-Content SetupVersionCheck.cs -Encoding utf8BOM
+        & "$fw\csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /reference:"$fw\WPF\PresentationFramework.dll" /reference:"$fw\WPF\PresentationCore.dll" /reference:"$fw\WPF\WindowsBase.dll" /reference:"$fw\System.Xaml.dll" /reference:"$fw\System.Core.dll" /reference:"$fw\System.IO.Compression.dll" /reference:"$fw\System.IO.Compression.FileSystem.dll" /reference:"$fw\System.Windows.Forms.dll" /out:ReachSetupCheck.exe .\reach-source\installer\ReachSetup.cs SetupVersionCheck.cs
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        Remove-Item ReachSetupCheck.exe, SetupVersionCheck.cs -Force
     - name: Restore bridge files
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
@@ -340,12 +345,44 @@ jobs:
           Copy-Item "../../burn-$lang/ReachEngine.exe" "ReachEngine-$lang.exe"
         }
         New-Item -ItemType Directory -Force ../../setup-output | Out-Null
-        $compiler = Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
-        if (!(Test-Path $compiler)) {
-          choco install nsis --version=3.11 -y --no-progress
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $payloadPath = Join-Path (Get-Location) 'payload.zip'
+        if (Test-Path $payloadPath) { Remove-Item $payloadPath -Force }
+        $zip = [System.IO.Compression.ZipFile]::Open($payloadPath, 'Create')
+        try {
+          foreach ($f in 'ReachRemote-x64.msi','ReachEngine-en.exe','ReachEngine-zh-cn.exe','ReachEngine-ja.exe','ReachFolder.exe') {
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path (Get-Location) $f), $f, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+          }
+        } finally {
+          $zip.Dispose()
         }
-        & $compiler "/DREACH_VERSION=$version" Reach.nsi
+        @(
+          'using System.Reflection;'
+          '[assembly: AssemblyTitle("YoriDesk Installer")]'
+          '[assembly: AssemblyDescription("YoriDesk Installer")]'
+          '[assembly: AssemblyProduct("YoriDesk")]'
+          '[assembly: AssemblyCompany("YoriDesk")]'
+          '[assembly: AssemblyCopyright("YoriDesk contributors")]'
+          "[assembly: AssemblyVersion(`"$version.0`")]"
+          "[assembly: AssemblyFileVersion(`"$version.0`")]"
+          "internal static class SetupBuild { internal const string Version = `"$version`"; }"
+        ) -join "`n" | Set-Content SetupVersion.cs -Encoding utf8BOM
+        $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+        & "$fw\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 `
+          /win32icon:..\branding\ReachLink.ico `
+          /win32manifest:ReachSetup.manifest `
+          /reference:"$fw\WPF\PresentationFramework.dll" `
+          /reference:"$fw\WPF\PresentationCore.dll" `
+          /reference:"$fw\WPF\WindowsBase.dll" `
+          /reference:"$fw\System.Xaml.dll" `
+          /reference:"$fw\System.Core.dll" `
+          /reference:"$fw\System.IO.Compression.dll" `
+          /reference:"$fw\System.IO.Compression.FileSystem.dll" `
+          /reference:"$fw\System.Windows.Forms.dll" `
+          /resource:payload.zip,payload.zip `
+          /resource:..\branding\ReachLink.png,icon.png `
+          /out:..\..\setup-output\ReachDesk.exe `
+          ReachSetup.cs SetupVersion.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:

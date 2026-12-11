@@ -10,11 +10,15 @@
       <Payload SourceFile="ReachWindow.dll" bal:BAFunctions="yes" />
     </BootstrapperApplication>
     <Variable Name="ReachInstallFolder" Type="string" Value="existing" bal:Overridable="yes" />
+    <Variable Name="ReachDesktopShortcut" Type="string" Value="1" bal:Overridable="yes" />
+    <Variable Name="ReachStartupShortcut" Type="string" Value="1" bal:Overridable="yes" />
     <Chain>
       <MsiPackage SourceFile="ReachRemote-x64.msi" Compressed="no" Vital="yes">
         <MsiProperty Name="REACHLANG" Value="$(var.ReachLanguage)" />
         <MsiProperty Name="REACHBUNDLEID" Value="[WixBundleProviderKey]" />
         <MsiProperty Name="REACHDESTINATION" Value="[ReachInstallFolder]" Condition='ReachInstallFolder &lt;&gt; "existing"' />
+        <MsiProperty Name="DESKTOPSHORTCUTS" Value="[ReachDesktopShortcut]" />
+        <MsiProperty Name="STARTUPSHORTCUTS" Value="[ReachStartupShortcut]" />
       </MsiPackage>
     </Chain>
   </Bundle>
