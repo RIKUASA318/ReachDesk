@@ -102,7 +102,7 @@ assert not any("Pause incoming" in c.window_text() for c in general.descendants(
 general.capture_as_image().save("reach-general.png")
 activate("Security")
 if int(os.environ["SOURCE_BUILD"]) >= 44:
-    security = find_label("Connection approval", embedded=True).top_level_parent()
+    security = find_label("Session permissions", embedded=True).top_level_parent()
     security.capture_as_image().save("reach-security.png")
     # Management now lives in the Advanced security disclosure.
     mouse.scroll(coords=scroll_at, wheel_dist=-9)
