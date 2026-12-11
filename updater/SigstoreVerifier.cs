@@ -49,56 +49,64 @@ internal static class SigstoreVerifier {
     const string OidFulcioIssuerV2 = "1.3.6.1.4.1.57264.1.8";
 
     internal static bool Verify(byte[] manifestBytes, string bundleJson, string expectedIdentity, string expectedIssuer) {
+        string ignored;
+        return Verify(manifestBytes, bundleJson, expectedIdentity, expectedIssuer, out ignored);
+    }
+
+    internal static bool Verify(byte[] manifestBytes, string bundleJson, string expectedIdentity, string expectedIssuer, out string reason) {
+        reason = "ok";
         if (manifestBytes == null || String.IsNullOrEmpty(bundleJson) ||
-            String.IsNullOrEmpty(expectedIdentity) || String.IsNullOrEmpty(expectedIssuer)) return false;
+            String.IsNullOrEmpty(expectedIdentity) || String.IsNullOrEmpty(expectedIssuer)) { reason = "invalid-args"; return false; }
 
         try {
             var serializer = new JavaScriptSerializer { MaxJsonLength = 2 * 1024 * 1024 };
             var root = serializer.DeserializeObject(bundleJson) as Dictionary<string, object>;
-            if (root == null) return false;
+            if (root == null) { reason = "json-parse"; return false; }
 
             var mediaType = GetString(root, "mediaType");
-            if (mediaType == null || !mediaType.StartsWith("application/vnd.dev.sigstore.bundle", StringComparison.Ordinal)) return false;
+            if (mediaType == null || !mediaType.StartsWith("application/vnd.dev.sigstore.bundle", StringComparison.Ordinal)) { reason = "media-type"; return false; }
 
             // 1. Verify manifest SHA-256 digest matches bundle messageDigest.
             var msgSigObj = GetDict(root, "messageSignature");
             var digestObj = GetDict(msgSigObj, "messageDigest");
-            if (GetString(digestObj, "algorithm") != "SHA2_256") return false;
+            if (GetString(digestObj, "algorithm") != "SHA2_256") { reason = "digest-alg"; return false; }
             var expectedDigestB64 = GetString(digestObj, "digest");
             var msgSigB64 = GetString(msgSigObj, "signature");
-            if (String.IsNullOrEmpty(expectedDigestB64) || String.IsNullOrEmpty(msgSigB64)) return false;
+            if (String.IsNullOrEmpty(expectedDigestB64) || String.IsNullOrEmpty(msgSigB64)) { reason = "missing-sig"; return false; }
 
             byte[] manifestHash;
             using (var sha = SHA256.Create()) manifestHash = sha.ComputeHash(manifestBytes);
-            if (!ByteEquals(manifestHash, Convert.FromBase64String(expectedDigestB64))) return false;
+            if (!ByteEquals(manifestHash, Convert.FromBase64String(expectedDigestB64))) { reason = "digest-mismatch(len=" + manifestBytes.Length + ")"; return false; }
             string manifestHashHex = ToLowerHex(manifestHash);
 
             // 2. Extract leaf certificate DER bytes.
             var vm = GetDict(root, "verificationMaterial");
             var certObj = GetDict(vm, "certificate");
             var certB64 = GetString(certObj, "rawBytes");
-            if (String.IsNullOrEmpty(certB64)) return false;
+            if (String.IsNullOrEmpty(certB64)) { reason = "missing-cert"; return false; }
             byte[] leafDer = Convert.FromBase64String(certB64);
 
             // 3. Verify Rekor transparency log SET and binding to this leaf cert + signature + digest.
             long integratedTime;
-            if (!VerifyRekorEntry(vm, serializer, leafDer, msgSigB64, manifestHashHex, out integratedTime)) return false;
+            if (!VerifyRekorEntry(vm, serializer, leafDer, msgSigB64, manifestHashHex, out integratedTime)) { reason = "rekor-verify"; return false; }
 
             // 4. Verify Fulcio X.509 certificate chain at Rekor's integratedTime and OIDC identity extensions.
             DateTime integratedUtc = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(integratedTime);
             byte[] leafEcPoint;
             using (var leafCert = new X509Certificate2(leafDer)) {
-                if (integratedUtc < leafCert.NotBefore.ToUniversalTime() || integratedUtc > leafCert.NotAfter.ToUniversalTime()) return false;
-                if (!VerifyFulcioChain(leafCert, integratedUtc)) return false;
-                if (!VerifyLeafExtensions(leafCert, expectedIdentity, expectedIssuer)) return false;
+                if (integratedUtc < leafCert.NotBefore.ToUniversalTime() || integratedUtc > leafCert.NotAfter.ToUniversalTime()) { reason = "cert-time"; return false; }
+                if (!VerifyFulcioChain(leafCert, integratedUtc)) { reason = "fulcio-chain"; return false; }
+                if (!VerifyLeafExtensions(leafCert, expectedIdentity, expectedIssuer)) { reason = "leaf-extensions"; return false; }
                 leafEcPoint = ExtractP256PointFromCert(leafCert);
-                if (leafEcPoint == null) return false;
+                if (leafEcPoint == null) { reason = "leaf-pubkey"; return false; }
             }
 
             // 5. Verify ECDSA P-256 signature over the manifest bytes using the leaf certificate's public key.
             byte[] msgSigDer = Convert.FromBase64String(msgSigB64);
-            return VerifyEcdsaP256Sha256(leafEcPoint, manifestBytes, msgSigDer);
-        } catch (Exception) {
+            if (!VerifyEcdsaP256Sha256(leafEcPoint, manifestBytes, msgSigDer)) { reason = "leaf-sig"; return false; }
+            return true;
+        } catch (Exception ex) {
+            reason = "exception:" + ex.GetType().Name + ":" + ex.Message;
             return false;
         }
     }

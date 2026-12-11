@@ -73,8 +73,9 @@ internal static class TestDownload {
         string identity = "https://github.com/RIKUASA318/ReachDesk/.github/workflows/verify.yml@refs/heads/main";
         string issuer = "https://token.actions.githubusercontent.com";
 
-        if (!SigstoreVerifier.Verify(manifest, bundle, identity, issuer))
-            throw new Exception("Real preview-48 Sigstore bundle failed offline verification");
+        string reason;
+        if (!SigstoreVerifier.Verify(manifest, bundle, identity, issuer, out reason))
+            throw new Exception("Real preview-48 Sigstore bundle failed offline verification: " + reason);
 
         byte[] tamperedManifest = (byte[])manifest.Clone();
         tamperedManifest[0] ^= 0x01;
