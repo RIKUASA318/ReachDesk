@@ -78,6 +78,12 @@ def open_update(check_assist=False, *, about=False):
         find_label("复制设备码", embedded=True)
         find_label("连接伙伴设备", embedded=True)
         home.capture_as_image().save("reach-home.png")
+        home_labels = [node.window_text() for node in home.descendants()]
+        assert not any(
+            bad in text
+            for text in home_labels
+            for bad in ("你安装的版本比当前运行的低", "Your installation is lower version")
+        ), ascii(home_labels)
     activate("设置")
     if about:
         find_label("开始协助")
