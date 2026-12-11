@@ -145,12 +145,9 @@ def render_releases_html(releases: list[dict]) -> str:
         <span>Reach 远程</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a class="hide-sm" href="index.html#features">产品功能</a>
-        <a href="web-demo/">网页控制（公测）</a>
         <a href="guide.html">连接指南</a>
         <a href="faq.html">常见问题</a>
         <a class="active" href="releases.html">更新日志</a>
-        <a class="nav-dl hide-sm" href="https://github.com/{html.escape(REPO)}/releases/latest/download/ReachDesk.exe">下载</a>
       </nav>
     </div>
   </header>
@@ -204,13 +201,13 @@ def update_index_badge(releases: list[dict]) -> None:
     pattern = re.compile(r"<!-- LATEST_BADGE_START -->.*?<!-- LATEST_BADGE_END -->", re.S)
     replacement = (
         "<!-- LATEST_BADGE_START -->\n"
-        '          <a class="release-pill" href="releases.html">\n'
-        '            <span class="dot" aria-hidden="true"></span>\n'
-        f"            <span>{html.escape(label)}</span>\n"
-        '            <span class="sep">|</span>\n'
-        '            <span class="pill-link">更新日志 →</span>\n'
-        "          </a>\n"
-        "          <!-- LATEST_BADGE_END -->"
+        '        <a class="release-pill" href="releases.html">\n'
+        '          <span class="dot" aria-hidden="true"></span>\n'
+        f"          <span>{html.escape(label)}</span>\n"
+        '          <span class="sep">|</span>\n'
+        '          <span class="pill-link">更新日志 →</span>\n'
+        "        </a>\n"
+        "        <!-- LATEST_BADGE_END -->"
     )
     updated, count = pattern.subn(replacement, content, count=1)
     if count == 1:

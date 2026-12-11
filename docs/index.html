@@ -16,103 +16,152 @@
         <span>Reach 远程</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a class="hide-sm" href="#features">产品功能</a>
-        <a class="hide-sm" href="#capabilities">核心特性</a>
-        <a href="web-demo/">网页控制（公测）</a>
         <a href="guide.html">连接指南</a>
         <a href="faq.html">常见问题</a>
         <a href="releases.html">更新日志</a>
-        <a class="nav-dl hide-sm" href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">下载</a>
       </nav>
     </div>
+    <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
   </header>
 
   <main>
-    <!-- Hero -->
+    <!-- Centered UU-Style Editorial Hero -->
     <section class="hero-wrap">
-      <div class="container hero">
-        <div>
-          <!-- LATEST_BADGE_START -->
-          <a class="release-pill" href="releases.html">
-            <span class="dot" aria-hidden="true"></span>
-            <span>v1.6.9 正式版</span>
-            <span class="sep">|</span>
-            <span class="pill-link">更新日志 →</span>
-          </a>
-          <!-- LATEST_BADGE_END -->
+      <div class="hero-geo hero-geo-1" aria-hidden="true"></div>
+      <div class="hero-geo hero-geo-2" aria-hidden="true"></div>
 
-          <h1>
-            远方的电脑，
-            <span class="accent-line">就在眼前。</span>
-          </h1>
-          <p class="hero-lead">
-            用眼前这台 Windows 电脑，连接另一台桌面。看画面、听声音，用熟悉的鼠标和键盘继续操作。
-          </p>
-          <p class="hero-tagline">
-            <span>开源免费</span>
-            <span class="pipe">|</span>
-            <span>不限次数时长，无需排队</span>
-            <span class="pipe">|</span>
-            <span>支持离线签名校验更新</span>
-          </p>
+      <div class="container hero-centered">
+        <!-- LATEST_BADGE_START -->
+        <a class="release-pill" href="releases.html">
+          <span class="dot" aria-hidden="true"></span>
+          <span>v1.6.9 正式版</span>
+          <span class="sep">|</span>
+          <span class="pill-link">更新日志 →</span>
+        </a>
+        <!-- LATEST_BADGE_END -->
 
-          <div class="cta-row">
-            <span class="btn-glow-wrap">
-              <a class="btn btn-primary" href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.8 4.4v7.1H3V5.5zm0 13 7.8 1.1v-7.1H3v6zm8.8 1.2L21 21v-8.5h-9.2v7.2zm0-15.4v7.2H21V3l-9.2 1.3z"/></svg>
-                下载 Windows 版
-              </a>
-            </span>
-            <a class="btn btn-secondary" href="web-demo/">网页控制（公测）</a>
-            <a class="btn-link" href="guide.html">连接指南 →</a>
-          </div>
+        <h1>
+          远方的电脑，<span class="accent-text">就在眼前。</span>
+        </h1>
 
-          <div class="platform-strip">
-            <a class="platform-chip" href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">
-              <span>Windows x64 · EXE 安装包</span>
+        <p class="hero-sub">
+          <span>开源免费</span>
+          <span class="pipe">|</span>
+          <span>不限次数时长，无需排队</span>
+          <span class="pipe">|</span>
+          <span>离线签名校验，安全可控</span>
+        </p>
+
+        <div class="cta-row">
+          <span class="btn-glow-wrap">
+            <a class="btn btn-primary" href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.8 4.4v7.1H3V5.5zm0 13 7.8 1.1v-7.1H3v6zm8.8 1.2L21 21v-8.5h-9.2v7.2zm0-15.4v7.2H21V3l-9.2 1.3z"/></svg>
+              Windows 下载
             </a>
-            <a class="platform-chip" href="web-demo/">
-              <span>Chrome / Edge 浏览器直连</span>
-              <span class="chip-badge">公测</span>
-            </a>
-            <a class="platform-chip" href="releases.html">
-              <span>内置在线更新</span>
-            </a>
-          </div>
+          </span>
+          <a class="btn btn-secondary" href="web-demo/">网页控制（公测）</a>
         </div>
 
-        <div class="preview-stage">
-          <div class="preview-glow">
-            <div class="preview-screen" id="heroScreen" role="button" tabindex="0" aria-label="点击查看大图">
-              <img id="heroPreviewImg" src="assets/session.webp" alt="ReachDesk 会话窗口中的 Windows 工作文档">
-              <button class="zoom-btn" type="button" id="zoomBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-                查看大图
-              </button>
-            </div>
+        <p class="hero-note">支持 Windows 10 / 11 (x64) · 内置在线更新</p>
+
+        <!-- Floating Accents + Dual-Window Modern ReachDesk Visual -->
+        <div class="hero-stage" id="heroStage">
+          <div class="float-badge fb-star" data-speed="-0.14" aria-hidden="true">
+            <span class="float-inner">
+              <svg width="34" height="34" viewBox="0 0 36 36" fill="currentColor"><path d="M18 2l3.8 11.2L33 17l-11.2 3.8L18 32l-3.8-11.2L3 17l11.2-3.8L18 2z"/></svg>
+            </span>
           </div>
-          <div class="preview-tabs" role="tablist" aria-label="产品界面预览">
-            <button class="preview-tab active" type="button" role="tab" aria-selected="true"
-              data-src="assets/session.webp" data-alt="ReachDesk 会话窗口中的 Windows 工作文档">
-              远程桌面
-            </button>
-            <button class="preview-tab" type="button" role="tab" aria-selected="false"
-              data-src="assets/files.webp" data-alt="ReachDesk 文件传输窗口中的本机与远端文件列表">
-              文件传输
-            </button>
-            <button class="preview-tab" type="button" role="tab" aria-selected="false"
-              data-src="assets/request.webp" data-alt="被控电脑上的来访请求和本次连接的授权按钮">
-              协助请求
-            </button>
+          <div class="float-badge fb-bolt" data-speed="-0.18" aria-hidden="true">
+            <span class="float-inner">
+              <svg width="34" height="38" viewBox="0 0 32 38" fill="currentColor"><path d="M19.5 2L4 21.5h10.8L12.2 36 28 16.5H17.2L19.5 2z"/></svg>
+            </span>
+          </div>
+          <div class="float-badge fb-hd" data-speed="0.08" aria-hidden="true">
+            <span class="float-inner">60 FPS</span>
+          </div>
+          <div class="float-badge fb-safe" data-speed="0.11" aria-hidden="true">
+            <span class="float-inner">Safe</span>
+          </div>
+
+          <div class="hero-device-motion" id="heroDevice" aria-label="ReachDesk 客户端与网页控制界面示意图">
+            <!-- Main ReachDesk 1.6.9 Desktop Client -->
+            <div class="desk-window">
+              <div class="desk-titlebar">
+                <span class="desk-brand">
+                  <img src="assets/icon.png" alt="">
+                  <span>ReachDesk</span>
+                </span>
+                <span class="desk-win-dots" aria-hidden="true"><span>—</span><span>□</span><span>×</span></span>
+              </div>
+              <div class="desk-body">
+                <div class="desk-sidebar">
+                  <div class="side-group">我的设备</div>
+                  <div class="side-item active"><span><i class="status-dot"></i>家里电脑</span><span>Win11</span></div>
+                  <div class="side-item"><span><i class="status-dot"></i>工作室主机</span><span>Win11</span></div>
+                  <div class="side-item"><span><i class="status-dot off"></i>笔记本</span><span>离线</span></div>
+                  <div class="side-group">远程协助</div>
+                  <div class="side-item"><span>开始协助</span></div>
+                  <div class="side-item"><span>连接历史</span></div>
+                </div>
+                <div class="desk-main">
+                  <div class="desk-peer-head">
+                    <div>
+                      <span class="peer-badge"><i class="status-dot" style="margin:0;"></i>在线</span>
+                      <span class="peer-name">家里电脑</span>
+                    </div>
+                    <span style="font-size:0.76rem;color:#848099;">已配对 · 免确认直连</span>
+                  </div>
+                  <div class="desk-wallpaper">
+                    <span class="enter-pill">进入桌面 →</span>
+                  </div>
+                  <div class="desk-actions">
+                    <div class="desk-act">文件传输</div>
+                    <div class="desk-act">仅观看</div>
+                    <div class="desk-act">控制中心</div>
+                    <div class="desk-act">中继线路</div>
+                  </div>
+                  <div class="desk-quick">
+                    <span class="desk-quick-label">快速启动</span>
+                    <div class="desk-quick-chips">
+                      <span class="q-chip">VS Code</span>
+                      <span class="q-chip">Edge 浏览器</span>
+                      <span class="q-chip">终端</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Overlapping Browser Web Controller Mini Window -->
+            <div class="web-mini-window">
+              <div class="web-mini-bar">
+                <span class="web-url-pill">网页控制 · 公测</span>
+                <span>HTTPS</span>
+              </div>
+              <div class="web-mini-body">
+                <div class="web-mini-status">
+                  <span><i class="status-dot"></i>家里电脑</span>
+                  <span class="web-mini-rtt">18 ms</span>
+                </div>
+                <div class="web-mini-canvas">
+                  <span>桌面控制中</span>
+                  <span>VP9 · 自动码率</span>
+                </div>
+                <div class="web-mini-pills">
+                  <span>键鼠已开启</span>
+                  <span>同步声音</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- UU-Style Asymmetric Scenario Bands -->
+    <!-- UU-Style Asymmetric Scenario Bands with Modern Vector UI Mockups -->
     <section class="section" id="features">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <div>
             <div class="eyebrow">产品功能</div>
             <h2 class="section-title">从日常办公，到远程协助</h2>
@@ -121,17 +170,43 @@
         </div>
 
         <div class="scenario-stack">
-          <!-- Band 1 -->
+          <!-- Band 1: Remote Desktop & Control Center -->
           <div class="scenario-band">
-            <div class="scenario-visual tone-indigo">
-              <div class="visual-frame js-lightbox" data-src="assets/session.webp" data-alt="ReachDesk 会话窗口与控制中心菜单">
-                <img src="assets/session.webp" alt="ReachDesk 会话窗口中的 Windows 工作文档" loading="lazy">
+            <div class="scenario-visual tone-indigo reveal reveal-left">
+              <div class="ui-canvas">
+                <div class="ui-bar">
+                  <span>家里电脑 · 00:18:42</span>
+                  <span class="ui-pill-live">● 控制中心</span>
+                </div>
+                <div class="session-stage">
+                  <div class="session-doc">
+                    <div class="session-doc-title">远端工作区 · 显示器 1</div>
+                    <div class="doc-line accent"></div>
+                    <div class="doc-line"></div>
+                    <div class="doc-line short"></div>
+                    <div class="doc-line"></div>
+                    <div class="session-hud">
+                      <span class="hud-chip ok">18 ms</span>
+                      <span class="hud-chip">60 FPS</span>
+                      <span class="hud-chip">自动码率</span>
+                      <span class="hud-chip">声音同步</span>
+                    </div>
+                  </div>
+                  <div class="cc-menu">
+                    <div class="cc-item active"><span>显示设置</span><span>›</span></div>
+                    <div class="cc-item"><span>控制操作</span><span>›</span></div>
+                    <div class="cc-item"><span>键盘设置</span><span>›</span></div>
+                    <div class="cc-item"><span>质量监测</span><span>›</span></div>
+                    <div class="cc-item"><span>全屏显示</span><span></span></div>
+                    <div class="cc-item danger"><span>断开会话</span><span></span></div>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="scenario-copy">
+            <div class="scenario-copy reveal reveal-right">
               <div class="scenario-tag tag-indigo">同步画面与声音</div>
               <h3>流畅操控，像坐在远端电脑前</h3>
-              <ul class="check-list">
+              <ul class="check-list stagger">
                 <li><span class="check-icon">✓</span><span>右上角控制中心随时调整画质、真彩模式与多显示器切换</span></li>
                 <li><span class="check-icon">✓</span><span>弱网连续拥塞时更早调整码率，减少画面积压与延迟</span></li>
                 <li><span class="check-icon">✓</span><span>支持远端声音同步传输，也可切换为仅观看模式</span></li>
@@ -141,17 +216,38 @@
             </div>
           </div>
 
-          <!-- Band 2 -->
+          <!-- Band 2: Dual-Pane File Transfer -->
           <div class="scenario-band reverse">
-            <div class="scenario-visual tone-mint">
-              <div class="visual-frame js-lightbox" data-src="assets/files.webp" data-alt="ReachDesk 文件传输窗口中的本机与远端文件列表">
-                <img src="assets/files.webp" alt="ReachDesk 文件传输窗口中的本机与远端文件列表" loading="lazy">
+            <div class="scenario-visual tone-mint reveal reveal-right">
+              <div class="ui-canvas">
+                <div class="ui-bar">
+                  <span>文件传输 · 已授权</span>
+                  <span class="ui-pill-live">双端直传</span>
+                </div>
+                <div class="ft-grid">
+                  <div class="ft-pane">
+                    <div class="ft-head"><span>本机电脑</span><span>D:\Work</span></div>
+                    <div class="ft-row selected"><span>项目方案.zip</span><small>128 MB</small></div>
+                    <div class="ft-row"><span>设计规范.pdf</span><small>14.2 MB</small></div>
+                    <div class="ft-row"><span>演示素材</span><small>文件夹</small></div>
+                  </div>
+                  <div class="ft-pane">
+                    <div class="ft-head"><span>家里电脑</span><span>Desktop</span></div>
+                    <div class="ft-row selected"><span>项目方案.zip</span><small>接收中…</small></div>
+                    <div class="ft-row"><span>季度报表.xlsx</span><small>3.6 MB</small></div>
+                    <div class="ft-row"><span>备份资料</span><small>文件夹</small></div>
+                  </div>
+                </div>
+                <div class="ft-progress-bar">
+                  <div class="ft-progress-meta"><span>正在发送 项目方案.zip</span><span>84% · 16.4 MB/s</span></div>
+                  <div class="ft-track"><div class="ft-fill"></div></div>
+                </div>
               </div>
             </div>
-            <div class="scenario-copy">
+            <div class="scenario-copy reveal reveal-left">
               <div class="scenario-tag tag-mint">跨设备传文件</div>
               <h3>文档与素材，双端直观收发</h3>
-              <ul class="check-list">
+              <ul class="check-list stagger">
                 <li><span class="check-icon tone-mint-check">✓</span><span>独立文件传输窗口，左右清晰对照本机与远端目录</span></li>
                 <li><span class="check-icon tone-mint-check">✓</span><span>先经对方明确授权再访问文件，保护个人隐私</span></li>
                 <li><span class="check-icon tone-mint-check">✓</span><span>无需借助第三方网盘或聊天工具，大文件直达目标文件夹</span></li>
@@ -161,17 +257,42 @@
             </div>
           </div>
 
-          <!-- Band 3 -->
+          <!-- Band 3: Host Authorization & Pairing -->
           <div class="scenario-band">
-            <div class="scenario-visual tone-violet">
-              <div class="visual-frame js-lightbox" data-src="assets/request.webp" data-alt="被控电脑上的来访请求和本次连接的授权按钮">
-                <img src="assets/request.webp" alt="被控电脑上的来访请求和本次连接的授权按钮" loading="lazy">
+            <div class="scenario-visual tone-violet reveal reveal-left">
+              <div class="ui-canvas">
+                <div class="ui-bar">
+                  <span>新的协助请求</span>
+                  <span class="ui-pill-live">等待本机确认</span>
+                </div>
+                <div class="auth-body">
+                  <div class="auth-top">
+                    <div class="auth-peer">
+                      <strong>工作室电脑</strong>
+                      <span>设备码 123 456 789 · 指纹 a49f 82c1</span>
+                    </div>
+                  </div>
+                  <div class="perm-grid">
+                    <div class="perm-tile">✓ 键鼠</div>
+                    <div class="perm-tile">✓ 声音</div>
+                    <div class="perm-tile">✓ 剪贴板</div>
+                    <div class="perm-tile off">− 文件</div>
+                  </div>
+                  <div class="auth-remember">
+                    <span class="auth-check">✓</span>
+                    <span>以后始终允许这台电脑（需管理员确认并核对指纹）</span>
+                  </div>
+                  <div class="auth-btns">
+                    <div class="auth-btn reject">拒绝请求</div>
+                    <div class="auth-btn allow">允许本次连接</div>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="scenario-copy">
+            <div class="scenario-copy reveal reveal-right">
               <div class="scenario-tag tag-violet">决定谁能连接</div>
               <h3>临时协助或无人值守，都由你掌控</h3>
-              <ul class="check-list">
+              <ul class="check-list stagger">
                 <li><span class="check-icon tone-violet-check">✓</span><span>陌生电脑发起临时协助必须经过被控端手动点「允许本次连接」</span></li>
                 <li><span class="check-icon tone-violet-check">✓</span><span>勾选始终允许时通过本地管理员确认并核对 16 位设备密钥指纹</span></li>
                 <li><span class="check-icon tone-violet-check">✓</span><span>会话期间在被控端实时显示会话时长，单项权限随时开关</span></li>
@@ -185,9 +306,9 @@
     </section>
 
     <!-- UU-Style Dark Interactive Feature Showcase -->
-    <section class="section" id="capabilities" style="padding-top: 12px;">
+    <section class="section" id="capabilities" style="padding-top: 8px;">
       <div class="container">
-        <div class="dark-showcase">
+        <div class="dark-showcase reveal reveal-scale">
           <div class="dark-head">
             <div class="eyebrow">核心特性</div>
             <h2>功能强大，干净无广</h2>
@@ -287,7 +408,7 @@
     <!-- 3-Step Quickstart -->
     <section class="section section-soft">
       <div class="container steps-layout">
-        <div>
+        <div class="reveal">
           <div class="eyebrow">连接指南</div>
           <h2 class="section-title">两台电脑，<br>三步连上。</h2>
           <p class="section-sub">发起连接的叫控制端，分享桌面的叫被控端。</p>
@@ -295,7 +416,7 @@
             <a class="more-link" href="guide.html">阅读完整指南 →</a>
           </div>
         </div>
-        <div class="steps-cards">
+        <div class="steps-cards stagger">
           <div class="step-card">
             <div class="step-index">01</div>
             <h3>两边安装同一个客户端</h3>
@@ -315,16 +436,16 @@
       </div>
     </section>
 
-    <!-- UU-Style Security & Trust Strip -->
+    <!-- Security & Trust Strip -->
     <section class="section">
       <div class="container">
-        <div class="section-head center">
+        <div class="section-head center reveal">
           <div class="eyebrow">安全与透明</div>
           <h2 class="section-title">开源可审计，安全有保障</h2>
           <p class="section-sub">从设备配对、应用启动到在线更新，每一环都经过自动化测试与密码学校验。</p>
         </div>
 
-        <div class="trust-grid">
+        <div class="trust-grid stagger">
           <article class="trust-card">
             <div class="trust-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
@@ -373,7 +494,7 @@
         <div class="footer-col">
           <h4>产品</h4>
           <ul>
-            <li><a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">下载 Windows 版</a></li>
+            <li><a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">Windows 下载</a></li>
             <li><a href="web-demo/">网页控制（公测）</a></li>
             <li><a href="releases.html">更新日志</a></li>
           </ul>
@@ -402,53 +523,11 @@
     </div>
   </footer>
 
-  <!-- Lightbox -->
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="查看大图">
-    <div class="lightbox-inner">
-      <button class="lightbox-close" type="button" id="lightboxClose" aria-label="关闭">×</button>
-      <img id="lightboxImg" src="" alt="">
-      <div class="lightbox-caption" id="lightboxCaption"></div>
-    </div>
-  </div>
-
   <button class="back-top" id="backTop" type="button" aria-label="回到顶部">↑</button>
 
   <script>
     (function () {
-      // Hero screenshot tabs
-      var heroImg = document.getElementById('heroPreviewImg');
-      var heroScreen = document.getElementById('heroScreen');
-      var tabs = document.querySelectorAll('.preview-tab');
-      tabs.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          tabs.forEach(function (b) { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
-          btn.classList.add('active');
-          btn.setAttribute('aria-selected', 'true');
-          heroImg.src = btn.getAttribute('data-src');
-          heroImg.alt = btn.getAttribute('data-alt');
-        });
-      });
-
-      // Lightbox
-      var lightbox = document.getElementById('lightbox');
-      var lbImg = document.getElementById('lightboxImg');
-      var lbCap = document.getElementById('lightboxCaption');
-      var lbClose = document.getElementById('lightboxClose');
-      function openLightbox(src, alt) {
-        lbImg.src = src;
-        lbImg.alt = alt || '';
-        lbCap.textContent = alt || '';
-        lightbox.classList.add('open');
-      }
-      function closeLightbox() { lightbox.classList.remove('open'); }
-      heroScreen.addEventListener('click', function () { openLightbox(heroImg.src, heroImg.alt); });
-      heroScreen.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLightbox(heroImg.src, heroImg.alt); } });
-      document.querySelectorAll('.js-lightbox').forEach(function (el) {
-        el.addEventListener('click', function () { openLightbox(el.getAttribute('data-src'), el.getAttribute('data-alt')); });
-      });
-      lbClose.addEventListener('click', closeLightbox);
-      lightbox.addEventListener('click', function (e) { if (e.target === lightbox) closeLightbox(); });
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLightbox(); });
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       // Dark capability tabs
       var capTabs = document.querySelectorAll('.cap-tab');
@@ -464,11 +543,62 @@
         });
       });
 
-      // Back to top button
+      // Scroll-triggered reveal animations (UU-style silky entrance)
+      var animatedNodes = document.querySelectorAll('.reveal, .stagger');
+      if (!reduceMotion && 'IntersectionObserver' in window) {
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.14, rootMargin: '0px 0px -48px 0px' });
+        animatedNodes.forEach(function (el) { observer.observe(el); });
+      } else {
+        animatedNodes.forEach(function (el) { el.classList.add('is-visible'); });
+      }
+
+      // Scroll-linked hero zoom, badge parallax, progress bar & back-to-top
+      var progressEl = document.getElementById('scrollProgress');
+      var heroDevice = document.getElementById('heroDevice');
+      var badges = document.querySelectorAll('.float-badge');
       var backTop = document.getElementById('backTop');
+      var ticking = false;
+
+      function updateOnScroll() {
+        ticking = false;
+        var y = window.scrollY || window.pageYOffset || 0;
+        var docH = document.documentElement.scrollHeight - window.innerHeight;
+        if (progressEl && docH > 0) {
+          progressEl.style.transform = 'scaleX(' + Math.min(1, Math.max(0, y / docH)) + ')';
+        }
+        backTop.classList.toggle('visible', y > 420);
+
+        if (!reduceMotion) {
+          // Smoothly lift and zoom hero device mockup as user scrolls down
+          var heroProgress = Math.min(1, y / 460);
+          if (heroDevice) {
+            var scale = 0.965 + heroProgress * 0.045;
+            var lift = -heroProgress * 18;
+            heroDevice.style.setProperty('--hero-scale', scale.toFixed(4));
+            heroDevice.style.setProperty('--hero-y', lift.toFixed(1) + 'px');
+          }
+          badges.forEach(function (b) {
+            var speed = parseFloat(b.getAttribute('data-speed') || '0');
+            b.style.setProperty('--py', (y * speed).toFixed(1) + 'px');
+          });
+        }
+      }
+
       window.addEventListener('scroll', function () {
-        backTop.classList.toggle('visible', window.scrollY > 420);
+        if (!ticking) {
+          ticking = true;
+          window.requestAnimationFrame(updateOnScroll);
+        }
       }, { passive: true });
+      updateOnScroll();
+
       backTop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
     })();
   </script>
