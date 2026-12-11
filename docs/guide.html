@@ -3,125 +3,125 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>连接指南 · Yori 远程</title>
+  <title>连接指南 · YoriDesk</title>
   <meta name="description" content="从首次协助到无人值守，用两台 Windows 电脑完成连接。">
   <link rel="icon" href="assets/favicon.ico">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-page="guide">
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand" href="index.html">
         <img src="assets/icon.png" alt="Yori 远程">
-        <span>Yori 远程</span>
+        <span data-i18n="brand.name">Yori 远程</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a class="active" href="guide.html">连接指南</a>
-        <a href="faq.html">常见问题</a>
-        <a href="releases.html">更新日志</a>
+        <a class="active" href="guide.html" data-i18n="nav.guide">连接指南</a>
+        <a href="faq.html" data-i18n="nav.faq">常见问题</a>
+        <a href="releases.html" data-i18n="nav.releases">更新日志</a>
       </nav>
     </div>
   </header>
 
   <section class="doc-top">
     <div class="container">
-      <div class="breadcrumb"><a href="index.html">Yori 远程</a><span>/</span><span>连接指南</span></div>
-      <h1>连接指南</h1>
-      <p>从首次协助到无人值守，用两台 Windows 电脑完成连接。</p>
+      <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.guide">连接指南</span></div>
+      <h1 data-i18n="guide.h1">连接指南</h1>
+      <p data-i18n="guide.sub">从首次协助到无人值守，用两台 Windows 电脑完成连接。</p>
     </div>
   </section>
 
   <main class="container doc-body">
     <aside class="doc-toc" aria-label="本页目录">
-      <h2>本页目录</h2>
+      <h2 data-i18n="guide.tocTitle">本页目录</h2>
       <ul>
-        <li><a href="#connect">首次连接</a></li>
-        <li><a href="#web">从浏览器连接</a></li>
-        <li><a href="#assist">临时协助别人的电脑</a></li>
-        <li><a href="#pair">记住自己的控制电脑</a></li>
-        <li><a href="#files">在两台电脑之间传文件</a></li>
-        <li><a href="#display">切换屏幕、调整画质和声音</a></li>
-        <li><a href="#apps">快速启动常用应用</a></li>
-        <li><a href="#update">安装位置、语言和在线更新</a></li>
+        <li><a href="#connect" data-i18n="guide.toc1">首次连接</a></li>
+        <li><a href="#web" data-i18n="guide.toc2">从浏览器连接</a></li>
+        <li><a href="#assist" data-i18n="guide.toc3">临时协助别人的电脑</a></li>
+        <li><a href="#pair" data-i18n="guide.toc4">记住自己的控制电脑</a></li>
+        <li><a href="#files" data-i18n="guide.toc5">在两台电脑之间传文件</a></li>
+        <li><a href="#display" data-i18n="guide.toc6">切换屏幕、调整画质和声音</a></li>
+        <li><a href="#apps" data-i18n="guide.toc7">快速启动常用应用</a></li>
+        <li><a href="#update" data-i18n="guide.toc8">安装位置、语言和在线更新</a></li>
       </ul>
-      <p class="toc-note">遇到连接或显示疑问？<br><a href="faq.html">查看常见问题 →</a></p>
+      <p class="toc-note" data-i18n-html="guide.tocNote">遇到连接或显示疑问？<br><a href="faq.html">查看常见问题 →</a></p>
     </aside>
 
     <div class="doc-content">
       <section class="doc-card" id="connect">
-        <h2>首次连接</h2>
+        <h2 data-i18n="guide.s1.h2">首次连接</h2>
         <ol>
-          <li>在两台 Windows x64 电脑上安装同一个 YoriDesk 客户端，打开「开始协助」，等待设备就绪。</li>
-          <li>请对方在「本机设备码」点击「复制设备码」。在你的「连接伙伴设备」中粘贴，点击「连接」。公共服务提示登录时，在发起端顶部的账户入口完成登录。</li>
-          <li>请对方核对来访电脑并点击「允许本次连接」。在远端打开记事本，输入几个字，试一次鼠标右键。结束后任意一方都可以断开。</li>
+          <li data-i18n="guide.s1.li1">在两台 Windows x64 电脑上安装同一个 Yori 远程客户端，打开「开始协助」，等待设备就绪。</li>
+          <li data-i18n="guide.s1.li2">请对方在「本机设备码」点击「复制设备码」。在你的「连接伙伴设备」中粘贴，点击「连接」。公共服务提示登录时，在发起端顶部的账户入口完成登录。</li>
+          <li data-i18n="guide.s1.li3">请对方核对来访电脑并点击「允许本次连接」。在远端打开记事本，输入几个字，试一次鼠标右键。结束后任意一方都可以断开。</li>
         </ol>
       </section>
 
       <section class="doc-card" id="web">
-        <h2>从浏览器连接（公测）</h2>
+        <h2 data-i18n="guide.s2.h2">从浏览器连接（公测）</h2>
         <ol>
-          <li>在被控 Windows 电脑上打开 YoriDesk，找到「开始协助」中的本机设备码。</li>
-          <li>在控制电脑上用 Chrome 或 Edge 打开 <a href="web-demo/">YoriDesk 网页控制</a>。按提示通过 GitHub 登录 RustDesk 公共测试线路，再回到 YoriDesk 页面。</li>
-          <li>输入设备码并点击「请求连接」。对方核对请求、点击允许后，你就能在当前网页中操作远端桌面。使用完毕后点「断开」。</li>
+          <li data-i18n="guide.s2.li1">在被控 Windows 电脑上打开 Yori 远程，找到「开始协助」中的本机设备码。</li>
+          <li data-i18n-html="guide.s2.li2">在控制电脑上用 Chrome 或 Edge 打开 <a href="web-demo/">YoriDesk 网页控制</a>。按提示通过 GitHub 登录 RustDesk 公共测试线路，再回到 YoriDesk 页面。</li>
+          <li data-i18n="guide.s2.li3">输入设备码并点击「请求连接」。对方核对请求、点击允许后，你就能在当前网页中操作远端桌面。使用完毕后点「断开」。</li>
         </ol>
-        <p>这条公共线路仅供测试和演示。</p>
+        <p data-i18n="guide.s2.p">这条公共线路仅供测试和演示。</p>
       </section>
 
       <section class="doc-card" id="assist">
-        <h2>临时协助别人的电脑</h2>
+        <h2 data-i18n="guide.s3.h2">临时协助别人的电脑</h2>
         <ol>
-          <li>让对方分享设备码，并在对方能够看到屏幕时发起请求。</li>
-          <li>对方只需选择「允许本次连接」。协助结束后断开，下次协助可以从「全部设备 → 连接历史」再次发起。</li>
+          <li data-i18n="guide.s3.li1">让对方分享设备码，并在对方能够看到屏幕时发起请求。</li>
+          <li data-i18n="guide.s3.li2">对方只需选择「允许本次连接」。协助结束后断开，下次协助可以从「全部设备 → 连接历史」再次发起。</li>
         </ol>
       </section>
 
       <section class="doc-card" id="pair">
-        <h2>记住自己的控制电脑</h2>
+        <h2 data-i18n="guide.s4.h2">记住自己的控制电脑</h2>
         <ol>
-          <li>两端使用 1.5.13 或更高版本，首次配对时让被控端有人在场。</li>
-          <li>被控端勾选「以后始终允许这台电脑」，点「允许并记住」，完成 Windows 管理员确认，核对两边显示的设备密钥指纹。</li>
-          <li>断开后用同一台电脑重连。家中电脑要保持开机、联网、唤醒并运行接收服务。要取消授权，在被控端打开「设置 → 安全 → 管理已授权电脑」。</li>
+          <li data-i18n="guide.s4.li1">两端使用 1.5.13 或更高版本，首次配对时让被控端有人在场。</li>
+          <li data-i18n="guide.s4.li2">被控端勾选「以后始终允许这台电脑」，点「允许并记住」，完成 Windows 管理员确认，核对两边显示的设备密钥指纹。</li>
+          <li data-i18n="guide.s4.li3">断开后用同一台电脑重连。家中电脑要保持开机、联网、唤醒并运行接收服务。要取消授权，在被控端打开「设置 → 安全 → 管理已授权电脑」。</li>
         </ol>
       </section>
 
       <section class="doc-card" id="files">
-        <h2>在两台电脑之间传文件</h2>
+        <h2 data-i18n="guide.s5.h2">在两台电脑之间传文件</h2>
         <ol>
-          <li>在设备列表选中对方的电脑，从可用操作打开「文件传输」。也可以从连接按钮旁的菜单选择文件传输。</li>
-          <li>取得对方授权，在文件窗口里确认来源和目标电脑，选好文件与目标文件夹，再发起传输。先用一个小文件测试，在目标目录打开它确认传输完成。</li>
+          <li data-i18n="guide.s5.li1">在设备列表选中对方的电脑，从可用操作打开「文件传输」。也可以从连接按钮旁的菜单选择文件传输。</li>
+          <li data-i18n="guide.s5.li2">取得对方授权，在文件窗口里确认来源和目标电脑，选好文件与目标文件夹，再发起传输。先用一个小文件测试，在目标目录打开它确认传输完成。</li>
         </ol>
       </section>
 
       <section class="doc-card" id="display">
-        <h2>切换屏幕、调整画质和声音</h2>
+        <h2 data-i18n="guide.s6.h2">切换屏幕、调整画质和声音</h2>
         <ol>
-          <li>连接成功后打开远控窗口右上角的「控制中心」。远端接了多块显示器时，在显示选项里选择要看的屏幕。</li>
-          <li>播放一段带声音的视频，检查被控端允许传输声音，并在会话中启用音频。</li>
-          <li>画面赶不上操作时，先试「速度最优化」。打开「显示设置 → 显示质量监测」，对比切换前后的网络往返时间、帧率和排队情况。</li>
+          <li data-i18n="guide.s6.li1">连接成功后打开远控窗口右上角的「控制中心」。远端接了多块显示器时，在显示选项里选择要看的屏幕。</li>
+          <li data-i18n="guide.s6.li2">播放一段带声音的视频，检查被控端允许传输声音，并在会话中启用音频。</li>
+          <li data-i18n="guide.s6.li3">画面赶不上操作时，先试「速度最优化」。打开「显示设置 → 显示质量监测」，对比切换前后的网络往返时间、帧率和排队情况。</li>
         </ol>
       </section>
 
       <section class="doc-card" id="apps">
-        <h2>快速启动常用应用</h2>
+        <h2 data-i18n="guide.s7.h2">快速启动常用应用</h2>
         <ol>
-          <li>两台电脑升级到 1.6.0，使用支持设备目录的账号，先完成设备配对。</li>
-          <li>在被控端打开「设置 → 安全 → 管理可快速启动的应用」，添加要共享的本机程序（支持本机固定硬盘上的 <code>.exe</code>）。</li>
-          <li>在控制端打开自己的设备详情，选择「快速启动 → 添加应用」。以后点击该应用即可启动。被控端需要进入已解锁的 Windows 桌面。</li>
+          <li data-i18n="guide.s7.li1">两台电脑升级到 1.6.0，使用支持设备目录的账号，先完成设备配对。</li>
+          <li data-i18n-html="guide.s7.li2">在被控端打开「设置 → 安全 → 管理可快速启动的应用」，添加要共享的本机程序（支持本机固定硬盘上的 <code>.exe</code>）。</li>
+          <li data-i18n="guide.s7.li3">在控制端打开自己的设备详情，选择「快速启动 → 添加应用」。以后点击该应用即可启动。被控端需要进入已解锁的 Windows 桌面。</li>
         </ol>
       </section>
 
       <section class="doc-card" id="update">
-        <h2>安装位置、语言和在线更新</h2>
+        <h2 data-i18n="guide.s8.h2">安装位置、语言和在线更新</h2>
         <ol>
-          <li>手动安装时可以选择简体中文、日本語或 English。选择中文时桌面快捷方式叫「Yori 远程」，选择日语或英语时叫「YoriDesk」。卸载时沿用安装语言。1.5.15 起，全新安装或手动升级到更高版本时可选本机程序目录。</li>
-          <li>从 1.6.2 或更早版本升级时，请先结束远程会话，<a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">下载 Windows 正式版</a>并覆盖安装。</li>
-          <li>从 1.6.3 开始，可以在「设置 → 关于」点「检查更新」，也可以开启「启动时检查更新」。安装前会询问。</li>
+          <li data-i18n="guide.s8.li1">手动安装时可以选择简体中文、日本語或 English。选择中文时桌面快捷方式叫「Yori 远程」，选择日语或英语时叫「YoriDesk」。卸载时沿用安装语言。1.5.15 起，全新安装或手动升级到更高版本时可选本机程序目录。</li>
+          <li data-i18n-html="guide.s8.li2">从 1.6.2 或更早版本升级时，请先结束远程会话，<a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe">下载 Windows 正式版</a>并覆盖安装。</li>
+          <li data-i18n="guide.s8.li3">从 1.6.3 开始，可以在「设置 → 关于」点「检查更新」，也可以开启「启动时检查更新」。安装前会询问。</li>
         </ol>
       </section>
 
       <div class="doc-footer-cta">
-        <span>遇到问题或想查错误码？</span>
-        <a class="more-link" href="faq.html">查看常见问题 →</a>
+        <span data-i18n="guide.ctaText">遇到问题或想查错误码？</span>
+        <a class="more-link" href="faq.html" data-i18n="guide.ctaLink">查看常见问题 →</a>
       </div>
     </div>
   </main>
@@ -129,10 +129,16 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top: 0;">
-        <span>YoriDesk · <a href="index.html">返回首页</a> · <a href="releases.html">更新日志</a> · <a href="faq.html">常见问题</a></span>
-        <span><a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener">GitHub 仓库</a> · <a href="https://github.com/RIKUASA318/ReachDesk/blob/main/LICENCE" target="_blank" rel="noopener">GNU AGPL v3</a></span>
+        <span><span data-i18n="brand.name">Yori 远程</span> · <a href="index.html" data-i18n="common.home">返回首页</a> · <a href="releases.html" data-i18n="nav.releases">更新日志</a> · <a href="faq.html" data-i18n="nav.faq">常见问题</a> · <a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener" data-i18n="common.githubRepo">GitHub 仓库</a></span>
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <button type="button" class="lang-btn" data-set-lang="zh-cn">简体中文</button>
+          <button type="button" class="lang-btn" data-set-lang="ja">日本語</button>
+          <button type="button" class="lang-btn" data-set-lang="en">English</button>
+        </div>
       </div>
     </div>
   </footer>
+  <script src="i18n.js"></script>
 </body>
 </html>

@@ -3,139 +3,139 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>常见问题 · Yori 远程</title>
+  <title>常见问题 · YoriDesk</title>
   <meta name="description" content="查找设备支持、画面设置、远程授权和连接错误的解答。">
   <link rel="icon" href="assets/favicon.ico">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-page="faq">
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand" href="index.html">
         <img src="assets/icon.png" alt="Yori 远程">
-        <span>Yori 远程</span>
+        <span data-i18n="brand.name">Yori 远程</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="guide.html">连接指南</a>
-        <a class="active" href="faq.html">常见问题</a>
-        <a href="releases.html">更新日志</a>
+        <a href="guide.html" data-i18n="nav.guide">连接指南</a>
+        <a class="active" href="faq.html" data-i18n="nav.faq">常见问题</a>
+        <a href="releases.html" data-i18n="nav.releases">更新日志</a>
       </nav>
     </div>
   </header>
 
   <section class="doc-top">
     <div class="container">
-      <div class="breadcrumb"><a href="index.html">Yori 远程</a><span>/</span><span>常见问题</span></div>
-      <h1>常见问题</h1>
-      <p>查找设备支持、画面设置、远程授权和连接错误的解答。</p>
+      <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.faq">常见问题</span></div>
+      <h1 data-i18n="faq.h1">常见问题</h1>
+      <p data-i18n="faq.sub">查找设备支持、画面设置、远程授权和连接错误的解答。</p>
     </div>
   </section>
 
   <main class="container doc-body">
     <aside class="doc-toc" aria-label="问题分类">
-      <h2>问题分类</h2>
+      <h2 data-i18n="faq.tocTitle">问题分类</h2>
       <ul>
-        <li><a href="#platform">设备与平台</a></li>
-        <li><a href="#screen">画面与操作</a></li>
-        <li><a href="#network">连接与排错</a></li>
-        <li><a href="#access">授权与账号</a></li>
+        <li><a href="#platform" data-i18n="faq.g1">设备与平台</a></li>
+        <li><a href="#screen" data-i18n="faq.g2">画面与操作</a></li>
+        <li><a href="#network" data-i18n="faq.g3">连接与排错</a></li>
+        <li><a href="#access" data-i18n="faq.g4">授权与账号</a></li>
       </ul>
-      <p class="toc-note">第一次上手？<br><a href="guide.html">查看分步连接指南 →</a></p>
+      <p class="toc-note" data-i18n-html="faq.tocNote">第一次上手？<br><a href="guide.html">查看分步连接指南 →</a></p>
     </aside>
 
     <div class="doc-content">
       <div class="faq-search-box">
-        <label for="faqSearch">搜索问题</label>
+        <label for="faqSearch" data-i18n="faq.searchLabel">搜索问题</label>
         <div class="faq-input-row">
-          <input class="faq-search-input" id="faqSearch" type="search" placeholder="例如：真彩、iPad、连接超时">
+          <input class="faq-search-input" id="faqSearch" type="search" data-i18n-placeholder="faq.searchPlaceholder" placeholder="例如：真彩、iPad、连接超时">
         </div>
         <p class="faq-count" id="faqCount">共 13 条常见问题</p>
       </div>
 
       <section class="faq-group" id="platform">
-        <h2>设备与平台</h2>
+        <h2 data-i18n="faq.g1">设备与平台</h2>
 
         <details class="faq-item" open>
-          <summary>YoriDesk 有自己的网页控制端吗？</summary>
-          <p>可以。请在电脑上用 Chrome 或 Edge 打开<a href="web-demo/">网页控制（公测）</a>，通过 GitHub 登录 RustDesk 公共测试线路。回到 YoriDesk 页面输入对方的设备码，等对方点击允许后，就可以用鼠标和键盘操作远端电脑。<a href="guide.html#web">查看网页操作步骤</a></p>
+          <summary data-i18n="faq.q1">YoriDesk 有自己的网页控制端吗？</summary>
+          <p data-i18n-html="faq.a1">可以。请在电脑上用 Chrome 或 Edge 打开<a href="web-demo/">网页控制（公测）</a>，通过 GitHub 登录 RustDesk 公共测试线路。回到 YoriDesk 页面输入对方的设备码，等对方点击允许后，就可以用鼠标和键盘操作远端电脑。<a href="guide.html#web">查看网页操作步骤</a></p>
         </details>
 
         <details class="faq-item">
-          <summary>手机、iPad 或安卓设备如何远程控制电脑？</summary>
-          <p>YoriDesk 当前发布的是 Windows x64 客户端。iPhone、iPad 和安卓设备可以浏览官网，当前没有对应的 YoriDesk 客户端。</p>
+          <summary data-i18n="faq.q2">手机、iPad 或安卓设备如何远程控制电脑？</summary>
+          <p data-i18n="faq.a2">YoriDesk 当前发布的是 Windows x64 客户端。iPhone、iPad 和安卓设备可以浏览官网，当前没有对应的 YoriDesk 客户端。</p>
         </details>
 
         <details class="faq-item">
-          <summary>能用 YoriDesk 控制 Mac 或把平板用作无线副屏吗？</summary>
-          <p>目前公布的安装包适用于 Windows x64。被控 Mac 和平板无线副屏都没有已发布的 YoriDesk 使用流程。</p>
+          <summary data-i18n="faq.q3">能用 YoriDesk 控制 Mac 或把平板用作无线副屏吗？</summary>
+          <p data-i18n="faq.a3">目前公布的安装包适用于 Windows x64。被控 Mac 和平板无线副屏都没有已发布的 YoriDesk 使用流程。</p>
         </details>
       </section>
 
       <section class="faq-group" id="screen">
-        <h2>画面与操作</h2>
+        <h2 data-i18n="faq.g2">画面与操作</h2>
 
         <details class="faq-item">
-          <summary>哪些设备可以开启真彩模式？</summary>
-          <p>会话是否提供真彩色（4:4:4）取决于协商出来的编解码格式。在现有实现中，对端版本需兼容，当前使用 VP9 或 AV1 时才会出现对应选项。打开显示质量监测查看实际编码，再检查显示设置。</p>
+          <summary data-i18n="faq.q4">哪些设备可以开启真彩模式？</summary>
+          <p data-i18n="faq.a4">会话是否提供真彩色（4:4:4）取决于协商出来的编解码格式。在现有实现中，对端版本需兼容，当前使用 VP9 或 AV1 时才会出现对应选项。打开显示质量监测查看实际编码，再检查显示设置。</p>
         </details>
 
         <details class="faq-item">
-          <summary>怎么查看远端桌面或使用多个屏幕？</summary>
-          <p>用设备码连接并获准后，就能看到远端桌面。远端有多块显示器时，在控制中心选择屏幕；显示设置也提供将各屏幕分别显示为窗口的选项。</p>
+          <summary data-i18n="faq.q5">怎么查看远端桌面或使用多个屏幕？</summary>
+          <p data-i18n="faq.a5">用设备码连接并获准后，就能看到远端桌面。远端有多块显示器时，在控制中心选择屏幕；显示设置也提供将各屏幕分别显示为窗口的选项。</p>
         </details>
 
         <details class="faq-item">
-          <summary>怎么用鼠标右键？可以调触控灵敏度或虚拟按键透明度吗？</summary>
-          <p>在已允许键鼠控制的 Windows 会话中，把光标移到远端桌面，直接按实体鼠标右键。观看模式只显示画面。手机虚拟按键的灵敏度和透明度目前没有对应的 YoriDesk 设置。</p>
+          <summary data-i18n="faq.q6">怎么用鼠标右键？可以调触控灵敏度或虚拟按键透明度吗？</summary>
+          <p data-i18n="faq.a6">在已允许键鼠控制的 Windows 会话中，把光标移到远端桌面，直接按实体鼠标右键。观看模式只显示画面。手机虚拟按键的灵敏度和透明度目前没有对应的 YoriDesk 设置。</p>
         </details>
       </section>
 
       <section class="faq-group" id="network">
-        <h2>连接与排错</h2>
+        <h2 data-i18n="faq.g3">连接与排错</h2>
 
         <details class="faq-item">
-          <summary>两台电脑不在同一个 Wi-Fi，可以连接吗？</summary>
-          <p>可以。两端都要联网并就绪。跨城和跨国连接的体验受线路、可用带宽以及直连或中继方式影响。</p>
+          <summary data-i18n="faq.q7">两台电脑不在同一个 Wi-Fi，可以连接吗？</summary>
+          <p data-i18n="faq.a7">可以。两端都要联网并就绪。跨城和跨国连接的体验受线路、可用带宽以及直连或中继方式影响。</p>
         </details>
 
         <details class="faq-item">
-          <summary>提示 The connection is not allowed，要求登录怎么办？</summary>
-          <p>如果错误详情写明公共服务器要求登录，请在发起连接的电脑上打开顶部账户图标并完成登录，再重新发起连接。</p>
+          <summary data-i18n="faq.q8">提示 The connection is not allowed，要求登录怎么办？</summary>
+          <p data-i18n="faq.a8">如果错误详情写明公共服务器要求登录，请在发起连接的电脑上打开顶部账户图标并完成登录，再重新发起连接。</p>
         </details>
 
         <details class="faq-item">
-          <summary>对方离线、连接超时或迟迟看不到画面怎么办？</summary>
-          <p>请对方确认电脑已唤醒、联网，设备码正确且客户端已就绪。留意被控端是否有待批准的弹窗。如果已经登录或获得授权仍然失败，请记录完整错误文字、两端版本和发生时间。</p>
+          <summary data-i18n="faq.q9">对方离线、连接超时或迟迟看不到画面怎么办？</summary>
+          <p data-i18n="faq.a9">请对方确认电脑已唤醒、联网，设备码正确且客户端已就绪。留意被控端是否有待批准的弹窗。如果已经登录或获得授权仍然失败，请记录完整错误文字、两端版本和发生时间。</p>
         </details>
 
         <details class="faq-item">
-          <summary>为什么跨网操作后画面慢半拍？</summary>
-          <p>先在显示质量监测中查看连接类型、网络往返和排队峰值，再调低画质，对比操作同一窗口时的变化。静止桌面的帧率可以为零。</p>
+          <summary data-i18n="faq.q10">为什么跨网操作后画面慢半拍？</summary>
+          <p data-i18n="faq.a10">先在显示质量监测中查看连接类型、网络往返和排队峰值，再调低画质，对比操作同一窗口时的变化。静止桌面的帧率可以为零。</p>
         </details>
 
         <details class="faq-item">
-          <summary>遇到其他错误码，怎么反馈？</summary>
-          <p>记录错误码和完整提示，在两端的「设置 → 关于」查看版本，写清哪一步失败、对方是否收到请求。反馈前遮住设备码、账号和验证码，然后前往 <a href="https://github.com/RIKUASA318/ReachDesk/issues" target="_blank" rel="noopener">GitHub Issues</a> 提交。</p>
+          <summary data-i18n="faq.q11">遇到其他错误码，怎么反馈？</summary>
+          <p data-i18n-html="faq.a11">记录错误码和完整提示，在两端的「设置 → 关于」查看版本，写清哪一步失败、对方是否收到请求。反馈前遮住设备码、账号和验证码，然后前往 <a href="https://github.com/RIKUASA318/ReachDesk/issues" target="_blank" rel="noopener">GitHub Issues</a> 提交。</p>
         </details>
       </section>
 
       <section class="faq-group" id="access">
-        <h2>授权与账号</h2>
+        <h2 data-i18n="faq.g4">授权与账号</h2>
 
         <details class="faq-item">
-          <summary>被控电脑旁边没人，还能连上吗？</summary>
-          <p>先在被控端为自己的控制电脑完成配对。以后保持被控端开机、联网、唤醒并运行接收服务，就能从已授权电脑重连。</p>
+          <summary data-i18n="faq.q12">被控电脑旁边没人，还能连上吗？</summary>
+          <p data-i18n="faq.a12">先在被控端为自己的控制电脑完成配对。以后保持被控端开机、联网、唤醒并运行接收服务，就能从已授权电脑重连。</p>
         </details>
 
         <details class="faq-item">
-          <summary>连接过别人的电脑，为什么没出现在「我的设备」？</summary>
-          <p>通过设备码协助的电脑在「全部设备 → 连接历史」。只有账号设备目录确认属于你的其他电脑才出现在「我的设备」。公共服务可能限制设备目录。</p>
+          <summary data-i18n="faq.q13">连接过别人的电脑，为什么没出现在「我的设备」？</summary>
+          <p data-i18n="faq.a13">通过设备码协助的电脑在「全部设备 → 连接历史」。只有账号设备目录确认属于你的其他电脑才出现在「我的设备」。公共服务可能限制设备目录。</p>
         </details>
       </section>
 
       <div class="doc-footer-cta">
-        <span>想从头看一遍完整操作步骤？</span>
-        <a class="more-link" href="guide.html">查看分步连接指南 →</a>
+        <span data-i18n="faq.ctaText">想从头看一遍完整操作步骤？</span>
+        <a class="more-link" href="guide.html" data-i18n="faq.ctaLink">查看分步连接指南 →</a>
       </div>
     </div>
   </main>
@@ -143,12 +143,18 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top: 0;">
-        <span>YoriDesk · <a href="index.html">返回首页</a> · <a href="guide.html">连接指南</a> · <a href="releases.html">更新日志</a></span>
-        <span><a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener">GitHub 仓库</a> · <a href="https://github.com/RIKUASA318/ReachDesk/blob/main/LICENCE" target="_blank" rel="noopener">GNU AGPL v3</a></span>
+        <span><span data-i18n="brand.name">Yori 远程</span> · <a href="index.html" data-i18n="common.home">返回首页</a> · <a href="guide.html" data-i18n="nav.guide">连接指南</a> · <a href="releases.html" data-i18n="nav.releases">更新日志</a> · <a href="https://github.com/RIKUASA318/ReachDesk" target="_blank" rel="noopener" data-i18n="common.githubRepo">GitHub 仓库</a></span>
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <button type="button" class="lang-btn" data-set-lang="zh-cn">简体中文</button>
+          <button type="button" class="lang-btn" data-set-lang="ja">日本語</button>
+          <button type="button" class="lang-btn" data-set-lang="en">English</button>
+        </div>
       </div>
     </div>
   </footer>
 
+  <script src="i18n.js"></script>
   <script>
     (function () {
       var input = document.getElementById('faqSearch');
@@ -157,7 +163,7 @@
       var items = document.querySelectorAll('.faq-item');
       var total = items.length;
 
-      input.addEventListener('input', function () {
+      function runFilter() {
         var q = input.value.trim().toLowerCase();
         var matched = 0;
         groups.forEach(function (group) {
@@ -174,10 +180,14 @@
           });
           group.style.display = visibleInGroup > 0 ? '' : 'none';
         });
-        countEl.textContent = q
-          ? (matched > 0 ? '找到 ' + matched + ' 条相关问题' : '没有找到匹配的问题，试试换个关键词。')
-          : '共 ' + total + ' 条常见问题';
-      });
+        if (window.YoriI18n) {
+          countEl.textContent = window.YoriI18n.formatFaqCount(matched, total, q);
+        }
+      }
+
+      input.addEventListener('input', runFilter);
+      window.addEventListener('yori:langchange', runFilter);
+      runFilter();
     })();
   </script>
 </body>
