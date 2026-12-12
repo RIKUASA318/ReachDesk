@@ -39,6 +39,7 @@ def fetch_releases(input_path: str | None) -> list[dict]:
 
 def normalize_brand(text: str, *, is_title: bool = False) -> str:
     text = text.replace("Windows x64 安装包为 ReachDesk.exe。", "")
+    text = text.replace("Windows x64 安装包为 YoriDesk-Setup.exe。", "")
     text = text.replace("ReachDesk.exe", "YoriDesk 安装包")
     text = text.replace("ReachRemote-Setup.exe", "YoriDesk 安装包")
     text = text.replace("ReachRemote", "YoriDesk")
@@ -54,7 +55,7 @@ def normalize_url(url: str) -> str:
     if url.startswith("https://reach-remote.dicedclef4.chatgpt.site"):
         return "index.html"
     if "ReachDesktop/releases/latest/download/ReachRemote-Setup.exe" in url:
-        return f"https://github.com/{REPO}/releases/latest/download/ReachDesk.exe"
+        return f"https://github.com/{REPO}/releases/latest/download/YoriDesk-Setup.exe"
     return url
 
 
