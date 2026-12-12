@@ -92,16 +92,18 @@ def open_update(check_assist=False, *, about=False):
         find_label("开始协助")
         find_label("全部设备")
         activate("关于")
-        find_label("版本" if int(os.environ["SOURCE_BUILD"]) >= 80 else "客户端版本", embedded=True)
+        # SOURCE_BUILD still refers to the old installer after an online upgrade.
+        version = subprocess.check_output([str(app), "--version"], text=True).strip()
+        label = "版本" if tuple(map(int,version.split("."))) >= (1,8,1) else "客户端版本"
+        find_label(label, embedded=True)
         activate("开始协助")
         find_label("连接伙伴设备", embedded=True)
         activate("设置")
         activate("关于")
         find_label("启动时检查更新", embedded=True)
-        version = subprocess.check_output([str(app), "--version"], text=True).strip()
         if version != "1.5.4":  # Upstream CLI version in builds 5–8.
             assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), version
-            window = find_label("版本" if int(os.environ["SOURCE_BUILD"]) >= 80 else "客户端版本", embedded=True).top_level_parent()
+            window = find_label(label, embedded=True).top_level_parent()
             if int(os.environ["SOURCE_BUILD"]) >= 45:
                 native_window = win32.window(handle=window.handle)
                 assert native_window.window_text() in ("YoriDesk", "ReachDesk"), native_window.window_text()
