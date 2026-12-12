@@ -1,7 +1,7 @@
 name: Verify Windows installer
 on:
   workflow_run:
-    workflows: ["Build ReachDesk"]
+    workflows: ["Build YoriDesk"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          name: ReachRemote-x64
+          name: YoriDesk-x64
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run-id || github.event.workflow_run.id }}
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -40,7 +40,7 @@ jobs:
         run: |
           $previous = gh api "repos/$env:GH_REPO/releases/latest" | ConvertFrom-Json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $asset = @('ReachDesk.exe','ReachRemote-Setup.exe','ReachRemote-x64.msi') |
+          $asset = @('YoriDesk-Setup.exe','ReachDesk.exe','ReachRemote-Setup.exe','ReachRemote-x64.msi') |
             Where-Object { $_ -in $previous.assets.name } | Select-Object -First 1
           if (!$asset) { throw 'Previous installer missing' }
           $oldExe = $asset.EndsWith('.exe')
@@ -50,18 +50,20 @@ jobs:
           if ($oldExe) { $p = Start-Process $old -ArgumentList '/quiet /norestart' -Wait -PassThru }
           else { $p = Start-Process msiexec -ArgumentList "/i `"$old`" /qn /norestart" -Wait -PassThru }
           if ($p.ExitCode -notin 0,3010) { throw "Previous installation failed ($($p.ExitCode))" }
-          $app = "$env:ProgramFiles/ReachRemote/ReachRemote.exe"
+          $app = @("$env:ProgramFiles/YoriDesk/YoriDesk.exe","$env:ProgramFiles/ReachRemote/ReachRemote.exe") |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$app) { throw 'Previous installed binary not found' }
           $previousVersion = (& $app --version | Out-String).Trim()
           "PREVIOUS_VERSION=$previousVersion" >> $env:GITHUB_ENV
       - name: Choose a directory on a separate NTFS volume in the installer
         if: matrix.install-mode == 'choose' || matrix.install-mode == 'relocate'
         run: |
-          $disk = Join-Path $env:RUNNER_TEMP 'reach-installer-test.vhd'
+          $disk = Join-Path $env:RUNNER_TEMP 'yori-installer-test.vhd'
           if ((Test-Path $disk) -or (Test-Path V:\)) { throw 'Test volume is already in use' }
           @(
             "create vdisk file=`"$disk`" maximum=2048 type=expandable",
             "select vdisk file=`"$disk`"", "attach vdisk", "create partition primary",
-            "format fs=ntfs quick label=ReachTest", "assign letter=V"
+            "format fs=ntfs quick label=YoriTest", "assign letter=V"
           ) | Set-Content diskpart.txt -Encoding ascii
           diskpart /s diskpart.txt
           if (!(Test-Path V:\)) { throw 'Could not mount fresh test disk' }
@@ -82,21 +84,23 @@ jobs:
       - name: Install EXE and verify the application
         shell: pwsh
         run: |
-          $package = (Resolve-Path ReachDesk.exe).Path
+          $package = (Resolve-Path YoriDesk-Setup.exe).Path
           $process = Start-Process $package -ArgumentList '/quiet /norestart /log install.log' -Wait -PassThru
           if ($process.ExitCode -notin 0,3010) {
             Get-Content install.log -Tail 80
             throw "Installation failed ($($process.ExitCode))"
           }
-          $folder = if ($env:CHOSEN_PATH) { $env:CHOSEN_PATH } else { "$env:ProgramFiles\ReachRemote" }
-          $app = Get-Item (Join-Path $folder 'ReachRemote.exe')
+          $folder = if ($env:CHOSEN_PATH) { $env:CHOSEN_PATH } else { "$env:ProgramFiles\YoriDesk" }
+          $app = Get-Item (Join-Path $folder 'YoriDesk.exe')
+          if (Test-Path "$env:ProgramFiles\ReachRemote\ReachRemote.exe") { throw 'Legacy ReachRemote directory was not cleaned up' }
+          if (Get-CimInstance Win32_Service -Filter "Name='ReachRemote'") { throw 'Legacy ReachRemote service still exists' }
           if ($env:CHOSEN_PATH) {
-            if (Test-Path "$env:ProgramFiles\ReachRemote\ReachRemote.exe") { throw 'Unexpected duplicate installation' }
-            $state = Get-ItemProperty 'HKLM:/Software/ReachRemote/InstallState/ReachRemote'
+            if (Test-Path "$env:ProgramFiles\YoriDesk\YoriDesk.exe") { throw 'Unexpected duplicate installation' }
+            $state = Get-ItemProperty 'HKLM:/Software/YoriDesk/InstallState/YoriDesk'
             if ($state.InstallLocation.TrimEnd('\') -ne $folder) { throw "Unexpected location: $($state.InstallLocation)" }
             $repair = Start-Process $package -ArgumentList '/quiet /norestart /log repair.log' -Wait -PassThru
             if ($repair.ExitCode -notin 0,3010) { Get-Content repair.log -Tail 70; throw 'In-place repair failed' }
-            $service = Get-CimInstance Win32_Service -Filter "Name='ReachRemote'"
+            $service = Get-CimInstance Win32_Service -Filter "Name='YoriDesk'"
             if ($service.PathName -notlike "`"$($app.FullName)`"*") { throw "Unexpected service image $($service.PathName)" }
             $shell = New-Object -ComObject WScript.Shell
             $links = Get-ChildItem (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'YoriDesk') -Filter *.lnk
@@ -106,8 +110,8 @@ jobs:
                 ((Get-FileHash $dest).Hash -eq (Get-FileHash $app.FullName).Hash)
             } | Select-Object -First 1
             if (!$match) { throw 'Start menu shortcut does not point to the selected application' }
-            if (!(Test-Path (Join-Path $folder 'ReachUpdate.exe'))) { throw 'Updater missing from the chosen directory' }
-            if (!(Test-Path (Join-Path $folder 'ReachUninstall.exe'))) { throw 'Uninstaller missing from the chosen directory' }
+            if (!(Test-Path (Join-Path $folder 'YoriUpdate.exe'))) { throw 'Updater missing from the chosen directory' }
+            if (!(Test-Path (Join-Path $folder 'YoriUninstall.exe'))) { throw 'Uninstaller missing from the chosen directory' }
           }
           if (!$app) { throw 'Installed application missing' }
           $version = (& $app.FullName --version | Out-String).Trim()
@@ -121,12 +125,12 @@ jobs:
             throw "Upgrade failed: $env:PREVIOUS_VERSION to $version"
           }
           if ([version]$version -ge [version]'1.5.13') {
-            if (!(Test-Path (Join-Path $app.DirectoryName 'ReachPairing.exe'))) { throw 'Pairing tool missing' }
+            if (!(Test-Path (Join-Path $app.DirectoryName 'YoriPairing.exe'))) { throw 'Pairing tool missing' }
             $probe = Start-Process $app.FullName -ArgumentList @('--reach-pairing-check','1234567',('a' * 64),'123456') -PassThru
             if (!$probe.WaitForExit(12000) -or $probe.ExitCode -ne 2) { throw 'Pairing must require a matching pending request' }
           }
           if ([version]$version -ge [version]'1.6.0') {
-            $helper = Join-Path $app.DirectoryName 'ReachPairing.exe'
+            $helper = Join-Path $app.DirectoryName 'YoriPairing.exe'
             $invalid = Start-Process $helper -ArgumentList @('open-app','not-an-app-id') -PassThru
             if (!$invalid.WaitForExit(10000) -or $invalid.ExitCode -ne 2) { throw 'Expected rejection of a non-catalog ID' }
             $unknown = Start-Process $helper -ArgumentList @('open-app',([guid]::NewGuid().ToString('N'))) -PassThru
@@ -145,7 +149,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          name: ReachRemote-x64
+          name: YoriDesk-x64
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run-id || github.event.workflow_run.id }}
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -171,7 +175,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          name: ReachRemote-x64
+          name: YoriDesk-x64
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id || inputs.run-id }}
       - name: Publish verified installer
@@ -185,16 +189,16 @@ jobs:
           jq -e --arg repo "$GH_REPO" '.head_repository.full_name == $repo and .path == ".github/workflows/windows.yml" and .head_branch == "main" and (.event == "push" or .event == "workflow_dispatch") and .conclusion == "success"' build.json >/dev/null
           BUILD_SHA=$(jq -r .head_sha build.json)
           RUN_NUMBER=$(jq -r .run_number build.json)
-          gh api "repos/$GH_REPO/contents/VERSION?ref=$BUILD_SHA" --jq .content | base64 -d | tr -d '\r\n' > reach-version.txt
-          grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' reach-version.txt
+          gh api "repos/$GH_REPO/contents/VERSION?ref=$BUILD_SHA" --jq .content | base64 -d | tr -d '\r\n' > yori-version.txt
+          grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' yori-version.txt
           curl -fsSL --retry 3 https://github.com/sigstore/cosign/releases/download/v2.5.3/cosign-linux-amd64 -o ./cosign
           echo "783b5d6c74105401c63946c68d9b2a4e1aab3c8abce043e06b8510b02b623ec9  cosign" | sha256sum -c -
           chmod +x cosign
           curl -fsSL --retry 3 "https://raw.githubusercontent.com/sigstore/cosign/v2.5.3/LICENSE" -o cosign-LICENSE.txt
-          sha256sum ReachDesk.exe > SHA256SUMS.txt
-          printf 'ReachDesk.exe\n%s\n%s\n%s\n' "$RUN_NUMBER" "$(stat -c %s ReachDesk.exe)" "$(cut -d ' ' -f 1 SHA256SUMS.txt)" > reach-update.txt
-          ./cosign sign-blob --yes --new-bundle-format --bundle reach-update.sigstore.json reach-update.txt
-          ./cosign verify-blob --bundle reach-update.sigstore.json --certificate-identity "https://github.com/$GH_REPO/.github/workflows/verify.yml@refs/heads/main" --certificate-oidc-issuer https://token.actions.githubusercontent.com reach-update.txt
+          sha256sum YoriDesk-Setup.exe > SHA256SUMS.txt
+          printf 'YoriDesk-Setup.exe\n%s\n%s\n%s\n' "$RUN_NUMBER" "$(stat -c %s YoriDesk-Setup.exe)" "$(cut -d ' ' -f 1 SHA256SUMS.txt)" > yori-update.txt
+          ./cosign sign-blob --yes --new-bundle-format --bundle yori-update.sigstore.json yori-update.txt
+          ./cosign verify-blob --bundle yori-update.sigstore.json --certificate-identity "https://github.com/$GH_REPO/.github/workflows/verify.yml@refs/heads/main" --certificate-oidc-issuer https://token.actions.githubusercontent.com yori-update.txt
           echo "REACH_TAG=preview-$RUN_NUMBER" >> "$GITHUB_ENV"
           echo "BUILD_SHA=$BUILD_SHA" >> "$GITHUB_ENV"
       - name: Preserve signed files
@@ -202,9 +206,9 @@ jobs:
         with:
           name: signed-update-files
           path: |
-            reach-update.txt
-            reach-update.sigstore.json
-            reach-version.txt
+            yori-update.txt
+            yori-update.sigstore.json
+            yori-version.txt
             SHA256SUMS.txt
             cosign-LICENSE.txt
       - name: Publish release assets
@@ -217,5 +221,5 @@ jobs:
             gh release create "$REACH_TAG" --target "$BUILD_SHA" --draft --prerelease --title "YoriDesk · $REACH_TAG" --notes "Windows x64 在线更新版本。"
           fi
           test "$(gh release view "$REACH_TAG" --json isDraft --jq .isDraft)" = true
-          gh release upload "$REACH_TAG" ReachDesk.exe SHA256SUMS.txt reach-update.txt reach-update.sigstore.json reach-version.txt cosign-LICENSE.txt --clobber
+          gh release upload "$REACH_TAG" YoriDesk-Setup.exe SHA256SUMS.txt yori-update.txt yori-update.sigstore.json yori-version.txt cosign-LICENSE.txt --clobber
           gh release edit "$REACH_TAG" --draft=false --prerelease

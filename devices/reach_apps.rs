@@ -2,8 +2,8 @@
 use std::path::Path;
 use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
 
-const CATALOG: &str = r"SOFTWARE\ReachRemote\QuickApps";
-const GRANTS: &str = r"SOFTWARE\ReachRemote\PairedControllers";
+const CATALOG: &str = r"SOFTWARE\YoriDesk\QuickApps";
+const GRANTS: &str = r"SOFTWARE\YoriDesk\PairedControllers";
 
 pub fn allowed_controller(fingerprint: &str, peer_id: &str) -> bool {
     RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(GRANTS).ok()
@@ -16,7 +16,7 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 /// Mirror the path checks enforced by QuickApps.cs so the advertised catalog stays aligned
-/// with what ReachPairing.exe will actually launch.
+/// with what YoriPairing.exe will actually launch.
 fn is_allowed_executable(raw: &str) -> bool {
     let bytes = raw.as_bytes();
     if bytes.len() < 4 || !bytes[0].is_ascii_alphabetic() || bytes[1] != b':' || bytes[2] != b'\\' {
@@ -60,7 +60,7 @@ pub fn open(id: &str) -> bool {
         return false;
     }
     let Ok(mut helper) = std::env::current_exe() else { return false };
-    helper.set_file_name("ReachPairing.exe");
+    helper.set_file_name("YoriPairing.exe");
     let Some(exe) = helper.to_str() else { return false };
     let args = vec!["open-app", id];
     match platform::is_elevated(None) {

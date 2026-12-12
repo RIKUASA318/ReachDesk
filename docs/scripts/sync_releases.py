@@ -7,7 +7,7 @@ import os
 import re
 import urllib.request
 
-REPO = os.environ.get("GITHUB_REPOSITORY", "RIKUASA318/ReachDesk")
+REPO = os.environ.get("GITHUB_REPOSITORY", "RIKUASA318/YoriDesk")
 DOCS_DIR = Path(__file__).resolve().parents[1]
 
 

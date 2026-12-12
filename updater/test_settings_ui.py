@@ -9,8 +9,11 @@ import psutil
 from pywinauto import Desktop
 from pywinauto.uia_defines import NoPatternInterfaceError
 
-install_dir = Path(os.environ.get("REACH_TEST_INSTALL_DIR", Path(os.environ["ProgramFiles"]) / "ReachRemote"))
-app = install_dir / "ReachRemote.exe"
+_default_dir = Path(os.environ["ProgramFiles"]) / "YoriDesk"
+if not (_default_dir / "YoriDesk.exe").exists() and (Path(os.environ["ProgramFiles"]) / "ReachRemote" / "ReachRemote.exe").exists():
+    _default_dir = Path(os.environ["ProgramFiles"]) / "ReachRemote"
+install_dir = Path(os.environ.get("REACH_TEST_INSTALL_DIR", _default_dir))
+app = install_dir / ("YoriDesk.exe" if (install_dir / "YoriDesk.exe").exists() or not (install_dir / "ReachRemote.exe").exists() else "ReachRemote.exe")
 win32 = Desktop(backend="win32")
 uia = Desktop(backend="uia")
 
@@ -126,7 +129,7 @@ def open_update(check_assist=False, *, about=False):
         for title in ("Yori 远程 · 在线更新", "Reach 远程 · 在线更新"):
             for window in win32.windows(title=title):
                 proc = psutil.Process(window.process_id())
-                if proc.name().lower() == "reachupdate.exe":
+                if proc.name().lower() in ("yoriupdate.exe", "reachupdate.exe"):
                     return window
         time.sleep(.5)
     raise RuntimeError("Settings check did not open the updater result")

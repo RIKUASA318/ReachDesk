@@ -10,7 +10,7 @@ from pywinauto import Application
 
 from pywinauto.timings import wait_until
 
-app = Application(backend="uia").start(str(Path("ReachDesk.exe").resolve()))
+app = Application(backend="uia").start(str(Path("YoriDesk-Setup.exe").resolve()))
 wizard = app.window(title="YoriDesk Setup")
 wizard.wait("visible", timeout=30)
 combo = wizard.child_window(auto_id="LanguageCombo", control_type="ComboBox").wrapper_object()

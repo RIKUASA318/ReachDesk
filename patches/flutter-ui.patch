@@ -685,7 +685,7 @@ index ec7ab98..0df34ee 100644
      child: GestureDetector(
        onTap: () {
 -        launchUrl(Uri.parse('https://rustdesk.com'));
-+        launchUrl(Uri.parse('https://rikuasa318.github.io/ReachDesk/'));
++        launchUrl(Uri.parse('https://rikuasa318.github.io/YoriDesk/'));
        },
        child: Opacity(
            opacity: 0.5,
@@ -1264,7 +1264,7 @@ index d5facfa..12c5783 100644
  
    void onUsePublicServerGuide() {
 -    const url = "https://rustdesk.com/pricing";
-+    const url = "https://rikuasa318.github.io/ReachDesk/guide.html";
++    const url = "https://rikuasa318.github.io/YoriDesk/guide.html";
      canLaunchUrlString(url).then((can) {
        if (can) {
          launchUrlString(url);
@@ -2167,7 +2167,7 @@ index 77d445f..b3219a5 100644
 +    // Keep the updater itself replaceable while Windows Installer is running.
 +    final dir = await Directory.systemTemp.createTemp('ReachCheck-');
 +    try {
-+      final exe = await File('${app.path}/ReachUpdate.exe').copy('${dir.path}/ReachUpdate.exe');
++      final exe = await File('${app.path}/YoriUpdate.exe').copy('${dir.path}/YoriUpdate.exe');
 +      final p = await Process.start(exe.path, ['--root', app.path, if (startup) '--startup'], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
 +            ? Platform.localeName : bind.mainGetLocalOption(key: 'lang')});
 +      return await p.exitCode;
@@ -2645,7 +2645,7 @@ index 77d445f..b3219a5 100644
 +    final stored = bind.mainGetLocalOption(key: 'lang');
 +    try {
 +      final exe = File(Platform.resolvedExecutable).parent;
-+      final result = await Process.run('${exe.path}/ReachPairing.exe', [section],
++      final result = await Process.run('${exe.path}/YoriPairing.exe', [section],
 +          environment: {'REACH_UI_LANGUAGE':
 +              stored.isEmpty || stored == 'default' ? Platform.localeName : stored});
 +      if (mounted && result.exitCode != 0) showToast(translate('Could not open authorization settings.'));
@@ -3356,7 +3356,7 @@ index 6440e55..3ebd91c 100644
    }
  
 +  Widget reachMenu() {
-+    const help = 'https://rikuasa318.github.io/ReachDesk';
++    const help = 'https://rikuasa318.github.io/YoriDesk';
 +    final entries = <String, IconData>{
 +      'Lock this Windows desktop': Icons.lock_outline,
 +      'Help and feedback': Icons.help_outline,
@@ -3398,7 +3398,7 @@ index 6440e55..3ebd91c 100644
 +                ListTile(leading: const Icon(Icons.help_outline), title: Text(translate('Help')),
 +                  onTap: () => Navigator.pop(ctx, '$help/faq.html')),
 +                ListTile(leading: const Icon(Icons.feedback_outlined), title: Text(translate('Feedback')),
-+                  onTap: () => Navigator.pop(ctx, 'https://github.com/RIKUASA318/ReachDesk/issues')),
++                  onTap: () => Navigator.pop(ctx, 'https://github.com/RIKUASA318/YoriDesk/issues')),
 +              ]));
 +            if (link != null) await launchUrlString(link);
 +            break;
@@ -5312,7 +5312,7 @@ index eeb51b6..e778de6 100644
 +      setState(() => confirming = true);
 +      try {
 +        final folder = io.File(io.Platform.resolvedExecutable).parent;
-+        final approval = await io.Process.run('${folder.path}/ReachPairing.exe',
++        final approval = await io.Process.run('${folder.path}/YoriPairing.exe',
 +            ['add', key, peer, id.toString()], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
 +            ? io.Platform.localeName : bind.mainGetLocalOption(key: 'lang')});
 +        if (!mounted || approval.exitCode != 0) return;

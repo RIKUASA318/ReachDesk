@@ -7,7 +7,7 @@ from pathlib import Path
 from pywinauto import Desktop
 import psutil
 
-app=Path(os.environ['ProgramFiles'])/'ReachRemote/ReachRemote.exe'
+app=Path(os.environ['ProgramFiles'])/'YoriDesk/YoriDesk.exe'
 out=Path('lab-results').resolve()
 out.mkdir(exist_ok=True)
 base=subprocess.check_output(['wsl','-d','Debian','--','pwd'],text=True).strip()

@@ -190,7 +190,7 @@ class _StartupRowState extends State<_StartupRow> with WidgetsBindingObserver {
   Future<int> run(String command) async {
     final exe = File(Platform.resolvedExecutable).parent;
     return (await Process.run(
-            '${exe.path}/ReachUpdate.exe', ['--tray-startup', command]))
+            '${exe.path}/YoriUpdate.exe', ['--tray-startup', command]))
         .exitCode;
   }
 

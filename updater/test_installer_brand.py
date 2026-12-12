@@ -14,7 +14,7 @@ shortcut, caption, remove, success = {
     "zh-cn": ("Yori 远程", "卸载", "卸载", "卸载完成"),
     "ja": ("YoriDesk", "アンインストール", "アンインストール", "アンインストールが完了しました"),
 }[lang]
-app = Application(backend="uia").start(str(Path("ReachDesk.exe").resolve()))
+app = Application(backend="uia").start(str(Path("YoriDesk-Setup.exe").resolve()))
 wizard = app.window(title="YoriDesk Setup")
 wizard.wait("visible", timeout=30)
 combo = wizard.child_window(auto_id="LanguageCombo", control_type="ComboBox").wrapper_object()
@@ -32,9 +32,9 @@ finish_btn.wrapper_object().click_input()
 app.wait_for_process_exit(timeout=20)
 desktop = Path(os.environ["PUBLIC"]) / "Desktop"
 assert (desktop / (shortcut + ".lnk")).is_file(), list(desktop.glob("*.lnk"))
-with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\ReachRemote\InstallState\ReachRemote") as state:
+with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\YoriDesk\InstallState\YoriDesk") as state:
     assert winreg.QueryValueEx(state, "SetupLanguage")[0] == lang
-with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ReachRemote") as entry:
+with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\YoriDesk") as entry:
     assert winreg.QueryValueEx(entry, "DisplayName")[0] == "YoriDesk"
     command = winreg.QueryValueEx(entry, "UninstallString")[0]
 
@@ -92,7 +92,7 @@ win.wait_not("exists", timeout=25)
 assert not (desktop / (shortcut + ".lnk")).exists()
 assert not start_link.exists()
 try:
-    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ReachRemote"):
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\YoriDesk"):
         raise AssertionError("Uninstall registry entry still exists after uninstall")
 except FileNotFoundError:
     pass

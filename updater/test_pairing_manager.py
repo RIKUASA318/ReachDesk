@@ -6,8 +6,8 @@ from pathlib import Path
 from pywinauto import Application
 from pywinauto.timings import wait_until
 
-helper = Path(os.environ["ProgramFiles"]) / "ReachRemote" / "ReachPairing.exe"
-path = r"SOFTWARE\ReachRemote\PairedControllers"
+helper = Path(os.environ["ProgramFiles"]) / "YoriDesk" / "YoriPairing.exe"
+path = r"SOFTWARE\YoriDesk\PairedControllers"
 # These keys contain no private counterpart and cannot authenticate.
 selected, untouched = "ab" * 32, "cd" * 32
 with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, path) as grants:

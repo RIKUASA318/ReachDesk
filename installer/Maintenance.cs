@@ -9,13 +9,13 @@ internal static class Maintenance {
     internal static int Uninstall() {
         try {
             using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
-            using (var state = machine.OpenSubKey(@"Software\ReachRemote\InstallState\ReachRemote")) {
+            using (var state = machine.OpenSubKey(@"Software\YoriDesk\InstallState\YoriDesk")) {
                 if (state == null) throw new IOException();
                 var language = state.GetValue("SetupLanguage") as string;
                 if (!String.IsNullOrEmpty(language)) Language.Set(language);
                 var installLoc = state.GetValue("InstallLocation") as string;
                 if (!String.IsNullOrEmpty(installLoc)) {
-                    var uninstaller = Path.Combine(installLoc.Trim().TrimEnd('\\'), "ReachUninstall.exe");
+                    var uninstaller = Path.Combine(installLoc.Trim().TrimEnd('\\'), "YoriUninstall.exe");
                     if (File.Exists(uninstaller)) {
                         Process.Start(new ProcessStartInfo(uninstaller, "--uninstall") { UseShellExecute = false });
                         return 0;

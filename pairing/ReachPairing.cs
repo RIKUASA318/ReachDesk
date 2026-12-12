@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 internal static class ReachPairing {
-    const string Path = @"SOFTWARE\ReachRemote\PairedControllers";
+    const string Path = @"SOFTWARE\YoriDesk\PairedControllers";
     static string Title { get { return Language.Text("Yori 远程 · 已授权电脑", "YoriDesk · Authorized computers", "YoriDesk · 許可済みのパソコン"); } }
     [STAThread]
     static int Main(string[] args) {
@@ -38,7 +38,7 @@ internal static class ReachPairing {
                 if (MessageBox.Show(Language.Text("允许设备 ", "Allow device ", "デバイス ") + args[2] + Language.Text(" 今后在无人值守时连接这台电脑？\n\n请与发起连接的电脑核对设备密钥指纹：", " to connect unattended?\n\nCompare this fingerprint with the connecting computer: ", " に無人アクセスを許可しますか？\n\n相手の画面の指紋と照合してください：") +
                     args[1].Substring(0, 16) + Language.Text("\n可在「设置 → 安全 → 已授权电脑」撤销。", "\nRevoke access under Settings → Security → Authorized computers.", "\n設定 → セキュリティ → 許可済みのパソコンで取り消せます。"), Title,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 1;
-                var app = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ReachRemote.exe");
+                var app = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "YoriDesk.exe");
                 var query = new ProcessStartInfo(app, "--reach-pairing-check " + args[3] + " " + args[1] + " " + args[2]) {
                     UseShellExecute = false, CreateNoWindow = true
                 };
