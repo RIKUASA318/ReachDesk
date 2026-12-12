@@ -48,6 +48,8 @@ jobs:
           New-Item 'HKCU:/Software/YoriDesk' -Force | Out-Null
           Set-ItemProperty 'HKCU:/Software/YoriDesk' PendingLanguage 'zh-cn'
           Start-Process "$env:ProgramFiles\YoriDesk\YoriDesk.exe"
+          python updater/test_desktop_shell.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python updater/test_account_ui.py
   upgrade:
     if: inputs.candidate-run == ''

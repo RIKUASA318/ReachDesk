@@ -387,4 +387,6 @@ jobs:
         New-Item 'HKCU:/Software/YoriDesk' -Force | Out-Null
         Set-ItemProperty 'HKCU:/Software/YoriDesk' PendingLanguage 'zh-cn'
         Start-Process "$env:ProgramFiles\YoriDesk\YoriDesk.exe"
+        python reach-source/updater/test_desktop_shell.py
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
         python reach-source/updater/test_account_ui.py
