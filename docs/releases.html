@@ -27,7 +27,7 @@
     <div class="container">
       <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.releases">更新日志</span></div>
       <h1 data-i18n="rel.h1">更新日志</h1>
-      <p data-release-count="27">共记录 27 个公开版本，由 GitHub Releases 自动同步生成。</p>
+      <p data-release-count="28">共记录 28 个公开版本，由 GitHub Releases 自动同步生成。</p>
     </div>
   </section>
 
@@ -35,6 +35,7 @@
     <aside class="doc-toc" aria-label="发布记录">
       <h2 data-i18n="rel.tocTitle">近期版本</h2>
       <ul>
+        <li><a href="#preview-71">YoriDesk 1.7.1</a></li>
         <li><a href="#preview-69">YoriDesk 1.7.0</a></li>
         <li><a href="#preview-66">YoriDesk 1.6.10</a></li>
         <li><a href="#preview-48">YoriDesk 1.6.9</a></li>
@@ -42,7 +43,6 @@
         <li><a href="#preview-43">YoriDesk 1.6.7</a></li>
         <li><a href="#preview-41">YoriDesk 1.6.6</a></li>
         <li><a href="#preview-40">YoriDesk 1.6.5</a></li>
-        <li><a href="#preview-39">YoriDesk 1.6.4</a></li>
       </ul>
       <p class="toc-note" data-i18n-html="rel.upgradeNote">
         <strong>如何升级客户端</strong><br>
@@ -52,11 +52,24 @@
     </aside>
 
     <div class="doc-content">
+      <article class="release-card" id="preview-71">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk 1.7.1</h2>
+            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
+          </div>
+          <span class="release-date">2026-12-12</span>
+        </div>
+        <div class="release-body">
+          <p>## 更新内容</p>
+        <ul><li><strong>支持自定义安装到 D 盘 / E 盘等本机数据盘</strong>：修复此前安装器因校验父级磁盘根目录 ACL（Windows 数据盘默认包含 <code>Authenticated Users</code> 修改权限）而误拦截 <code>D:\YoriDesk</code>、<code>E:\YoriDesk</code> 等路径的问题；在保留防符号链接、防系统目录与安装目录管理员权限加固的同时，现可自由选择任意本机 NTFS / ReFS 硬盘路径。</li><li><strong>优化「浏览」目录选择体验</strong>：在安装向导中点击「浏览」选择磁盘根目录（如 <code>E:\</code>）或已有其他文件的上级目录（如 <code>E:\Software</code>）时，自动追加 <code>\YoriDesk</code> 子目录，避免手动补写目录名。</li><li><strong>完善 CI 二级硬盘回归测试</strong>：安装验证流水线新增模拟 Windows 消费级数据盘根目录权限的实机测试。</li></ul>
+        <p>&gt; Windows x64 安装包：<code>YoriDesk-Setup.exe</code>（支持全新安装及从 v1.7.0 在线静默升级）。</p>
+        </div>
+      </article>
       <article class="release-card" id="preview-69">
         <div class="release-head">
           <div class="release-title">
             <h2>YoriDesk 1.7.0</h2>
-            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
           </div>
           <span class="release-date">2026-12-12</span>
         </div>

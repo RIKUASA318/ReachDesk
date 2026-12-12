@@ -23,7 +23,7 @@ const PUBLIC_SERVER_KEY = 'OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=';
 const LANG_KEY = 'yoridesk-lang';
 const RECENT_KEY = 'yoridesk-web-recent';
 const SERVER_KEY = 'yoridesk-web-server';
-const CLIENT_VERSION = '1.7.0';
+const CLIENT_VERSION = '1.7.1';
 
 const isPublicDemo = document.documentElement.hasAttribute('data-public-demo');
 const get = id => document.getElementById(id);
