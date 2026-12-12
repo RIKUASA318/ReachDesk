@@ -28,3 +28,78 @@ index c69a540..79dbea9 100644
    const timeoutMs = opts.timeoutMs ?? DEFAULT_LOGIN_TIMEOUT_MS;
    let deadline = Date.now() + timeoutMs;
    let waiting = false;
+diff --git a/core/test/session.test.ts b/core/test/session.test.ts
+index 7be5112..6495dfb 100644
+--- a/core/test/session.test.ts
++++ b/core/test/session.test.ts
+@@ -332,10 +332,11 @@ describe("buildLoginRequest", () => {
+     expect(lr.videoAckRequired).toBe(false);
+   });
+
+-  it("rejects empty password / peer id", () => {
+-    expect(() => buildLoginRequest({ ...base, password: "" })).toThrow(
+-      SessionError,
+-    );
++  it("uses an empty proof for host approval but still requires a peer id", () => {
++    const request = buildLoginRequest({ ...base, password: "" }).union;
++    if (request.case !== "loginRequest") throw new Error("login request missing");
++    expect(request.value.password).toHaveLength(0);
++    expect(request.value.username).toBe(base.peerId);
+     expect(() => buildLoginRequest({ ...base, peerId: "" })).toThrow(
+       SessionError,
+     );
+@@ -505,15 +506,51 @@ describe("login", () => {
+     );
+   });
+
+-  it("rejects empty arguments before sending anything", async () => {
++  it("rejects a missing peer before sending even an approval request", async () => {
+     const ch = new FakeChannel();
+     const e = (await rejection(
+-      login(ch, { ...opts, password: "" }),
++      login(ch, { ...opts, peerId: "", password: "" }),
+     )) as SessionError;
+-    expect(e.code).toBe("PASSWORD_REQUIRED");
++    expect(e.code).toBe("INVALID_ARGUMENT");
+     expect(ch.sent.length).toBe(0);
+   });
+
++  it("does not grant access on an empty proof or an unanswered prompt", async () => {
++    const ch = new FakeChannel();
++    ch.push(hashMsg());
++    ch.push(loginError("No Password Access"));
++    const e = (await rejection(login(ch, {
++      ...opts, password: "", timeoutMs: 100, approvalTimeoutMs: 100,
++    }))) as SessionError;
++    expect(e.code).toBe("NO_PASSWORD_ACCESS");
++    expect(ch.closeCalls).toHaveLength(1);
++  });
++
++  it("honours host refusal of a manual request", async () => {
++    const ch = new FakeChannel();
++    ch.push(hashMsg());
++    ch.push(loginError("No Password Access"));
++    ch.push(loginError("Connection not allowed"));
++    const e = (await rejection(login(ch, { ...opts, password: "" }))) as SessionError;
++    expect(e.code).toBe("NOT_ALLOWED");
++    expect(ch.closeCalls).toHaveLength(1);
++  });
++
++  it("waits for host acceptance and prompts only once", async () => {
++    const ch = new FakeChannel();
++    ch.push(hashMsg());
++    ch.push(loginError("No Password Access"));
++    ch.push(loginError("No Password Access"));
++    ch.push(loginOk());
++    let prompts = 0;
++    const result = await login(ch, {
++      ...opts, password: "", onWaitingForApproval() { prompts++; },
++    });
++    expect(prompts).toBe(1);
++    expect(result.waitedForApproval).toBe(true);
++    expect(result.response.union.case).toBe("peerInfo");
++  });
++
+   it("never leaks the password into error messages", async () => {
+     const ch = new FakeChannel();
+     ch.push(hashMsg());
