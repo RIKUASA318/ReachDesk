@@ -6104,7 +6104,7 @@ index eeb51b6..737468a 100644
            ],
          ),
 diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
-index 725be58..3d64c94 100644
+index 725be58..639d7cd 100644
 --- a/flutter/lib/desktop/widgets/remote_toolbar.dart
 +++ b/flutter/lib/desktop/widgets/remote_toolbar.dart
 @@ -18,6 +18,7 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
@@ -6565,13 +6565,13 @@ index 725be58..3d64c94 100644
 +              if (active) {
 +                for (final item in items) {
 +                  if (item.value) {
-+                    item.onChanged(false);
++                    item.onChanged?.call(false);
 +                    return;
 +                  }
 +                }
-+                items.first.onChanged(false);
++                items.first.onChanged?.call(false);
 +              } else {
-+                items.first.onChanged(true);
++                items.first.onChanged?.call(true);
 +              }
 +            },
 +            child: Container(
