@@ -69,7 +69,7 @@ def find_icon():
     for cls in ("NotifyIconOverflowWindow", "Shell_TrayWnd"):
         for panel in desktop.windows(class_name=cls):
             for node in panel.descendants(control_type="Button"):
-                if "yori" in node.window_text().lower() and node.rectangle().width() <= 40:
+                if "yori" in node.window_text().lower() and node.parent().window_text() != "Running applications":
                     return node
     return None
 
@@ -79,7 +79,7 @@ button = find_icon()
 if button is None:
     bar = desktop.window(class_name="Shell_TrayWnd")
     expander = next((c for c in bar.descendants(control_type="Button")
-                     if "hidden icons" in c.window_text().lower()), None)
+                     if c.window_text() in ("Notification Chevron", "Show hidden icons")), None)
     if expander:
         expander.click_input()
         time.sleep(1)
