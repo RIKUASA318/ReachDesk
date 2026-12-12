@@ -28,6 +28,7 @@ for patch_name in (
     "flutter-ui.patch",
     "i18n.patch",
     "session-controls.patch",
+    "windows-settings.patch",
 ):
     subprocess.run(
         ["git", "apply", str(source_dir / "patches" / patch_name)],
@@ -105,6 +106,7 @@ MODULE_COPIES = (
     ("devices/reach_device_ownership_test.dart", "flutter/test/reach_device_ownership_test.dart"),
     ("devices/reach_device_toolbar_test.dart", "flutter/test/reach_device_toolbar_test.dart"),
     ("settings/reach_setting_icon.dart", "flutter/lib/common/widgets/reach_setting_icon.dart"),
+    ("settings/windows_preferences.dart", "flutter/lib/desktop/pages/windows_preferences.dart"),
     ("settings/reach_settings.dart", "flutter/lib/desktop/pages/reach_settings.dart"),
     (
         "settings/reach_keyboard_settings.dart",

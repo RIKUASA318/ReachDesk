@@ -20,7 +20,8 @@ class _SettingsCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: dark ? const Color(0xff403e51) : const Color(0xffe3e4ec))),
+          side: BorderSide(
+              color: dark ? const Color(0xff403e51) : const Color(0xffe3e4ec))),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
@@ -50,8 +51,11 @@ class _SettingRow extends StatelessWidget {
                 ?.copyWith(fontWeight: FontWeight.w500)),
         if (detail != null) ...[
           const SizedBox(height: 3),
-          Text(translate(detail!), style: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 13, height: 1.4, color: theme.colorScheme.onSurfaceVariant)),
+          Text(translate(detail!),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: theme.colorScheme.onSurfaceVariant)),
         ],
       ])),
     ]);
@@ -145,8 +149,7 @@ Widget _settingChoice(String title, String current, Map<String, String> choices,
                     color: theme.brightness == Brightness.dark
                         ? const Color(0xFF2B2A40)
                         : const Color(0xFFF6F7FC),
-                    border: Border.all(
-                        color: theme.dividerColor),
+                    border: Border.all(color: theme.dividerColor),
                     borderRadius: BorderRadius.circular(8)),
                 child: Row(children: [
                   Expanded(
@@ -251,6 +254,26 @@ class _ProxyRowState extends State<_ProxyRow> {
   final user = TextEditingController(), password = TextEditingController();
   bool ready = false, manual = false, busy = false, obscure = true;
   String scheme = 'http', feedback = '';
+  // Never put the stored password in the form or copy it to another endpoint.
+  (String, String?, int?, String)? savedTarget;
+  bool hadPassword = false, removePassword = false;
+  (String, String?, int?, String) get target =>
+      (scheme, address, int.tryParse(port.text), user.text);
+  bool get changed => manual
+      ? target != savedTarget || password.text.isNotEmpty || removePassword
+      : savedTarget != null;
+
+  void selectMode(bool next) {
+    if (manual == next) return;
+    setState(() {
+      manual = next;
+      feedback = '';
+      password.clear();
+      obscure = true;
+      removePassword = false;
+    });
+  }
+
   static const protocols = {
     'http': 'HTTP',
     'https': 'HTTPS',
@@ -277,8 +300,9 @@ class _ProxyRowState extends State<_ProxyRow> {
         port.text = (uri.hasPort ? uri.port : ports[scheme] ?? '').toString();
         if (saved.length >= 3) {
           user.text = saved[1];
-          password.text = saved[2];
+          hadPassword = saved[2].isNotEmpty;
         }
+        savedTarget = target;
       } else {
         port.text = '80';
       }
@@ -308,7 +332,8 @@ class _ProxyRowState extends State<_ProxyRow> {
   }
 
   Future<void> submit({bool clear = false, bool test = false}) async {
-    if (!mounted || busy) return;
+    if (!mounted || busy || isOptionFixed('proxy-url')) return;
+    if (!test && (!changed || manual == clear)) return;
     final server = address, number = int.tryParse(port.text);
     if (!clear &&
         (server == null ||
@@ -344,12 +369,16 @@ class _ProxyRowState extends State<_ProxyRow> {
                 saved[0] == endpoint &&
                 saved[1] == name &&
                 saved[2] == secret;
-        if (ok && clear) {
-          manual = false;
-          user.clear();
+        if (!mounted) return;
+        if (ok) {
+          savedTarget = clear ? null : target;
+          hadPassword = secret.isNotEmpty;
+          if (clear) user.clear();
           password.clear();
+          obscure = true;
+          removePassword = false;
         }
-        feedback = ok ? (clear ? '' : 'Applied') : 'Failed';
+        feedback = ok ? 'Applied' : 'Failed';
       }
     } catch (_) {
       feedback = test ? 'Proxy port unreachable' : 'Failed';
@@ -361,6 +390,7 @@ class _ProxyRowState extends State<_ProxyRow> {
   @override
   Widget build(BuildContext context) {
     final editable = ready && !busy && !isOptionFixed('proxy-url');
+    final hasSavedPassword = target == savedTarget && hadPassword;
     final canSubmit = editable &&
         address != null &&
         (int.tryParse(port.text) ?? 0) > 0 &&
@@ -391,7 +421,11 @@ class _ProxyRowState extends State<_ProxyRow> {
                     controller: controller,
                     enabled: editable,
                     obscureText: secret && obscure,
-                    onChanged: (_) => setState(() => feedback = ''),
+                    onChanged: (_) => setState(() {
+                          if (!secret) password.clear();
+                          removePassword = false;
+                          feedback = '';
+                        }),
                     keyboardType: controller == port
                         ? TextInputType.number
                         : TextInputType.text,
@@ -419,19 +453,8 @@ class _ProxyRowState extends State<_ProxyRow> {
             'Proxy',
             manual ? 'manual' : 'none',
             const {'none': 'No proxy', 'manual': 'Manual proxy'},
-            editable
-                ? (mode) {
-                    if (manual == (mode == 'manual')) return;
-                    if (mode == 'manual') {
-                      setState(() {
-                        manual = true;
-                        feedback = '';
-                      });
-                    } else {
-                      widget.authorize(() => submit(clear: true));
-                    }
-                  }
-                : null),
+            editable ? (mode) => selectMode(mode == 'manual') : null),
+        detail: !manual && changed ? 'Apply to turn off the proxy.' : null,
         body: manual
             ? Padding(
                 padding:
@@ -455,6 +478,9 @@ class _ProxyRowState extends State<_ProxyRow> {
                                                     ports[scheme]?.toString())
                                                   port.text =
                                                       ports[value].toString();
+                                                if (scheme != value)
+                                                  password.clear();
+                                                removePassword = false;
                                                 scheme = value;
                                                 feedback = '';
                                               })
@@ -467,7 +493,21 @@ class _ProxyRowState extends State<_ProxyRow> {
                               field('Username', user, hint: 'Optional'),
                               const SizedBox(height: 12),
                               field('Password', password,
-                                  secret: true, hint: 'Optional'),
+                                  secret: true,
+                                  hint: hasSavedPassword && !removePassword
+                                      ? 'Password saved'
+                                      : 'Optional'),
+                              if (hasSavedPassword && password.text.isEmpty)
+                                CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  value: removePassword,
+                                  title:
+                                      Text(translate('Remove saved password')),
+                                  onChanged: editable
+                                      ? (v) => setState(
+                                          () => removePassword = v ?? false)
+                                      : null,
+                                ),
                               const SizedBox(height: 14),
                               formRow(
                                   null,
@@ -478,7 +518,7 @@ class _ProxyRowState extends State<_ProxyRow> {
                                             : null,
                                         child: Text(translate('Test port'))),
                                     ElevatedButton(
-                                        onPressed: canSubmit
+                                        onPressed: canSubmit && changed
                                             ? () =>
                                                 widget.authorize(() => submit())
                                             : null,
@@ -487,10 +527,30 @@ class _ProxyRowState extends State<_ProxyRow> {
                               if (feedback.isNotEmpty)
                                 formRow(null, Text(translate(feedback))),
                             ]))))
-            : feedback.isEmpty
-                ? null
-                : Padding(
+            : changed
+                ? Padding(
                     padding: const EdgeInsets.all(12),
-                    child: Text(translate(feedback))));
+                    child: Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        children: [
+                          if (feedback.isNotEmpty) Text(translate(feedback)),
+                          TextButton(
+                              onPressed:
+                                  editable ? () => selectMode(true) : null,
+                              child: Text(translate('Cancel'))),
+                          FilledButton(
+                              onPressed: editable
+                                  ? () => widget
+                                      .authorize(() => submit(clear: true))
+                                  : null,
+                              child: Text(translate('Apply'))),
+                        ]))
+                : feedback.isEmpty
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(translate(feedback))));
   }
 }

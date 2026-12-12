@@ -32,6 +32,19 @@ enum ReachSettingIcon {
       '<rect x="2.5" y="4" width="19" height="14" rx="2.5"/><path d="M12 18v3m-4 0h8M6 10V7h4m8 5v3h-4"/>'),
   quality(
       '<rect x="2.5" y="3.5" width="19" height="17" rx="2.5"/><circle cx="8" cy="8.5" r="1.6"/><path d="m4 18 5-5 3 3 4-6 5 6"/>'),
+  gpu('<rect x="5" y="5" width="14" height="14" rx="2.5"/>'
+      '<path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/><rect x="9" y="9" width="6" height="6" rx="1"/>'),
+  cursor('<path d="M4 3l16 10-7 1-3 7L4 3z"/>'),
+  verify('<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/>'
+      '<path d="M7 11v2m5-2v2m5-2v2"/>'),
+  restrictions(
+      '<path d="M12 2.5 20 6v6c0 4.5-4.2 7.8-8 9.5-3.8-1.7-8-5-8-9.5V6zM8.5 12h7"/>'),
+  timer('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  restart('<path d="M4 10a8.4 8.4 0 1 1 2 8M3 4v6h6"/>'),
+  camera(
+      '<rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="m16 10 6-3v10l-6-3"/>'),
+  terminal(
+      '<rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="m6 9 3 3-3 3m6 0h5"/>'),
   network(
       '<rect x="7.5" y="2.5" width="9" height="7" rx="1.6"/><path d="M12 10v4M5 17v-3h14v3"/>'
       '<rect x="2" y="17" width="6" height="4" rx="1"/><rect x="16" y="17" width="6" height="4" rx="1"/>'),

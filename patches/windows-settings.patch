@@ -1,0 +1,348 @@
+diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
+index a83f4f0..058f364 100644
+--- a/flutter/lib/desktop/pages/desktop_setting_page.dart
++++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
+@@ -3,7 +3,6 @@ import 'dart:convert';
+ import 'package:flutter_hbb/utils/multi_window_manager.dart';
+ import 'dart:io';
+
+-import 'package:file_picker/file_picker.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter_hbb/common.dart';
+@@ -22,7 +21,6 @@ import 'package:flutter_hbb/models/shortcut_model.dart';
+ import 'package:flutter_hbb/models/state_model.dart';
+ import 'package:get/get.dart';
+ import 'package:provider/provider.dart';
+-import 'package:url_launcher/url_launcher.dart';
+ import 'package:url_launcher/url_launcher_string.dart';
+
+ import '../../common/widgets/dialog.dart';
+@@ -30,6 +28,7 @@ import '../../common/widgets/login.dart';
+
+ import 'package:flutter_hbb/common/widgets/reach_setting_icon.dart';
+ part 'reach_settings.dart';
++part 'windows_preferences.dart';
+
+ const double _kTabWidth = 200;
+ const double _kTabHeight = 42;
+@@ -57,7 +56,6 @@ class _TabInfo {
+ enum SettingsTabKey {
+   general,
+   safety,
+-  advanced,
+   keyboard,
+   network,
+   display,
+@@ -82,7 +80,6 @@ class DesktopSettingPage extends StatefulWidget {
+         bind.mainGetBuildinOption(key: kOptionHideNetworkSetting) != 'Y')
+       SettingsTabKey.network,
+     if (!isWindows && !bind.isIncomingOnly()) SettingsTabKey.display,
+-    if (isWindows && !bind.isIncomingOnly()) SettingsTabKey.advanced,
+     if (!isWindows && !bind.isDisableAccount()) SettingsTabKey.account,
+     SettingsTabKey.about,
+   ];
+@@ -219,9 +216,6 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+           settingTabs
+               .add(_TabInfo(tab, 'Network', Icons.link_outlined, Icons.link));
+           break;
+-        case SettingsTabKey.advanced:
+-          settingTabs.add(_TabInfo(tab, 'Advanced settings', Icons.tune, Icons.tune));
+-          break;
+         case SettingsTabKey.display:
+           settingTabs.add(_TabInfo(tab, isWindows ? 'Screen settings' : 'Display',
+               Icons.desktop_windows_outlined, Icons.desktop_windows));
+@@ -255,9 +249,6 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+         case SettingsTabKey.network:
+           children.add(const _Network());
+           break;
+-        case SettingsTabKey.advanced:
+-          children.add(ListView(padding: _settingsPadding, children: const [_General(advancedOnly: true)]));
+-          break;
+         case SettingsTabKey.display:
+           children.add(const _Display());
+           break;
+@@ -657,8 +648,7 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
+
+ class _General extends StatefulWidget {
+   final bool keyboardOnly;
+-  final bool advancedOnly;
+-  const _General({Key? key, this.keyboardOnly = false, this.advancedOnly = false}) : super(key: key);
++  const _General({Key? key, this.keyboardOnly = false}) : super(key: key);
+
+   @override
+   State<_General> createState() => _GeneralState();
+@@ -678,9 +668,6 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+         trackpadSpeed(context),
+       ]);
+     }
+-    if (widget.advancedOnly) {
+-      return Column(children: [audio(context), other()]);
+-    }
+     return ListView(
+       padding: _settingsPadding,
+       children: [
+@@ -1234,7 +1221,7 @@ class _Safety extends StatefulWidget {
+   const _Safety({Key? key}) : super(key: key);
+
+   @override
+-  State<_Safety> createState() => _SafetyState();
++  State<_Safety> createState() => isWindows ? _WindowsSafetyState() : _SafetyState();
+ }
+
+ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1243,92 +1230,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+   bool locked = bind.mainIsInstalled();
+   final scrollController = ScrollController();
+
+-  void editSecurity({VoidCallback? afterUnlock}) {
+-    void proceed() {
+-      if (!mounted) return;
+-      setState(() => locked = false);
+-      afterUnlock?.call();
+-    }
+-    if (locked) {
+-      _authorizeSettingsChange(proceed);
+-    } else {
+-      afterUnlock?.call();
+-    }
+-  }
+-
+-  bool showAdvanced = false;
+-  bool showPinDetails = false;
+-
+-  Widget windowsSecurity() {
+-    final mode = bind.mainGetOptionSync(key: kOptionAccessMode);
+-    final custom = mode != 'full' && mode != 'view';
+-    final transfers = custom ? mainGetBoolOptionSync(kOptionEnableFileTransfer) : mode == 'full';
+-    void setOption(String key, String value) => editSecurity(afterUnlock: () async {
+-      await bind.mainSetOption(key: key, value: value);
+-      if (mounted) setState(() {});
+-    });
+-    final pin = bind.mainGetUnlockPin();
+-    const manual = 'Allow manual requests';
+-    const incoming = 'Accept remote assistance';
+-    const files = 'Enable file transfer';
+-    return ListView(controller: scrollController, padding: _settingsPadding, children: [
+-      _SettingRow(ReachSettingIcon.assist, incoming,
+-        _settingSwitch(incoming, mainGetBoolOptionSync(_incomingKey),
+-            isOptionFixed(_incomingKey) ? null : (on) => setOption(_incomingKey, on ? '' : 'N')),
+-      ),
+-      _SettingRow(ReachSettingIcon.approval, manual,
+-        _settingSwitch(manual, mainGetBoolOptionSync(_manualKey),
+-          isOptionFixed(_manualKey) ? null : (on) => setOption(_manualKey, on ? '' : 'N')),
+-        detail: 'Let others request approval without a code.'),
+-      _SettingRow(ReachSettingIcon.permissions, 'Session permissions',
+-        _settingChoice('Session permissions', custom ? '' : mode, const {
+-          '': 'Custom', 'full': 'Full Access', 'view': 'Screen Share',
+-        }, isOptionFixed(kOptionAccessMode) ? null : (value) => setOption(kOptionAccessMode, value))),
+-      _SettingRow(ReachSettingIcon.files, files,
+-        _settingSwitch(files, transfers, !custom || isOptionFixed(kOptionEnableFileTransfer)
+-            ? null : (on) => setOption(kOptionEnableFileTransfer, on ? '' : 'N')),
+-        detail: custom ? null : 'Choose Custom to change individual permissions.'),
+-      if (bind.mainIsInstalled() && !isUnlockPinDisabled())
+-        _SettingRow(ReachSettingIcon.lock, 'Settings PIN',
+-          Row(mainAxisSize: MainAxisSize.min, children: [
+-            _settingSwitch('Settings PIN', pin.isNotEmpty,
+-              isOptionFixed(kOptionWhitelist) ? null : (on) => editSecurity(afterUnlock: () {
+-                if (on) {
+-                  changeUnlockPinDialog('', () { if (mounted) setState(() => locked = true); });
+-                } else {
+-                  final error = bind.mainSetUnlockPin(pin: '');
+-                  if (error.isNotEmpty) showToast(translate(error));
+-                  if (mounted) setState(() => showPinDetails = false);
+-                }
+-              })),
+-            if (pin.isNotEmpty)
+-              IconButton(tooltip: translate('Set PIN'), icon: Icon(showPinDetails ? Icons.expand_less : Icons.expand_more),
+-                onPressed: () => setState(() => showPinDetails = !showPinDetails)),
+-          ]),
+-          body: pin.isNotEmpty && showPinDetails ? Align(alignment: Alignment.centerRight,
+-            child: TextButton(onPressed: isOptionFixed(kOptionWhitelist) ? null :
+-              () => editSecurity(afterUnlock: () => changeUnlockPinDialog(pin, () {
+-                if (mounted) setState(() => locked = true);
+-              })), child: Text(translate('Set PIN')))) : null),
+-      _SettingRow(ReachSettingIcon.permissions, 'Advanced security',
+-        IconButton(tooltip: translate('Advanced security'),
+-          icon: Icon(showAdvanced ? Icons.expand_less : Icons.expand_more),
+-          onPressed: () {
+-            if (showAdvanced) {
+-              setState(() => showAdvanced = false);
+-            } else {
+-              editSecurity(afterUnlock: () => setState(() => showAdvanced = true));
+-            }
+-          })),
+-      if (showAdvanced) ...[
+-        permissions(context),
+-        _Card(title: '2FA', children: [tfa()]),
+-        if (!isChangeIdDisabled()) _Card(title: 'ID', children: [changeId()]),
+-        more(context),
+-      ],
+-    ]);
+-  }
+-
+   @override
+   void dispose() {
+     scrollController.dispose();
+@@ -1338,7 +1239,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+   @override
+   Widget build(BuildContext context) {
+     super.build(context);
+-    if (isWindows) return windowsSecurity();
+     return SingleChildScrollView(controller: scrollController, child: Column(children: [
+       _lock(locked, 'Unlock Security Settings', () => setState(() => locked = false)),
+       permissions(context),
+@@ -2098,7 +1998,7 @@ class _Network extends StatefulWidget {
+   const _Network({Key? key}) : super(key: key);
+
+   @override
+-  State<_Network> createState() => _NetworkState();
++  State<_Network> createState() => isWindows ? _WindowsNetworkState() : _NetworkState();
+ }
+
+ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -2111,19 +2011,6 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+   @override
+   Widget build(BuildContext context) {
+     super.build(context);
+-    if (isWindows) {
+-      return ListView(padding: _settingsPadding, children: [
+-        if (bind.mainGetBuildinOption(key: kOptionHideProxySetting) != 'Y')
+-          _ProxyRow((change) {
+-            if (!locked) { change(); return; }
+-            _authorizeSettingsChange(() {
+-              if (!mounted) return;
+-              locked = false;
+-              change();
+-            });
+-          }),
+-      ]);
+-    }
+     return ListView(controller: scrollController, children: [
+       _lock(locked, 'Unlock Network Settings', () {
+         locked = false;
+@@ -2375,11 +2262,9 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
+   Widget build(BuildContext context) {
+     if (isWindows) {
+       return ListView(padding: _settingsPadding, children: [
+-        viewStyle(context), imageQuality(context),
+-        ExpansionTile(leading: ReachSettingIcon.permissions.build(context), title: Text(translate('Advanced settings')), children: [
+-          scrollStyle(context), _hardwareCodec(context), codec(context),
+-          privacyModeImpl(context), other(context),
+-        ]),
++        viewStyle(context),
++        imageQuality(context),
++        const _WindowsDisplayOptions(),
+       ]);
+     }
+     return ListView(padding: _settingsPadding, children: [
+@@ -2398,7 +2283,7 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
+     final isOptFixed = isOptionFixed(kOptionViewStyle);
+     onChanged(String value) async {
+       await bind.mainSetUserDefaultOption(key: kOptionViewStyle, value: value);
+-      setState(() {});
++      if (mounted) setState(() {});
+     }
+
+     final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
+@@ -2473,7 +2358,7 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
+     onChanged(String value) async {
+       await bind.mainSetUserDefaultOption(
+           key: kOptionImageQuality, value: value);
+-      setState(() {});
++      if (mounted) setState(() {});
+     }
+
+     final isOptFixed = isOptionFixed(kOptionImageQuality);
+diff --git a/src/lang/cn.rs b/src/lang/cn.rs
+index fa3953b..7dcbfe8 100644
+--- a/src/lang/cn.rs
++++ b/src/lang/cn.rs
+@@ -1,6 +1,30 @@
+ lazy_static::lazy_static! {
+ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+     [
++        ("Remote permissions", "远程权限"),
++        ("Permission details", "权限明细"),
++        ("Access restrictions", "访问限制"),
++        ("Manage permissions", "管理权限"),
++        ("Manage restrictions", "管理限制"),
++        ("Two-step verification", "两步验证"),
++        ("Change settings PIN", "修改 PIN"),
++        ("Only accept requests while the window is open", "仅在主窗口打开时允许连接"),
++        ("Disconnect when idle", "空闲自动断开"),
++        ("Hardware acceleration", "硬件加速"),
++        ("Show the pointer of the remote computer.", "显示对方鼠标所在的位置。"),
++        ("Use the GPU for video encoding and decoding when supported.", "设备支持时使用显卡处理视频，减轻处理器负担。"),
++        ("Discoverable on local network", "允许局域网发现"),
++        ("Other devices on the same network can find this computer. Approval or verification is still required.", "同一网络中的设备可以找到这台电脑，连接仍需验证或本机确认。"),
++        ("Share system audio", "允许传输系统声音"),
++        ("Restore automatic bitrate", "恢复自动码率"),
++        ("Adjust outgoing video to network conditions.", "根据网络状况自动调整本机发送的视频码率。"),
++        ("Password saved", "已保存，输入以替换"),
++        ("Apply to turn off the proxy.", "点击应用后才会停用当前代理。"),
++        ("Settings could not be saved.", "设置未保存，请重试。"),
++        ("min", "分钟"),
++        ("Remove saved password", "清除已保存的密码"),
++        ("Keyboard, clipboard, files and audio", "键鼠、剪贴板、文件传输和声音等"),
++        ("Idle timeout and allowed devices", "空闲自动断开、设备码和 IP 白名单"),
+         ("Custom code", "自定义验证码"),
+         ("Temporary code only", "仅使用临时验证码"),
+         ("Custom code only", "仅使用自定义验证码"),
+diff --git a/src/lang/ja.rs b/src/lang/ja.rs
+index 1a2d710..0f157ac 100644
+--- a/src/lang/ja.rs
++++ b/src/lang/ja.rs
+@@ -1,6 +1,30 @@
+ lazy_static::lazy_static! {
+ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+     [
++        ("Remote permissions", "リモート権限"),
++        ("Permission details", "権限の詳細"),
++        ("Access restrictions", "接続の制限"),
++        ("Manage permissions", "権限の管理"),
++        ("Manage restrictions", "制限の管理"),
++        ("Two-step verification", "2 段階認証"),
++        ("Change settings PIN", "PIN を変更"),
++        ("Only accept requests while the window is open", "ウィンドウが開いているときのみ接続を許可"),
++        ("Disconnect when idle", "操作がない場合に切断"),
++        ("Hardware acceleration", "ハードウェアアクセラレーション"),
++        ("Show the pointer of the remote computer.", "接続先のマウスポインターを表示します。"),
++        ("Use the GPU for video encoding and decoding when supported.", "対応する場合は GPU で動画を処理し、CPU の負荷を軽減します。"),
++        ("Discoverable on local network", "ローカルネットワークでの検出を許可"),
++        ("Other devices on the same network can find this computer. Approval or verification is still required.", "同じネットワークの端末からこの PC を検出できます。接続には認証または承認が必要です。"),
++        ("Share system audio", "システム音声を共有"),
++        ("Restore automatic bitrate", "自動画質調整を復元"),
++        ("Adjust outgoing video to network conditions.", "ネットワーク状況に応じて送信ビットレートを自動調整します。"),
++        ("Password saved", "空欄で保存済みのパスワードを維持"),
++        ("Apply to turn off the proxy.", "適用すると現在のプロキシが無効になります。"),
++        ("Settings could not be saved.", "設定を保存できませんでした。もう一度お試しください。"),
++        ("min", "分"),
++        ("Remove saved password", "保存されたパスワードを削除"),
++        ("Keyboard, clipboard, files and audio", "キーボード、クリップボード、ファイル、音声など"),
++        ("Idle timeout and allowed devices", "アイドル時の切断と許可する端末"),
+         ("Custom code", "固定コード"),
+         ("Temporary code only", "一時コードのみ"),
+         ("Custom code only", "固定コードのみ"),
+diff --git a/src/server/audio_service.rs b/src/server/audio_service.rs
+index 7b5addb..890a60e 100644
+--- a/src/server/audio_service.rs
++++ b/src/server/audio_service.rs
+@@ -398,15 +398,12 @@ mod cpal_impl {
+
+     #[cfg(windows)]
+     fn get_device() -> ResultType<(Device, SupportedStreamConfig)> {
+-        let audio_input = super::get_audio_input();
+-        if !audio_input.is_empty() {
+-            return get_audio_input(&audio_input);
+-        }
++        // Windows desktop audio is output loopback only. Never reuse a
++        // microphone selected by an earlier version or fall back to input.
+         // The pinned CPAL uses event-driven WASAPI loopback here. Windows versions
+         // before Windows 10 1703 do not signal capture events, so system audio does
+         // not work on Win7. #16095 kept the same CPAL revision and loopback path;
+         // this limitation predates that PR.
+-        // Ordinary microphone input is supported on Win7 and uses the branch above.
+         // #16095 added its callback-to-encoder wake dependency; see CapturePcmSender::wake
+         // for the new scheduling risk, whose audible impact on Win7 is unmeasured.
+         // https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording
