@@ -17,11 +17,9 @@ internal static class InstallFolder {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     static extern uint QueryDosDevice(string drive, StringBuilder target, int capacity);
 
-    static DirectorySecurity NewPermissions(bool includeOwner) {
+    static DirectorySecurity NewPermissions() {
         var acl = new DirectorySecurity();
-        string sddl = includeOwner
-            ? "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;BU)"
-            : "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;BU)";
+        const string sddl = "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;BU)";
         acl.SetSecurityDescriptorSddlForm(sddl);
         return acl;
     }
@@ -107,10 +105,7 @@ internal static class InstallFolder {
 
         // Lock down the leaf YoriDesk folder so non-admin users cannot tamper with service binaries,
         // even when installed on a secondary data drive (D:\, E:\) whose root allows Authenticated Users Modify.
-        try {
-            destination.SetAccessControl(NewPermissions(true));
-        } catch {
-            try { destination.SetAccessControl(NewPermissions(false)); } catch { }
-        }
+        // Fail before extracting service binaries if ownership or permissions cannot be enforced.
+        destination.SetAccessControl(NewPermissions());
     }
 }

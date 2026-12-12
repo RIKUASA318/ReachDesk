@@ -505,9 +505,13 @@ internal static class SetupEngine {
         RunTool(netsh, "advfirewall firewall delete rule name=\"" + FirewallRuleName + "\"", 10000);
         RunTool(netsh, "advfirewall firewall delete rule name=\"" + LegacyFirewallRuleName + "\"", 10000);
         if (!add) return;
-        RunTool(netsh, "advfirewall firewall add rule name=\"" + FirewallRuleName + "\" dir=in action=allow program=" + Quote(exePath) + " enable=yes profile=any", 10000);
-        RunTool(netsh, "advfirewall firewall add rule name=\"" + FirewallRuleName + "\" dir=out action=allow program=" + Quote(exePath) + " enable=yes profile=any", 10000);
-        Log(logPath, "Configured firewall rules for " + exePath);
+        // No public inbound or explicit outbound exception. Respect local egress policy.
+        foreach (string protocol in new [] { "TCP", "UDP" }) {
+            int result = RunTool(netsh, "advfirewall firewall add rule name=\"" + FirewallRuleName +
+                "\" dir=in action=allow program=" + Quote(exePath) +
+                " enable=yes profile=domain,private remoteip=localsubnet protocol=" + protocol, 10000);
+            if (result != 0) Log(logPath, "Unable to configure LAN " + protocol + " rule, exit code " + result);
+        }
     }
 
     [ComImport]

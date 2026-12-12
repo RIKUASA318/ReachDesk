@@ -107,3 +107,28 @@ try:
     assert w >= 190 and h >= 210 and violet > 30 and ink > 200
 finally:
     send_keys("{ESC}")
+
+# Check the effective installer output on the disposable Windows profile.
+subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", r"""
+$ErrorActionPreference = 'Stop'
+$rules = @(Get-NetFirewallRule -PolicyStore PersistentStore -DisplayName 'YoriDesk Service')
+if ($rules.Count -ne 2) { throw 'Expected exactly two YoriDesk rules' }
+$protocols = foreach ($rule in $rules) {
+    $addr = $rule | Get-NetFirewallAddressFilter
+    $app = $rule | Get-NetFirewallApplicationFilter
+    if ($rule.Direction -ne 'Inbound' -or $rule.Action -ne 'Allow' -or
+        [int]$rule.Profile -ne 3 -or $rule.Enabled -ne 'True' -or
+        ($addr.RemoteAddress -join ',') -ne 'LocalSubnet' -or
+        [Environment]::ExpandEnvironmentVariables($app.Program) -ne "$env:ProgramFiles\YoriDesk\YoriDesk.exe") {
+        throw 'Unexpected firewall exception'
+    }
+    ($rule | Get-NetFirewallPortFilter).Protocol
+}
+if (($protocols | Sort-Object) -join ',' -ne 'TCP,UDP') { throw 'Unexpected LAN protocols' }
+$acl = Get-Acl "$env:ProgramFiles\YoriDesk"
+if (-not $acl.AreAccessRulesProtected -or
+    $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne 'S-1-5-32-544') {
+    throw 'Unprotected service folder'
+}
+Write-Output 'Verified private/domain LAN firewall rules and protected service directory.'
+"""], check=True)

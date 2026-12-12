@@ -9,8 +9,9 @@ pub(crate) struct Presenter {
 
 impl Presenter {
     pub(crate) fn should_present(&mut self, waiting: usize, now: Instant) -> bool {
-        if waiting >= 2
-            && self.last.is_some_and(|last| now.duration_since(last) < Duration::from_millis(50))
+        let interval = if waiting == 1 { 8 } else { 33 };
+        if waiting > 0
+            && self.last.is_some_and(|last| now.duration_since(last) < Duration::from_millis(interval))
         {
             return false;
         }
@@ -29,14 +30,14 @@ pub(crate) fn backlog_limit(
 ) -> Option<usize> {
     let rate = requested.min(sustainable).max(1);
     let queued_ms = waiting.saturating_mul(1000) / rate;
-    let pressure = waiting >= 3 && queued_ms >= 150;
+    let pressure = waiting >= 3 && queued_ms >= 100;
     let sustained = *previous_pressure && pressure;
     *previous_pressure = pressure;
-    if !pressure || (!sustained && queued_ms < 400) {
+    if !pressure || (!sustained && queued_ms < 300) {
         return None;
     }
     // A growing queue warrants a stronger brake after a second observation.
-    let reduced = if queued_ms >= 400 || (sustained && queued_ms >= 250) {
+    let reduced = if queued_ms >= 300 || (sustained && queued_ms >= 250) {
         rate / 2
     } else {
         rate * 3 / 4
@@ -121,7 +122,7 @@ mod tests {
         let painted: Vec<_> = (0..=150)
             .filter(|ms| p.should_present(8, start + Duration::from_millis(*ms)))
             .collect();
-        assert_eq!(painted, [0, 50, 100, 150]);
+        assert_eq!(painted, [0, 33, 66, 99, 132]);
     }
 
     #[test]
@@ -130,6 +131,21 @@ mod tests {
         for waiting in [0, 1, 5, 1, 6, 0] {
             assert_eq!(backlog_limit(waiting, 30, 60, &mut pressure), None);
         }
+    }
+
+    #[test]
+    fn early_brake_and_burst_coalescing() {
+        let mut pressure = false;
+        assert_eq!(backlog_limit(4, 30, 60, &mut pressure), None);
+        assert_eq!(backlog_limit(4, 30, 60, &mut pressure), Some(22));
+        assert_eq!(backlog_limit(0, 30, 60, &mut pressure), None);
+        assert_eq!(backlog_limit(9, 30, 60, &mut pressure), Some(15));
+        let mut p = Presenter::default();
+        let t = Instant::now();
+        assert!(p.should_present(1, t));
+        assert!(!p.should_present(1, t + Duration::from_millis(3)));
+        assert!(p.should_present(1, t + Duration::from_millis(16)));
+        assert!(p.should_present(0, t + Duration::from_millis(17)));
     }
 
     #[test]

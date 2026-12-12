@@ -22,11 +22,12 @@ def replace_once(rel_path: str, old: str, new: str) -> None:
     target.write_text(content.replace(old, new), encoding="utf-8")
 
 
-# 1. Apply the three strictly disjoint domain patches (zero file overlap).
+# 1. Apply the base patches first. Session controls build on the branded client.
 for patch_name in (
     "rust-core.patch",
     "flutter-ui.patch",
     "i18n.patch",
+    "session-controls.patch",
 ):
     subprocess.run(
         ["git", "apply", str(source_dir / "patches" / patch_name)],

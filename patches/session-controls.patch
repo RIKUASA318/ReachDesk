@@ -1,0 +1,1178 @@
+diff --git a/flutter/lib/common/widgets/toolbar.dart b/flutter/lib/common/widgets/toolbar.dart
+index 6769847..20f7730 100644
+--- a/flutter/lib/common/widgets/toolbar.dart
++++ b/flutter/lib/common/widgets/toolbar.dart
+@@ -1293,7 +1293,9 @@ List<TToggleMenu> toolbarPrivacyMode(
+                 toggleFunc(sessionId, option);
+               }
+             : null,
+-        child: Text(translate('Privacy mode')));
++        child: Text(translate(targetImplKey == 'privacy_mode_impl_virtual_display'
++            ? 'privacy_virtual_display_label'
++            : 'Privacy mode')));
+   }
+
+   final privacyModeImpls =
+diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
+index f41468c..60c0ff9 100644
+--- a/flutter/lib/desktop/pages/server_page.dart
++++ b/flutter/lib/desktop/pages/server_page.dart
+@@ -4,10 +4,8 @@ import 'dart:async';
+ import 'package:flutter_hbb/common/widgets/reach_session.dart';
+
+ import 'dart:math';
+-import 'dart:io' as io;
+
+ import 'package:flutter/material.dart';
+-import 'package:flutter_hbb/common/widgets/audio_input.dart';
+ import 'package:flutter_hbb/consts.dart';
+ import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
+ import 'package:flutter_hbb/models/chat_model.dart';
+@@ -687,125 +685,6 @@ class _CmControlPanelState extends State<_CmControlPanel> {
+       mainAxisSize: MainAxisSize.min,
+       mainAxisAlignment: MainAxisAlignment.end,
+       children: [
+-        Offstage(
+-          offstage: !client.inVoiceCall,
+-          child: Row(
+-            children: [
+-              Expanded(
+-                child: buildButton(context,
+-                    color: MyTheme.accent,
+-                    onClick: null, onTapDown: (details) async {
+-                  final devicesInfo =
+-                      await AudioInput.getDevicesInfo(true, true);
+-                  List<String> devices = devicesInfo['devices'] as List<String>;
+-                  if (devices.isEmpty) {
+-                    msgBox(
+-                      gFFI.sessionId,
+-                      'custom-nocancel-info',
+-                      'Prompt',
+-                      'no_audio_input_device_tip',
+-                      '',
+-                      gFFI.dialogManager,
+-                    );
+-                    return;
+-                  }
+-
+-                  String currentDevice = devicesInfo['current'] as String;
+-                  final x = details.globalPosition.dx;
+-                  final y = details.globalPosition.dy;
+-                  final position = RelativeRect.fromLTRB(x, y, x, y);
+-                  showMenu(
+-                    context: context,
+-                    position: position,
+-                    items: devices
+-                        .map((d) => PopupMenuItem<String>(
+-                              value: d,
+-                              height: 18,
+-                              padding: EdgeInsets.zero,
+-                              onTap: () => AudioInput.setDevice(d, true, true),
+-                              child: IgnorePointer(
+-                                  child: RadioMenuButton(
+-                                value: d,
+-                                groupValue: currentDevice,
+-                                onChanged: (v) {
+-                                  if (v != null)
+-                                    AudioInput.setDevice(v, true, true);
+-                                },
+-                                child: Container(
+-                                  child: Text(
+-                                    d,
+-                                    overflow: TextOverflow.ellipsis,
+-                                    maxLines: 1,
+-                                  ),
+-                                  constraints: BoxConstraints(
+-                                      maxWidth:
+-                                          kConnectionManagerWindowSizeClosedChat
+-                                                  .width -
+-                                              80),
+-                                ),
+-                              )),
+-                            ))
+-                        .toList(),
+-                  );
+-                },
+-                    icon: Icon(
+-                      Icons.call_rounded,
+-                      color: Colors.white,
+-                      size: 14,
+-                    ),
+-                    text: "Audio input",
+-                    textColor: Colors.white),
+-              ),
+-              Expanded(
+-                child: buildButton(
+-                  context,
+-                  color: Colors.red,
+-                  onClick: () => closeVoiceCall(),
+-                  icon: Icon(
+-                    Icons.call_end_rounded,
+-                    color: Colors.white,
+-                    size: 14,
+-                  ),
+-                  text: "Stop voice call",
+-                  textColor: Colors.white,
+-                ),
+-              )
+-            ],
+-          ),
+-        ),
+-        Offstage(
+-          offstage: !client.incomingVoiceCall,
+-          child: Row(
+-            children: [
+-              Expanded(
+-                child: buildButton(context,
+-                    color: MyTheme.accent,
+-                    onClick: () => handleVoiceCall(true),
+-                    icon: Icon(
+-                      Icons.call_rounded,
+-                      color: Colors.white,
+-                      size: 14,
+-                    ),
+-                    text: "Accept",
+-                    textColor: Colors.white),
+-              ),
+-              Expanded(
+-                child: buildButton(
+-                  context,
+-                  color: Colors.red,
+-                  onClick: () => handleVoiceCall(false),
+-                  icon: Icon(
+-                    Icons.phone_disabled_rounded,
+-                    color: Colors.white,
+-                    size: 14,
+-                  ),
+-                  text: "Dismiss",
+-                  textColor: Colors.white,
+-                ),
+-              )
+-            ],
+-          ),
+-        ),
+         Offstage(
+           offstage: !client.fromSwitch,
+           child: buildButton(context,
+@@ -978,13 +857,6 @@ class _CmControlPanelState extends State<_CmControlPanel> {
+     bind.cmSwitchBack(connId: client.id);
+   }
+
+-  void handleVoiceCall(bool accept) {
+-    bind.cmHandleIncomingVoiceCall(id: client.id, accept: accept);
+-  }
+-
+-  void closeVoiceCall() {
+-    bind.cmCloseVoiceCall(id: client.id);
+-  }
+ }
+
+ void checkClickTime(int id, Function() callback) async {
+diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
+index 391b7bd..8745edc 100644
+--- a/flutter/lib/desktop/widgets/remote_toolbar.dart
++++ b/flutter/lib/desktop/widgets/remote_toolbar.dart
+@@ -3,11 +3,9 @@ import 'dart:async';
+
+ import 'package:flutter/material.dart';
+ import 'package:flutter/services.dart';
+-import 'package:flutter_hbb/common/widgets/audio_input.dart';
+ import 'package:flutter_hbb/common/widgets/dialog.dart';
+ import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/display.dart';
+ import 'package:flutter_hbb/common/widgets/toolbar.dart';
+-import 'package:flutter_hbb/models/chat_model.dart';
+ import 'package:flutter_hbb/models/state_model.dart';
+ import 'package:flutter_hbb/consts.dart';
+ import 'package:flutter_svg/flutter_svg.dart';
+@@ -851,9 +849,6 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
+             'Y') {
+       toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
+     }
+-    if (!isWeb) {
+-      toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
+-    }
+     toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
+     final toolbarBorderRadius = BorderRadius.all(Radius.circular(4.0));
+     // innerAxis: how the toolbar icons themselves flow.
+@@ -2865,97 +2860,6 @@ class _KeyboardMenu extends StatelessWidget {
+   }
+ }
+
+-class _VoiceCallMenu extends StatelessWidget {
+-  final String id;
+-  final FFI ffi;
+-  _VoiceCallMenu({
+-    Key? key,
+-    required this.id,
+-    required this.ffi,
+-  }) : super(key: key);
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    menuChildrenGetter(_IconSubmenuButtonState state) {
+-      final audioInput = AudioInput(
+-        builder: (devices, currentDevice, setDevice) {
+-          return Column(
+-            children: devices
+-                .map((d) => RdoMenuButton<String>(
+-                      child: Container(
+-                        child: Text(
+-                          d,
+-                          overflow: TextOverflow.ellipsis,
+-                        ),
+-                        constraints: BoxConstraints(maxWidth: 250),
+-                      ),
+-                      value: d,
+-                      groupValue: currentDevice,
+-                      onChanged: (v) {
+-                        if (v != null) setDevice(v);
+-                      },
+-                      ffi: ffi,
+-                    ))
+-                .toList(),
+-          );
+-        },
+-        isCm: false,
+-        isVoiceCall: true,
+-      );
+-      return [
+-        audioInput,
+-        Divider(),
+-        MenuButton(
+-          child: Text(translate('Stop voice call')),
+-          onPressed: () => bind.sessionCloseVoiceCall(sessionId: ffi.sessionId),
+-          ffi: ffi,
+-        ),
+-      ];
+-    }
+-
+-    return Obx(
+-      () {
+-        switch (ffi.chatModel.voiceCallStatus.value) {
+-          case VoiceCallStatus.waitingForResponse:
+-            return buildCallWaiting(context);
+-          case VoiceCallStatus.connected:
+-            return _IconSubmenuButton(
+-              tooltip: 'Voice call',
+-              svg: 'assets/voice_call.svg',
+-              color: _ToolbarTheme.blueColor,
+-              hoverColor: _ToolbarTheme.hoverBlueColor,
+-              menuChildrenGetter: menuChildrenGetter,
+-              ffi: ffi,
+-            );
+-          case VoiceCallStatus.notStarted:
+-            if (isWeb || bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) == 'Y') {
+-              return const SizedBox.shrink();
+-            }
+-            return _IconMenuButton(
+-              assetName: 'assets/voice_call.svg',
+-              tooltip: 'Voice call',
+-              color: _ToolbarTheme.blueColor,
+-              hoverColor: _ToolbarTheme.hoverBlueColor,
+-              onPressed: () => bind.sessionRequestVoiceCall(sessionId: ffi.sessionId),
+-            );
+-          default:
+-            return Offstage();
+-        }
+-      },
+-    );
+-  }
+-
+-  Widget buildCallWaiting(BuildContext context) {
+-    return _IconMenuButton(
+-      assetName: "assets/call_wait.svg",
+-      tooltip: "Waiting",
+-      onPressed: () => bind.sessionCloseVoiceCall(sessionId: ffi.sessionId),
+-      color: _ToolbarTheme.redColor,
+-      hoverColor: _ToolbarTheme.hoverRedColor,
+-    );
+-  }
+-}
+-
+ Future<void> _closeRemoteSession(String id, FFI ffi) async {
+   if (!await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
+     closeConnection(id: id);
+@@ -2999,10 +2903,8 @@ class ReachControlCenter extends StatelessWidget {
+     Widget display(_DisplaySection section) => entry(_DisplayMenu(id: id, ffi: ffi, state: state,
+         section: section, setFullscreen: (v) => stateGlobal.setFullscreen(v)));
+     return Row(mainAxisSize: MainAxisSize.min, children: [
+-      if (allowDisplaySettings && MediaQuery.sizeOf(context).width >= 940)
+-        _ReachQuickQualityButton(id: id, ffi: ffi),
+       if (ffi.connType == ConnType.defaultConn)
+-        _ReachQuickPrivacyButton(id: id, ffi: ffi),
++        _ReachExitPrivacyButton(id: id, ffi: ffi),
+       ReachSessionBar(
+       label: translate('Control center'),
+       disconnectLabel: translate('End remote control'),
+@@ -3043,7 +2945,6 @@ class ReachControlCenter extends StatelessWidget {
+         if (bind.mainGetBuildinOption(key: kOptionHideToolbarKeyboardSettings) != 'Y')
+           entry(_KeyboardMenu(id: id, ffi: ffi)),
+         entry(_ControlMenu(id: id, ffi: ffi, state: state)),
+-        if (!isWeb) entry(_VoiceCallMenu(id: id, ffi: ffi)),
+         const Divider(height: 1),
+         MenuItemButton(leadingIcon: const ReachMenuIcon(Icon(Icons.fullscreen)),
+             trailingIcon: Text(ShortcutDisplay.formatFor(kShortcutActionToggleFullscreen) ?? ''),
+@@ -3055,124 +2956,22 @@ class ReachControlCenter extends StatelessWidget {
+   }
+ }
+
+-class _ReachQuickQualityButton extends StatefulWidget {
++class _ReachExitPrivacyButton extends StatelessWidget {
+   final String id;
+   final FFI ffi;
+-  const _ReachQuickQualityButton({required this.id, required this.ffi});
+-
+-  @override
+-  State<_ReachQuickQualityButton> createState() => _ReachQuickQualityButtonState();
+-}
+-
+-class _ReachQuickQualityButtonState extends State<_ReachQuickQualityButton> {
+-  String _quality = kRemoteImageQualityBalanced;
+-
+-  @override
+-  void initState() {
+-    super.initState();
+-    _load();
+-  }
+-
+-  Future<void> _load() async {
+-    final q = await bind.sessionGetImageQuality(sessionId: widget.ffi.sessionId);
+-    if (mounted && q != null && q.isNotEmpty) {
+-      setState(() => _quality = q);
+-    }
+-  }
+-
+-  String _shortLabel(String q) => switch (q) {
+-        kRemoteImageQualityBest => translate('Ultra HD'),
+-        kRemoteImageQualityLow => translate('Smooth'),
+-        _ => translate('Balanced'),
+-      };
++  const _ReachExitPrivacyButton({required this.id, required this.ffi});
+
+   @override
+   Widget build(BuildContext context) {
+-    final theme = Theme.of(context);
+-    final colors = theme.colorScheme;
+-    return PopupMenuButton<String>(
+-      tooltip: translate('Picture quality'),
+-      position: PopupMenuPosition.under,
+-      onOpened: () {
+-        widget.ffi.inputModel.enterOrLeave(false);
+-        _load();
+-      },
+-      onSelected: (value) async {
+-        await bind.sessionSetImageQuality(sessionId: widget.ffi.sessionId, value: value);
+-        if (mounted) setState(() => _quality = value);
+-      },
+-      itemBuilder: (_) => [
+-        for (final entry in [
+-          (kRemoteImageQualityBest, 'Ultra HD', 'Good image quality'),
+-          (kRemoteImageQualityBalanced, 'Balanced', 'Balanced'),
+-          (kRemoteImageQualityLow, 'Smooth', 'Optimize reaction time'),
+-        ])
+-          PopupMenuItem<String>(
+-            value: entry.$1,
+-            height: 36,
+-            child: Row(children: [
+-              Icon(
+-                _quality == entry.$1 ? Icons.check_rounded : Icons.hd_outlined,
+-                size: 16,
+-                color: _quality == entry.$1 ? colors.primary : colors.onSurfaceVariant,
+-              ),
+-              const SizedBox(width: 8),
+-              Text(translate(entry.$2),
+-                  style: TextStyle(
+-                    fontWeight: _quality == entry.$1 ? FontWeight.w700 : FontWeight.w500,
+-                    color: _quality == entry.$1 ? colors.primary : colors.onSurface,
+-                  )),
+-            ]),
+-          ),
+-      ],
+-      child: Padding(
+-        padding: const EdgeInsets.symmetric(horizontal: 4),
+-        child: Container(
+-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+-          decoration: BoxDecoration(
+-            color: theme.brightness == Brightness.dark
+-                ? const Color(0xFF28273B)
+-                : const Color(0xFFF2F3FA),
+-            borderRadius: BorderRadius.circular(7),
+-            border: Border.all(color: theme.dividerColor),
+-          ),
+-          child: Row(mainAxisSize: MainAxisSize.min, children: [
+-            Icon(Icons.hd_outlined, size: 15, color: colors.primary),
+-            const SizedBox(width: 4),
+-            Text(_shortLabel(_quality),
+-                style: theme.textTheme.labelSmall?.copyWith(
+-                  color: colors.onSurface,
+-                  fontWeight: FontWeight.w600,
+-                  fontSize: 12,
+-                )),
+-            const SizedBox(width: 2),
+-            Icon(Icons.arrow_drop_down_rounded, size: 16, color: colors.onSurfaceVariant),
+-          ]),
+-        ),
+-      ),
+-    );
+-  }
+-}
+-
+-class _ReachQuickPrivacyButton extends StatelessWidget {
+-  final String id;
+-  final FFI ffi;
+-  const _ReachQuickPrivacyButton({required this.id, required this.ffi});
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    final pi = ffi.ffiModel.pi;
+     final privacyState = PrivacyModeState.find(id);
+     return Obx(() {
+-      final active = privacyState.isNotEmpty;
+-      final supported = (pi.features.privacyMode || active) &&
+-          (ffi.ffiModel.keyboard || active);
+-      if (!supported) return const SizedBox.shrink();
++      if (privacyState.isEmpty) return const SizedBox.shrink();
+       final items = toolbarPrivacyMode(privacyState, context, id, ffi);
+-      if (items.isEmpty) return const SizedBox.shrink();
++      final selected = items.where((item) => item.value);
++      if (selected.isEmpty) return const SizedBox.shrink();
+       final theme = Theme.of(context);
+       final colors = theme.colorScheme;
+-      final label = translate(active ? 'Exit privacy mode' : 'Privacy mode');
++      final label = translate('Exit privacy mode');
+       return Padding(
+         padding: const EdgeInsets.only(right: 4),
+         child: Tooltip(
+@@ -3181,42 +2980,30 @@ class _ReachQuickPrivacyButton extends StatelessWidget {
+             borderRadius: BorderRadius.circular(7),
+             onTap: () {
+               ffi.inputModel.enterOrLeave(false);
+-              if (active) {
+-                for (final item in items) {
+-                  if (item.value) {
+-                    item.onChanged?.call(false);
+-                    return;
+-                  }
+-                }
+-                items.first.onChanged?.call(false);
+-              } else {
+-                items.first.onChanged?.call(true);
+-              }
++              selected.first.onChanged?.call(false);
+             },
+             child: Container(
+               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+               decoration: BoxDecoration(
+-                color: active
+-                    ? colors.primary.withOpacity(0.16)
+-                    : Colors.transparent,
++                color: colors.primary.withOpacity(0.16),
+                 borderRadius: BorderRadius.circular(7),
+                 border: Border.all(
+-                  color: active ? colors.primary.withOpacity(0.45) : Colors.transparent,
++                  color: colors.primary.withOpacity(0.45),
+                 ),
+               ),
+               child: Row(mainAxisSize: MainAxisSize.min, children: [
+                 Icon(
+-                  active ? Icons.visibility_off_rounded : Icons.visibility_off_outlined,
++                  Icons.visibility_off_rounded,
+                   size: 16,
+-                  color: active ? colors.primary : colors.onSurfaceVariant,
++                  color: colors.primary,
+                 ),
+                 if (MediaQuery.sizeOf(context).width >= 1080) ...[
+                   const SizedBox(width: 4),
+                   Text(
+-                    translate('Privacy mode'),
++                    label,
+                     style: theme.textTheme.labelSmall?.copyWith(
+-                      color: active ? colors.primary : colors.onSurface,
+-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
++                      color: colors.primary,
++                      fontWeight: FontWeight.w700,
+                       fontSize: 12,
+                     ),
+                   ),
+diff --git a/src/client/io_loop.rs b/src/client/io_loop.rs
+index 252be29..b6e1316 100644
+--- a/src/client/io_loop.rs
++++ b/src/client/io_loop.rs
+@@ -1,13 +1,12 @@
+ #[cfg(not(any(target_os = "android", target_os = "ios")))]
+ use crate::clipboard::{clipboard_listener, update_clipboard, ClipboardSide};
+ #[cfg(not(any(target_os = "ios")))]
+-use crate::{audio_service, clipboard::CLIPBOARD_INTERVAL, ConnInner, CLIENT_SERVER};
++use crate::clipboard::CLIPBOARD_INTERVAL;
+ use crate::{
+     client::{
+-        self, new_voice_call_request, Client, Data, Interface, MediaData, MediaSender,
++        self, Client, Data, Interface, MediaData, MediaSender,
+         QualityStatus, MILLI1, SEC30,
+     },
+-    common::get_default_sound_input,
+     ui_session_interface::{InvokeUiSession, Session},
+ };
+
+@@ -46,7 +45,7 @@ use hbb_common::tokio::sync::mpsc::error::TryRecvError;
+ use hbb_common::{
+     allow_err,
+     config::{self, LocalConfig, PeerConfig, TransferSerde},
+-    get_time, log,
++    log,
+     protobuf::Message as _,
+     rendezvous_proto::ConnType,
+     timeout,
+@@ -63,7 +62,6 @@ use scrap::CodecFormat;
+ use std::{
+     collections::{HashMap, HashSet},
+     ffi::c_void,
+-    num::NonZeroI64,
+     path::PathBuf,
+     sync::{
+         atomic::{AtomicUsize, Ordering},
+@@ -77,8 +75,6 @@ pub struct Remote<T: InvokeUiSession> {
+     receiver: mpsc::UnboundedReceiver<Data>,
+     sender: mpsc::UnboundedSender<Data>,
+     // Stop sending local audio to remote client.
+-    stop_voice_call_sender: Option<std::sync::mpsc::Sender<()>>,
+-    voice_call_request_timestamp: Option<NonZeroI64>,
+     read_jobs: Vec<fs::TransferJob>,
+     write_jobs: Vec<fs::TransferJob>,
+     remove_jobs: HashMap<i32, RemoveJob>,
+@@ -146,8 +142,6 @@ impl<T: InvokeUiSession> Remote<T> {
+             client_conn_id: 0,
+             data_count: Arc::new(AtomicUsize::new(0)),
+             video_format: CodecFormat::Unknown,
+-            stop_voice_call_sender: None,
+-            voice_call_request_timestamp: None,
+             elevation_requested: false,
+             peer_info: Default::default(),
+             video_threads: Default::default(),
+@@ -427,10 +421,6 @@ impl<T: InvokeUiSession> Remote<T> {
+                     }
+                 }
+                 log::debug!("Exit io_loop of id={}", self.handler.get_id());
+-                // Stop client audio server.
+-                if let Some(s) = self.stop_voice_call_sender.take() {
+-                    s.send(()).ok();
+-                }
+                 if kcp.is_some() {
+                     // Attempted rather than skipped even here: if the loss was one-way the peer
+                     // does get it, and drops its side instead of waiting out its own timeout.
+@@ -577,96 +567,6 @@ impl<T: InvokeUiSession> Remote<T> {
+         }
+     }
+
+-    fn stop_voice_call(&mut self) {
+-        let voice_call_sender = std::mem::replace(&mut self.stop_voice_call_sender, None);
+-        if let Some(stopper) = voice_call_sender {
+-            let _ = stopper.send(());
+-        }
+-    }
+-
+-    // Start a voice call recorder, records audio and send to remote
+-    fn start_voice_call(&mut self) -> Option<std::sync::mpsc::Sender<()>> {
+-        if self.handler.is_file_transfer()
+-            || self.handler.is_port_forward()
+-            || self.handler.is_terminal()
+-        {
+-            return None;
+-        }
+-        // iOS does not have this server.
+-        #[cfg(not(any(target_os = "ios")))]
+-        {
+-            // NOTE:
+-            // The client server and --server both use the same sound input device.
+-            // It's better to distinguish the server side and client side.
+-            // But it' not necessary for now, because it's not a common case.
+-            // And it is immediately known when the input device is changed.
+-            crate::audio_service::set_voice_call_input_device(get_default_sound_input(), false);
+-            // Create a channel to receive error or closed message
+-            let (tx, rx) = std::sync::mpsc::channel();
+-            let (tx_audio_data, mut rx_audio_data) =
+-                hbb_common::tokio::sync::mpsc::unbounded_channel();
+-            // Create a stand-alone inner, add subscribe to audio service
+-            let conn_id = CLIENT_SERVER.write().unwrap().get_new_id();
+-            let client_conn_inner = ConnInner::new(conn_id.clone(), Some(tx_audio_data), None);
+-            // now we subscribe
+-            CLIENT_SERVER.write().unwrap().subscribe(
+-                audio_service::NAME,
+-                client_conn_inner.clone(),
+-                true,
+-            );
+-            let tx_audio = self.sender.clone();
+-            std::thread::spawn(move || {
+-                loop {
+-                    // check if client is closed
+-                    match rx.try_recv() {
+-                        Ok(_) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+-                            log::debug!("Exit voice call audio service of client");
+-                            // unsubscribe
+-                            CLIENT_SERVER.write().unwrap().subscribe(
+-                                audio_service::NAME,
+-                                client_conn_inner,
+-                                false,
+-                            );
+-                            crate::audio_service::set_voice_call_input_device(None, true);
+-                            break;
+-                        }
+-                        _ => {}
+-                    }
+-                    match rx_audio_data.try_recv() {
+-                        Ok((_instant, msg)) => match &msg.union {
+-                            Some(message::Union::AudioFrame(frame)) => {
+-                                let mut msg = Message::new();
+-                                msg.set_audio_frame(frame.clone());
+-                                tx_audio.send(Data::Message(msg)).ok();
+-                            }
+-                            Some(message::Union::Misc(misc)) => {
+-                                let mut msg = Message::new();
+-                                msg.set_misc(misc.clone());
+-                                tx_audio.send(Data::Message(msg)).ok();
+-                            }
+-                            _ => {}
+-                        },
+-                        Err(err) => {
+-                            if err == TryRecvError::Empty {
+-                                // ignore
+-                            } else {
+-                                log::debug!("Failed to record local audio channel: {}", err);
+-                            }
+-                            // Both arms fall through with nothing else in this loop blocking, so
+-                            // without a pause the thread spun a core for the whole voice call.
+-                            std::thread::sleep(std::time::Duration::from_millis(1));
+-                        }
+-                    }
+-                }
+-            });
+-            return Some(tx);
+-        }
+-        #[cfg(target_os = "ios")]
+-        {
+-            None
+-        }
+-    }
+-
+     async fn send_close_reason(&mut self, peer: &mut Stream, reason: &str) {
+         if self.sent_close_reason {
+             return;
+@@ -1359,23 +1259,7 @@ impl<T: InvokeUiSession> Remote<T> {
+                 allow_err!(peer.send(&msg).await);
+                 self.elevation_requested = true;
+             }
+-            Data::NewVoiceCall => {
+-                let msg = new_voice_call_request(true);
+-                // Save the voice call request timestamp for the further validation.
+-                self.voice_call_request_timestamp = Some(
+-                    NonZeroI64::new(msg.voice_call_request().req_timestamp)
+-                        .unwrap_or(NonZeroI64::new(get_time()).unwrap()),
+-                );
+-                allow_err!(peer.send(&msg).await);
+-                self.handler.on_voice_call_waiting();
+-            }
+-            Data::CloseVoiceCall => {
+-                self.stop_voice_call();
+-                let msg = new_voice_call_request(false);
+-                self.handler
+-                    .on_voice_call_closed("Closed manually by the peer");
+-                allow_err!(peer.send(&msg).await);
+-            }
++            Data::NewVoiceCall | Data::CloseVoiceCall => {}
+             Data::ResetDecoder(display) => match display {
+                 Some(display) => {
+                     if let Some(v) = self.video_threads.get_mut(&display) {
+@@ -1622,7 +1506,8 @@ impl<T: InvokeUiSession> Remote<T> {
+             }
+             if len <= 1 {
+                 ctl.idle_counter += 1;
+-                if ctl.idle_counter > 3 && last_auto_fps + 3 <= limited_fps {
++                if ctl.idle_counter >= 4 && last_auto_fps < limited_fps {
++                    ctl.idle_counter = 0;
+                     return Some(true);
+                 }
+             }
+@@ -1642,6 +1527,8 @@ impl<T: InvokeUiSession> Remote<T> {
+                 if let Some(cap) = backlog_cap {
+                     auto_fps = auto_fps.min(cap);
+                 }
++            } else if let Some(previous) = last_auto_fps {
++                auto_fps = crate::reach_stream::recovery_step(previous as u32, limited_fps as u32) as usize;
+             }
+             if auto_fps < 1 {
+                 auto_fps = 1;
+@@ -2564,34 +2451,8 @@ impl<T: InvokeUiSession> Remote<T> {
+                     self.handler
+                         .msgbox(&msgbox.msgtype, &msgbox.title, &msgbox.text, &link);
+                 }
+-                Some(message::Union::VoiceCallRequest(request)) => {
+-                    if request.is_connect {
+-                        // TODO: maybe we will do a voice call from the peer in the future.
+-                    } else {
+-                        log::debug!("The remote has requested to close the voice call");
+-                        if let Some(sender) = self.stop_voice_call_sender.take() {
+-                            allow_err!(sender.send(()));
+-                            self.handler.on_voice_call_closed("");
+-                        }
+-                    }
+-                }
+-                Some(message::Union::VoiceCallResponse(response)) => {
+-                    let ts = std::mem::replace(&mut self.voice_call_request_timestamp, None);
+-                    if let Some(ts) = ts {
+-                        if response.req_timestamp != ts.get() {
+-                            log::debug!("Possible encountering a voice call attack.");
+-                        } else {
+-                            if response.accepted {
+-                                // The peer accepted the voice call.
+-                                self.handler.on_voice_call_started();
+-                                self.stop_voice_call_sender = self.start_voice_call();
+-                            } else {
+-                                // The peer refused the voice call.
+-                                self.handler.on_voice_call_closed("");
+-                            }
+-                        }
+-                    }
+-                }
++                Some(message::Union::VoiceCallRequest(_))
++                | Some(message::Union::VoiceCallResponse(_)) => {}
+                 Some(message::Union::PeerInfo(pi)) => {
+                     self.handler.set_displays(&pi.displays);
+                     self.handler.set_platform_additions(&pi.platform_additions);
+@@ -2777,10 +2638,16 @@ impl<T: InvokeUiSession> Remote<T> {
+                 self.handler.msgbox(
+                     "custom-error",
+                     "Privacy mode",
+-                    if details.is_empty() {
+-                        "Failed"
+-                    } else {
++                    if details == "No virtual displays." {
++                        "privacy_activation_failed"
++                    } else if !details.is_empty() {
+                         &details
++                    } else if matches!(impl_key.as_str(),
++                        "privacy_mode_impl_mag" | "privacy_mode_impl_exclude_from_capture")
++                    {
++                        "privacy_overlay_unavailable"
++                    } else {
++                        "privacy_activation_failed"
+                     },
+                     "",
+                 );
+diff --git a/src/lang/cn.rs b/src/lang/cn.rs
+index 60a0788..01a42d5 100644
+--- a/src/lang/cn.rs
++++ b/src/lang/cn.rs
+@@ -754,8 +754,11 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("True color (4:4:4)", "真彩模式（4:4:4）"),
+         ("Enable blocking user input", "允许阻止用户输入"),
+         ("id_input_tip", "可以输入 ID、直连 IP，或域名和端口号（<域名>:<端口号>）。\n要访问另一台服务器上的设备，请附加服务器地址（<ID>@<服务器地址>?key=<密钥>）。比如，\n9123456234@192.168.16.1:21117?key=5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=。\n要访问公共服务器上的设备，请输入 \"<ID>@public\"，无需密钥。\n\n如果您想要在首次连接时，强制走中继连接，请在 ID 的后面添加 \"/r\"，例如，\"9123456234/r\"。"),
+-        ("privacy_mode_impl_mag_tip", "模式 1"),
+-        ("privacy_mode_impl_virtual_display_tip", "模式 2"),
++        ("privacy_mode_impl_mag_tip", "屏幕遮罩"),
++        ("privacy_mode_impl_virtual_display_tip", "虚拟显示器"),
++        ("privacy_virtual_display_label", "隐私模式（虚拟显示器）"),
++        ("privacy_overlay_unavailable", "被控端缺少屏幕遮罩组件。请更新被控端，或在控制中心查看可用的隐私模式。"),
++        ("privacy_activation_failed", "无法启用隐私模式。请检查被控端的服务、虚拟显示器驱动和显示设置。"),
+         ("Enter privacy mode", "进入隐私模式"),
+         ("Exit privacy mode", "退出隐私模式"),
+         ("idd_not_support_under_win10_2004_tip", "不支持 Indirect display driver 。需要 Windows 10 版本 2004 及更高的版本。"),
+diff --git a/src/lang/en.rs b/src/lang/en.rs
+index 306ee6a..b914619 100644
+--- a/src/lang/en.rs
++++ b/src/lang/en.rs
+@@ -189,8 +189,11 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("doc_fix_wayland", "https://rustdesk.com/docs/en/client/linux/#x11-required"),
+         ("display_is_plugged_out_msg", "The display is plugged out, switch to the first display."),
+         ("id_input_tip", "You can input an ID, a direct IP, or a domain with a port (<domain>:<port>).\nIf you want to access a device on another server, please append the server address (<id>@<server_address>?key=<key_value>), for example,\n9123456234@192.168.16.1:21117?key=5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=.\nIf you want to access a device on a public server, please input \"<id>@public\", the key is not needed for public server.\n\nIf you want to force the use of a relay connection on the first connection, add \"/r\" at the end of the ID, for example, \"9123456234/r\"."),
+-        ("privacy_mode_impl_mag_tip", "Mode 1"),
+-        ("privacy_mode_impl_virtual_display_tip", "Mode 2"),
++        ("privacy_mode_impl_mag_tip", "Screen overlay"),
++        ("privacy_mode_impl_virtual_display_tip", "Virtual display"),
++        ("privacy_virtual_display_label", "Privacy mode (virtual display)"),
++        ("privacy_overlay_unavailable", "Screen overlay is unavailable on the remote PC. Update the remote app or check available methods in Control Center."),
++        ("privacy_activation_failed", "Privacy mode could not start. Check the remote service, virtual display driver and display settings."),
+         ("idd_not_support_under_win10_2004_tip", "Indirect display driver is not supported. Windows 10, version 2004 or newer is required."),
+         ("input_source_1_tip", "Input source 1"),
+         ("input_source_2_tip", "Input source 2"),
+diff --git a/src/lang/ja.rs b/src/lang/ja.rs
+index 481baa4..1965061 100644
+--- a/src/lang/ja.rs
++++ b/src/lang/ja.rs
+@@ -755,8 +755,11 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("True color (4:4:4)", "True Color (4:4:4)"),
+         ("Enable blocking user input", "ユーザー入力のブロックを有効化する"),
+         ("id_input_tip", "ID、IPアドレス、またはドメインとポート番号(<ドメイン>:<ポート>)を使用できます。\n他のサーバーのデバイスにアクセスしたい場合は、サーバーアドレス(<id>@<サーバーアドレス>?key=<キーの値>)を追加してください。 \n(例: 9123456234@192.168.16.1:21117?key=5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=)\nパブリックサーバーのデバイスに接続したい場合は、「<id>@public」のように入力してください。パブリックサーバーの場合、キーは不要です。\n\n初回接続で中継接続を行いたい場合は、「9123456234/r」のように末尾に「/r」を付けてください。"),
+-        ("privacy_mode_impl_mag_tip", "モード 1"),
+-        ("privacy_mode_impl_virtual_display_tip", "モード 2"),
++        ("privacy_mode_impl_mag_tip", "画面マスク"),
++        ("privacy_mode_impl_virtual_display_tip", "仮想ディスプレイ"),
++        ("privacy_virtual_display_label", "プライバシーモード（仮想ディスプレイ）"),
++        ("privacy_overlay_unavailable", "接続先で画面マスクを利用できません。接続先を更新するか、コントロールセンターで利用可能な方式を確認してください。"),
++        ("privacy_activation_failed", "接続先のサービス、仮想ディスプレイドライバー、画面設定を確認してください。"),
+         ("Enter privacy mode", "プライバシーモードを起動"),
+         ("Exit privacy mode", "プライバシーモードを終了"),
+         ("idd_not_support_under_win10_2004_tip", "Indirect display driver には対応していません。Windows 10 バージョン 2004 以降が必要です。"),
+diff --git a/src/platform/windows.rs b/src/platform/windows.rs
+index a69555a..29b2827 100644
+--- a/src/platform/windows.rs
++++ b/src/platform/windows.rs
+@@ -1657,8 +1657,8 @@ fn get_after_install(
+     reg add HKEY_CLASSES_ROOT\\.{ext} /f /v FIREWALLRULES /t REG_SZ /d \"{firewall_rules}\"
+     if not \"%errorlevel%\"==\"0\" echo WARNING: Failed to save FIREWALLRULES. Continuing installation; future upgrades may use the default. 1>&2
+     if \"{firewall_rules}\"==\"1\" (
+-    netsh advfirewall firewall add rule name=\"{app_name} Service\" dir=out action=allow program=\"{exe}\" enable=yes
+-    netsh advfirewall firewall add rule name=\"{app_name} Service\" dir=in action=allow program=\"{exe}\" enable=yes
++    netsh advfirewall firewall add rule name=\"{app_name} Service\" dir=in action=allow program=\"{exe}\" enable=yes profile=domain,private remoteip=localsubnet protocol=TCP
++    netsh advfirewall firewall add rule name=\"{app_name} Service\" dir=in action=allow program=\"{exe}\" enable=yes profile=domain,private remoteip=localsubnet protocol=UDP
+     )
+     {create_service}
+     reg add HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System /f /v SoftwareSASGeneration /t REG_DWORD /d 1
+diff --git a/src/privacy_mode.rs b/src/privacy_mode.rs
+index 2daf63f..3189ad8 100644
+--- a/src/privacy_mode.rs
++++ b/src/privacy_mode.rs
+@@ -1,7 +1,6 @@
+ use crate::ui_interface::get_option;
+ #[cfg(windows)]
+ use crate::{
+-    display_service,
+     ipc::{connect, Data},
+     platform::is_installed,
+ };
+@@ -105,19 +104,8 @@ lazy_static::lazy_static! {
+     pub static ref DEFAULT_PRIVACY_MODE_IMPL: String = {
+         #[cfg(windows)]
+         {
+-            if win_exclude_from_capture::is_supported() {
+-                PRIVACY_MODE_IMPL_WIN_EXCLUDE_FROM_CAPTURE
+-            } else {
+-                if display_service::is_privacy_mode_mag_supported() {
+-                    PRIVACY_MODE_IMPL_WIN_MAG
+-                } else {
+-                    if is_installed() {
+-                        PRIVACY_MODE_IMPL_WIN_VIRTUAL_DISPLAY
+-                    } else {
+-                        ""
+-                    }
+-                }
+-            }.to_owned()
++            get_supported_privacy_mode_impl().first()
++                .map(|(key, _)| (*key).to_owned()).unwrap_or_default()
+         }
+         #[cfg(not(windows))]
+         {
+@@ -161,16 +149,6 @@ lazy_static::lazy_static! {
+         let mut map: HashMap<&'static str, PrivacyModeCreator> = HashMap::new();
+         #[cfg(windows)]
+         {
+-            if win_exclude_from_capture::is_supported() {
+-                map.insert(win_exclude_from_capture::PRIVACY_MODE_IMPL, |impl_key: &str| {
+-                    Box::new(win_exclude_from_capture::PrivacyModeImpl::new(impl_key))
+-                });
+-            } else {
+-                map.insert(win_mag::PRIVACY_MODE_IMPL, |impl_key: &str| {
+-                    Box::new(win_mag::PrivacyModeImpl::new(impl_key))
+-                });
+-            }
+-
+             map.insert(win_virtual_display::PRIVACY_MODE_IMPL, |impl_key: &str| {
+                     Box::new(win_virtual_display::PrivacyModeImpl::new(impl_key))
+                 });
+@@ -441,18 +419,15 @@ pub fn get_supported_privacy_mode_impl() -> Vec<(&'static str, &'static str)> {
+     {
+         let mut vec_impls = Vec::new();
+
+-        if win_exclude_from_capture::is_supported() {
+-            vec_impls.push((
+-                PRIVACY_MODE_IMPL_WIN_EXCLUDE_FROM_CAPTURE,
+-                "privacy_mode_impl_mag_tip",
+-            ));
+-        } else {
+-            if display_service::is_privacy_mode_mag_supported() {
+-                vec_impls.push((PRIVACY_MODE_IMPL_WIN_MAG, "privacy_mode_impl_mag_tip"));
+-            }
+-        }
+-
+-        if is_installed() && crate::platform::windows::is_self_service_running() {
++        // Only expose the method included in the Windows installer. The
++        // virtual display still needs a compatible OS, service and driver.
++        if crate::virtual_display_manager::is_virtual_display_supported()
++            && is_installed()
++            && crate::platform::windows::is_self_service_running()
++            && std::env::current_exe().ok().is_some_and(|exe| {
++                exe.with_file_name("usbmmidd_v2").join("usbmmIdd.inf").is_file()
++            })
++        {
+             vec_impls.push((
+                 PRIVACY_MODE_IMPL_WIN_VIRTUAL_DISPLAY,
+                 "privacy_mode_impl_virtual_display_tip",
+@@ -520,7 +495,7 @@ pub fn check_privacy_mode_err(
+
+ #[inline]
+ pub fn is_privacy_mode_supported() -> bool {
+-    !DEFAULT_PRIVACY_MODE_IMPL.is_empty()
++    !get_supported_privacy_mode_impl().is_empty() || is_in_privacy_mode()
+ }
+
+ #[inline]
+diff --git a/src/server/connection.rs b/src/server/connection.rs
+index 6950a55..46c006f 100644
+--- a/src/server/connection.rs
++++ b/src/server/connection.rs
+@@ -17,9 +17,7 @@ use crate::platform::WallPaperRemover;
+ #[cfg(windows)]
+ use crate::portable_service::client as portable_client;
+ use crate::{
+-    client::{
+-        new_voice_call_request, new_voice_call_response, start_audio_thread, MediaData, MediaSender,
+-    },
++    client::new_voice_call_response,
+     display_service, ipc, privacy_mode, video_service, VERSION,
+ };
+ #[cfg(any(target_os = "android", target_os = "ios"))]
+@@ -58,7 +56,6 @@ use serde_json::{json, value::Value};
+ use std::{
+     collections::HashSet,
+     net::{IpAddr, Ipv6Addr},
+-    num::NonZeroI64,
+     path::PathBuf,
+     str::FromStr,
+     sync::{
+@@ -438,8 +435,6 @@ pub struct Connection<'a> {
+     #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+     enable_file_transfer: bool,
+     // by peer
+-    audio_sender: Option<MediaSender>,
+-    // audio by the remote peer/client
+     tx_input: std_mpsc::Sender<MessageInput>,
+     // handle input messages
+     video_ack_required: bool,
+@@ -456,8 +451,6 @@ pub struct Connection<'a> {
+     #[cfg(windows)]
+     portable: PortableState,
+     from_switch: bool,
+-    voice_call_request_timestamp: Option<NonZeroI64>,
+-    voice_calling: bool,
+     options_in_login: Option<OptionMessage>,
+     #[cfg(not(any(target_os = "ios")))]
+     pressed_modifiers: HashSet<rdev::Key>,
+@@ -686,9 +679,6 @@ impl Connection<'_> {
+             #[cfg(windows)]
+             portable: Default::default(),
+             from_switch: false,
+-            audio_sender: None,
+-            voice_call_request_timestamp: None,
+-            voice_calling: false,
+             options_in_login: None,
+             #[cfg(not(any(target_os = "ios")))]
+             pressed_modifiers: Default::default(),
+@@ -890,7 +880,7 @@ impl Connection<'_> {
+                                 if conn.authorized {
+                                     if let Some(s) = conn.server.upgrade() {
+                                         if conn.is_authed_view_camera_conn() {
+-                                            if conn.voice_calling || !conn.audio_enabled() {
++                                            if !conn.audio_enabled() {
+                                                 s.write().unwrap().subscribe(
+                                                     super::audio_service::NAME,
+                                                     conn.inner.clone(), conn.audio_enabled());
+@@ -1041,16 +1031,7 @@ impl Connection<'_> {
+                             msg.set_misc(misc);
+                             conn.send(msg).await;
+                         }
+-                        ipc::Data::VoiceCallResponse(accepted) => {
+-                            conn.handle_voice_call(accepted).await;
+-                        }
+-                        ipc::Data::CloseVoiceCall(_reason) => {
+-                            log::debug!("Close the voice call from the ipc.");
+-                            conn.close_voice_call().await;
+-                            // Notify the peer that we closed the voice call.
+-                            let msg = new_voice_call_request(false);
+-                            conn.send(msg).await;
+-                        }
++                        ipc::Data::VoiceCallResponse(_) | ipc::Data::CloseVoiceCall(_) => {}
+                         ipc::Data::ReadJobInitResult { id, file_num, include_hidden, conn_id, result } => {
+                             if conn_id == conn.inner.id() {
+                                 conn.handle_read_job_init_result(id, file_num, include_hidden, result).await;
+@@ -4183,16 +4164,8 @@ impl Connection<'_> {
+                         }
+                         _ => {}
+                     },
+-                    Some(misc::Union::AudioFormat(format)) => {
+-                        if !self.disable_audio {
+-                            // Drop the audio sender previously.
+-                            drop(std::mem::replace(&mut self.audio_sender, None));
+-                            self.audio_sender = Some(start_audio_thread());
+-                            self.audio_sender
+-                                .as_ref()
+-                                .map(|a| allow_err!(a.send(MediaData::AudioFormat(format))));
+-                        }
+-                    }
++                    // Desktop sound is host to viewer only.
++                    Some(misc::Union::AudioFormat(_)) => {}
+                     #[cfg(feature = "flutter")]
+                     #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                     Some(misc::Union::SwitchSidesRequest(s)) => {
+@@ -4284,32 +4257,13 @@ impl Connection<'_> {
+                     }
+                     _ => {}
+                 },
+-                Some(message::Union::AudioFrame(frame)) => {
+-                    if !self.disable_audio {
+-                        if let Some(sender) = &self.audio_sender {
+-                            allow_err!(sender.send(MediaData::AudioFrame(Box::new(frame))));
+-                        } else {
+-                            log::warn!(
+-                                "Processing audio frame without the voice call audio sender."
+-                            );
+-                        }
+-                    }
+-                }
+                 Some(message::Union::VoiceCallRequest(request)) => {
+                     if request.is_connect {
+-                        self.voice_call_request_timestamp = Some(
+-                            NonZeroI64::new(request.req_timestamp)
+-                                .unwrap_or(NonZeroI64::new(get_time()).unwrap()),
+-                        );
+-                        // Notify the connection manager.
+-                        self.send_to_cm(Data::VoiceCallIncoming);
+-                    } else {
+-                        self.close_voice_call().await;
++                        self.send(new_voice_call_response(request.req_timestamp, false)).await;
+                     }
+                 }
+-                Some(message::Union::VoiceCallResponse(_response)) => {
+-                    // TODO: Maybe we can do a voice call from cm directly.
+-                }
++                Some(message::Union::AudioFrame(_))
++                | Some(message::Union::VoiceCallResponse(_)) => {}
+                 Some(message::Union::ScreenshotRequest(request)) => {
+                     if let Some(tx) = self.inner.tx.clone() {
+                         crate::video_service::set_take_screenshot(
+@@ -5094,48 +5048,6 @@ impl Connection<'_> {
+         }
+     }
+
+-    pub async fn handle_voice_call(&mut self, accepted: bool) {
+-        if let Some(ts) = self.voice_call_request_timestamp.take() {
+-            let msg = new_voice_call_response(ts.get(), accepted);
+-            if accepted {
+-                crate::audio_service::set_voice_call_input_device(
+-                    crate::get_default_sound_input(),
+-                    false,
+-                );
+-                self.send_to_cm(Data::StartVoiceCall);
+-            } else {
+-                self.send_to_cm(Data::CloseVoiceCall("".to_owned()));
+-            }
+-            self.send(msg).await;
+-            self.voice_calling = accepted;
+-            if self.is_authed_view_camera_conn() {
+-                if let Some(s) = self.server.upgrade() {
+-                    s.write().unwrap().subscribe(
+-                        super::audio_service::NAME,
+-                        self.inner.clone(),
+-                        self.audio_enabled() && accepted,
+-                    );
+-                }
+-            }
+-        } else {
+-            log::warn!("Possible a voice call attack.");
+-        }
+-    }
+-
+-    pub async fn close_voice_call(&mut self) {
+-        crate::audio_service::set_voice_call_input_device(None, true);
+-        // Notify the connection manager that the voice call has been closed.
+-        self.send_to_cm(Data::CloseVoiceCall("".to_owned()));
+-        self.voice_calling = false;
+-        if self.is_authed_view_camera_conn() {
+-            if let Some(s) = self.server.upgrade() {
+-                s.write()
+-                    .unwrap()
+-                    .subscribe(super::audio_service::NAME, self.inner.clone(), false);
+-            }
+-        }
+-    }
+-
+     async fn update_options(&mut self, o: &OptionMessage) {
+         log::info!("Option update: {:?}", o);
+         if let Ok(q) = o.image_quality.enum_value() {
+@@ -5211,7 +5123,7 @@ impl Connection<'_> {
+                 self.disable_audio = q == BoolOption::Yes;
+                 if let Some(s) = self.server.upgrade() {
+                     if self.is_authed_view_camera_conn() {
+-                        if self.voice_calling || !self.audio_enabled() {
++                        if !self.audio_enabled() {
+                             s.write().unwrap().subscribe(
+                                 super::audio_service::NAME,
+                                 self.inner.clone(),
+@@ -5421,6 +5333,27 @@ impl Connection<'_> {
+             return;
+         }
+
++        #[cfg(windows)]
++        if !privacy_mode::get_supported_privacy_mode_impl()
++            .iter().any(|(key, _)| *key == impl_key.as_str())
++        {
++            self.privacy_preparation.take();
++            let reason = if matches!(impl_key.as_str(),
++                privacy_mode::PRIVACY_MODE_IMPL_WIN_MAG |
++                privacy_mode::PRIVACY_MODE_IMPL_WIN_EXCLUDE_FROM_CAPTURE)
++            {
++                "privacy_overlay_unavailable"
++            } else {
++                "privacy_activation_failed"
++            };
++            self.send(crate::common::make_privacy_mode_msg_with_details(
++                back_notification::PrivacyModeState::PrvOnFailed,
++                reason.to_owned(),
++                impl_key,
++            )).await;
++            return;
++        }
++
+         #[cfg(windows)]
+         let prepared_display = match self.poll_privacy_preparation(&impl_key) {
+             Ok(std::task::Poll::Pending) => return,
+@@ -5593,16 +5526,6 @@ impl Connection<'_> {
+         self.closed = true;
+         #[cfg(windows)]
+         self.privacy_preparation.take();
+-        // If voice A,B -> C, and A,B has voice call
+-        // B disconnects, C will reset the voice call input.
+-        //
+-        // It may be acceptable, because it's not a common case,
+-        // and it's immediately known when the input device changes.
+-        // C can change the input device manually in cm interface.
+-        //
+-        // We can add a (Vec<conn_id>, input device) to avoid this.
+-        // But it's not necessary now and we have to consider two audio services(client, server).
+-        crate::audio_service::set_voice_call_input_device(None, true);
+         log::info!("#{} Connection closed: {}", self.inner.id(), reason);
+         if lock
+             && self.lock_after_session_end
+diff --git a/src/ui_session_interface.rs b/src/ui_session_interface.rs
+index d9075b0..f86c72c 100644
+--- a/src/ui_session_interface.rs
++++ b/src/ui_session_interface.rs
+@@ -1614,17 +1614,10 @@ impl<T: InvokeUiSession> Session<T> {
+         self.send(Data::Message(msg));
+     }
+
+-    #[inline]
+-    pub fn request_voice_call(&self) {
+-        #[cfg(target_os = "linux")]
+-        std::thread::spawn(crate::ipc::start_pa);
+-        self.send(Data::NewVoiceCall);
+-    }
++    // Keep the pinned bridge ABI, but never start a microphone or a call.
++    pub fn request_voice_call(&self) {}
+
+-    #[inline]
+-    pub fn close_voice_call(&self) {
+-        self.send(Data::CloseVoiceCall);
+-    }
++    pub fn close_voice_call(&self) {}
+
+     pub fn send_selected_session_id(&self, sid: String) {
+         if let Ok(sid) = sid.parse::<u32>() {
