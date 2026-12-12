@@ -2275,6 +2275,7 @@ index e015e6e..1231d4e 100644
          action_id::TOGGLE_FULLSCREEN | action_id::SCREENSHOT | action_id::SWITCH_TAB_NEXT
          | action_id::SWITCH_TAB_PREV | action_id::CLOSE_TAB | action_id::SWITCH_SIDES
 diff --git a/src/tray.rs b/src/tray.rs
+index 50e2de0..75beaae 100644
 --- a/src/tray.rs
 +++ b/src/tray.rs
 @@ -1,3 +1,6 @@
@@ -2284,7 +2285,7 @@ diff --git a/src/tray.rs b/src/tray.rs
  use crate::client::translate;
  #[cfg(windows)]
  use crate::ipc::Data;
-@@ -28,7 +31,7 @@
+@@ -28,7 +31,7 @@ fn make_tray() -> hbb_common::ResultType<()> {
      use hbb_common::anyhow::Context;
      use tao::event_loop::{ControlFlow, EventLoopBuilder};
      use tray_icon::{
@@ -2293,7 +2294,7 @@ diff --git a/src/tray.rs b/src/tray.rs
          TrayIcon, TrayIconBuilder, TrayIconEvent as TrayEvent,
      };
 
-@@ -67,20 +70,34 @@
+@@ -67,20 +70,34 @@ fn make_tray() -> hbb_common::ResultType<()> {
      let hide_stop_service = crate::ui_interface::get_builtin_option(
          keys::OPTION_HIDE_STOP_SERVICE,
      ) == "Y";
@@ -2303,13 +2304,6 @@ diff --git a/src/tray.rs b/src/tray.rs
 -        Some(MenuItem::new(translate("Stop service".to_owned()), true, None))
 -    } else {
 -        None
--    };
--    let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
--    if let Some(quit_i) = &quit_i {
--        tray_menu.append_items(&[&open_i, quit_i]).ok();
--    } else {
--        tray_menu.append_items(&[&open_i]).ok();
--    }
 +    #[cfg(windows)]
 +    let (open_i, quit_i, actions) = windows_menu::populate(&tray_menu, hide_stop_service)?;
 +    #[cfg(not(windows))]
@@ -2327,7 +2321,13 @@ diff --git a/src/tray.rs b/src/tray.rs
 +            tray_menu.append_items(&[&open_i]).ok();
 +        }
 +        (open_i, quit_i)
-+    };
+     };
+-    let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
+-    if let Some(quit_i) = &quit_i {
+-        tray_menu.append_items(&[&open_i, quit_i]).ok();
+-    } else {
+-        tray_menu.append_items(&[&open_i]).ok();
+-    }
      let tooltip = |count: usize| {
 +        #[cfg(windows)]
 +        {
@@ -2341,7 +2341,20 @@ diff --git a/src/tray.rs b/src/tray.rs
          if count == 0 {
              format!(
                  "{} {}",
-@@ -188,34 +205,18 @@
+@@ -170,7 +187,11 @@ fn make_tray() -> hbb_common::ResultType<()> {
+             }
+             let tray = builder.build();
+             match tray {
+-                Ok(tray) => _tray_icon = Arc::new(Mutex::new(Some(tray))),
++                Ok(tray) => {
++                    #[cfg(windows)]
++                    windows_menu::style(tray.window_handle() as _, &tray_menu);
++                    _tray_icon = Arc::new(Mutex::new(Some(tray)));
++                }
+                 Err(err) => {
+                     log::error!("Failed to create tray icon: {}", err);
+                 }
+@@ -188,34 +209,18 @@ fn make_tray() -> hbb_common::ResultType<()> {
          }
 
          if let Ok(event) = menu_channel.try_recv() {
@@ -2355,7 +2368,7 @@ diff --git a/src/tray.rs b/src/tray.rs
 +                    if windows_menu::quit() {
                          *control_flow = ControlFlow::Exit;
 -                        return;
--                    }
+                     }
 -                    */
 -                    // Remove the icon first: on success `uninstall_service()` ends
 -                    // this process with `std::process::exit`, which skips the
@@ -2366,7 +2379,6 @@ diff --git a/src/tray.rs b/src/tray.rs
 -                        .unwrap()
 -                        .as_mut()
 -                        .map(|t| t.set_visible(false));
-+                    }
 +                    #[cfg(not(windows))]
                      if !crate::platform::uninstall_service(false, false) {
                          *control_flow = ControlFlow::Exit;
@@ -2382,3 +2394,28 @@ diff --git a/src/tray.rs b/src/tray.rs
                  } else if event.id == open_i.id() {
                      open_func();
                  }
+diff --git a/src/hbbs_http/account.rs b/src/hbbs_http/account.rs
+index 634c953..d82273c 100644
+--- a/src/hbbs_http/account.rs
++++ b/src/hbbs_http/account.rs
+@@ -255,7 +255,7 @@ impl OidcSession {
+         auth_attempt: u64,
+     ) {
+         let auth_request_res = Self::auth(&api_server, &op, &id, &uuid);
+-        log::info!("Request oidc auth result: {:?}", &auth_request_res);
++        // The reply contains a private browser sign-in URL and one-time code.
+         if !Self::auth_attempt_is_current(auth_attempt) {
+             return;
+         }
+@@ -334,9 +334,8 @@ impl OidcSession {
+                 Ok(_) => {
+                     // ignore
+                 }
+-                Err(err) => {
+-                    log::trace!("Failed query oidc {}", err);
+-                    // ignore
++                Err(_) => {
++                    log::trace!("Retrying account sign-in status check");
+                 }
+             }
+             Self::sleep(QUERY_INTERVAL_SECS);
