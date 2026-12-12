@@ -162,4 +162,25 @@ void main() {
     expect(openings, 2);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('live status pill displays path, telemetry, duration and triggers toggle', (tester) async {
+    var tapped = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachLiveStatusPill(
+      pathLabel: 'P2P',
+      isDirect: true,
+      delay: '18',
+      fps: '60',
+      codec: 'H264',
+      elapsedText: '02:15',
+      tooltip: 'Toggle quality monitor',
+      onTap: () => tapped++,
+    ))));
+    expect(find.text('P2P'), findsOneWidget);
+    expect(find.text('18ms'), findsOneWidget);
+    expect(find.text('60 FPS'), findsOneWidget);
+    expect(find.text('H264'), findsOneWidget);
+    expect(find.text('02:15'), findsOneWidget);
+    await tester.tap(find.text('P2P'));
+    expect(tapped, 1);
+  });
 }

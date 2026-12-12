@@ -136,15 +136,33 @@ def open_update(check_assist=False, *, about=False):
 
 
 def dismiss_version_result(window):
-    labels = " ".join(c.window_text() for c in window.descendants())
-    buttons = [c for c in window.descendants() if c.friendly_class_name() == "Button"]
+    uia_win = uia.window(handle=window.handle)
+    uia_win.capture_as_image().save("reach-updater.png")
+    descendants = uia_win.descendants()
+    labels = " ".join(c.window_text() for c in descendants if c.window_text())
+    buttons = [c for c in descendants if c.element_info.control_type == "Button"]
+
+    def trigger(btn):
+        try:
+            btn.invoke()
+        except (AttributeError, NotImplementedError, NoPatternInterfaceError):
+            btn.click_input()
+
     if "发现 Yori 远程更新" in labels or "发现 Reach 远程更新" in labels:
-        next(b for b in buttons if b.control_id() == 2 or b.window_text() == "取消").click()
+        cancel = next(
+            (b for b in buttons if b.element_info.automation_id == "CancelButton" or b.window_text().strip() in ("取消", "Cancel")),
+            buttons[-1],
+        )
+        trigger(cancel)
         return "newer"
     if "当前已是最新版本" in labels:
-        buttons[0].click()
+        ok = next(
+            (b for b in buttons if b.element_info.automation_id == "PrimaryButton" or b.window_text().strip() in ("确定", "OK")),
+            buttons[0],
+        )
+        trigger(ok)
         return "current"
-    raise RuntimeError("The YoriDesk update check failed")
+    raise RuntimeError(f"The YoriDesk update check failed; saw labels: {labels!r}")
 
 
 if __name__ == "__main__":

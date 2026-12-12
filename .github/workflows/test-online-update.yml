@@ -99,6 +99,7 @@ jobs:
           path: |
             reach-home.png
             reach-about.png
+            reach-updater.png
           if-no-files-found: ignore
           retention-days: 3
       - name: Exercise partner input and reconnect to a loopback peer
