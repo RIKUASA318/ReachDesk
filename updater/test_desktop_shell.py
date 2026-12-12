@@ -125,7 +125,7 @@ $protocols = foreach ($rule in $rules) {
     ($rule | Get-NetFirewallPortFilter).Protocol
 }
 if (($protocols | Sort-Object) -join ',' -ne 'TCP,UDP') { throw 'Unexpected LAN protocols' }
-$acl = Get-Acl "$env:ProgramFiles\YoriDesk"
+$acl = [System.IO.Directory]::GetAccessControl("$env:ProgramFiles\YoriDesk")
 if (-not $acl.AreAccessRulesProtected -or
     $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne 'S-1-5-32-544') {
     throw 'Unprotected service folder'
