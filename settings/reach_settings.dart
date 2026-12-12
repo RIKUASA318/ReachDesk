@@ -212,11 +212,12 @@ class _StartupRowState extends State<_StartupRow> with WidgetsBindingObserver {
     } on ProcessException catch (e) {
       debugPrint('YoriDesk startup: $e');
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           status = next;
           busy = false;
         });
+      }
     }
   }
 
@@ -322,12 +323,14 @@ class _ProxyRowState extends State<_ProxyRow> {
 
   String? get address {
     var value = host.text.trim();
-    if (value.startsWith('[') && value.endsWith(']'))
+    if (value.startsWith('[') && value.endsWith(']')) {
       value = value.substring(1, value.length - 1);
+    }
     if (value.isEmpty || RegExp(r'[\s/?#@\\%]').hasMatch(value)) return null;
     if (value.contains(':') &&
-        InternetAddress.tryParse(value)?.type != InternetAddressType.IPv6)
+        InternetAddress.tryParse(value)?.type != InternetAddressType.IPv6) {
       return null;
+    }
     return value;
   }
 
@@ -475,11 +478,13 @@ class _ProxyRowState extends State<_ProxyRow> {
                                       editable
                                           ? (value) => setState(() {
                                                 if (port.text ==
-                                                    ports[scheme]?.toString())
+                                                    ports[scheme]?.toString()) {
                                                   port.text =
                                                       ports[value].toString();
-                                                if (scheme != value)
+                                                }
+                                                if (scheme != value) {
                                                   password.clear();
+                                                }
                                                 removePassword = false;
                                                 scheme = value;
                                                 feedback = '';

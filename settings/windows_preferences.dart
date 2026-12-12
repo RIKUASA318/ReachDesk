@@ -85,7 +85,7 @@ class _WindowsSafetyState extends _ProtectedPreferences<_Safety> {
 
   Widget pinRow() {
     final pin = bind.mainGetUnlockPin();
-    final fixed = isOptionFixed(kOptionWhitelist);
+    final fixed = isOptionFixed(kOptionDisableUnlockPin);
     void configure() => changeUnlockPinDialog(pin, lock);
     return _SettingRow(
         ReachSettingIcon.lock,
@@ -126,6 +126,8 @@ class _WindowsSafetyState extends _ProtectedPreferences<_Safety> {
   }
 
   List<Widget> overview() {
+    const syncKey = kOptionAllowSyncClipboardBetweenSessions;
+    const syncLabel = 'Sync clipboard between sessions';
     final mode = bind.mainGetOptionSync(key: kOptionAccessMode);
     final custom = mode != 'full' && mode != 'view';
     final current = custom ? defaultOptionAccessMode : mode;
@@ -177,6 +179,22 @@ class _WindowsSafetyState extends _ProtectedPreferences<_Safety> {
       _SettingRow(ReachSettingIcon.restrictions, 'Access restrictions',
           link('Manage restrictions', _SecurityPanel.restrictions),
           detail: 'Idle timeout and allowed devices'),
+      // Older versions offered opt-in forwarding between concurrent sessions.
+      // Keep a local opt-out, independent of the host's clipboard permission.
+      if (mainGetLocalBoolOptionSync(syncKey))
+        _SettingRow(
+            ReachSettingIcon.clipboard,
+            syncLabel,
+            _settingSwitch(
+                syncLabel,
+                true,
+                isOptionFixed(syncKey)
+                    ? null
+                    : (_) async {
+                        await mainSetLocalBoolOption(syncKey, false);
+                        refresh();
+                      }),
+            detail: 'sync-clipboard-between-sessions-tip'),
     ];
   }
 
