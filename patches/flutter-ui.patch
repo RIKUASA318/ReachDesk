@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
-index ec7ab98..b92bdd6 100644
+index ec7ab98..e7d5635 100644
 --- a/flutter/lib/common.dart
 +++ b/flutter/lib/common.dart
 @@ -1,4 +1,6 @@
@@ -598,7 +598,90 @@ index ec7ab98..b92bdd6 100644
      entry.remove();
    });
  }
-@@ -2547,7 +2653,8 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
+@@ -1175,6 +1281,16 @@ Widget createDialogContent(String text) {
+   );
+ }
+
++const kOpenServerLogin = 'yori_open_server_login';
++
++bool isPublicLoginNotice(String text) {
++  final message = text.toLowerCase();
++  return message.contains('github.com/rustdesk/rustdesk/wiki/login-required') ||
++      (message.contains('public server') &&
++       (message.contains('log in before connecting') ||
++        message.contains('please log in first')));
++}
++
+ void msgBox(SessionID sessionId, String type, String title, String text,
+     String link, OverlayDialogManager dialogManager,
+     {bool? hasCancel,
+@@ -1249,6 +1365,40 @@ void msgBox(SessionID sessionId, String type, String title, String text,
+     }
+   }
+
++  // The rendezvous server can reject the connection before the peer
++  // ever sees the request. Never treat a peer denial as a login prompt.
++  if (isWindows && !isMainDesktopWindow && type.contains('error') &&
++      isPublicLoginNotice(text) && !bind.isDisableAccount()) {
++    Future<void> openLogin() async {
++      try {
++        final opened = await DesktopMultiWindow.invokeMethod(
++            kMainWindowId, kOpenServerLogin);
++        if (opened == true) {
++          submit();
++          return;
++        }
++      } catch (_) {
++        // Keep instructions visible if the main window has gone away.
++      }
++      showToast(translate('Open the account menu in the main window.'));
++    }
++
++    dialogManager.show((setState, close, context) => CustomAlertDialog(
++      title: Text(translate('Server sign-in required')),
++      content: SizedBox(width: 390, child: Text(
++        translate('Sign in to the %server% public server on this computer, then connect again. Your device code is separate.')
++            .replaceAll('%server%', 'RustDesk'),
++        style: const TextStyle(fontSize: 15, height: 1.5),
++      )),
++      actions: [
++        dialogButton('Close', onPressed: submit, isOutline: true),
++        dialogButton('Sign in to server', onPressed: openLogin),
++      ],
++      onCancel: submit,
++    ), tag: 'public-login-$sessionId');
++    return;
++  }
++
+   if (type != "connecting" && type != "success" && !type.contains("nook")) {
+     hasOk = true;
+     late final Widget btn;
+@@ -2057,6 +2207,24 @@ Future<bool> restoreWindowPosition(WindowType type,
+     debugPrint("No window position saved, trying to center the window.");
+     switch (type) {
+       case WindowType.Main:
++        // Windows reports the work area in physical pixels. Keep defaults
++        // below it at every DPI, without resizing existing saved windows.
++        if (isWindows && !bind.isIncomingOnly()) {
++          try {
++            final screen = await window_size.getCurrentScreen();
++            if (screen != null && screen.scaleFactor > 0) {
++              final work = screen.visibleFrame.size / screen.scaleFactor;
++              if (work.width > 48 && work.height > 48) {
++                await windowManager.setSize(Size(
++                  min(1080.0, work.width - 32),
++                  min(744.0, work.height - 32),
++                ));
++              }
++            }
++          } catch (_) {
++            debugPrint('Using the initial window size supplied by Windows.');
++          }
++        }
+         // Center the main window only if no position is saved (on first run).
+         if (isWindows || isLinux) {
+           await windowManager.center();
+@@ -2547,7 +2715,8 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
  }
  
  connectMainDesktop(String id,
@@ -608,7 +691,7 @@ index ec7ab98..b92bdd6 100644
      required bool isViewCamera,
      required bool isTerminal,
      required bool isTcpTunneling,
-@@ -2587,6 +2694,7 @@ connectMainDesktop(String id,
+@@ -2587,6 +2756,7 @@ connectMainDesktop(String id,
          forceRelay: forceRelay);
    } else {
      await rustDeskWinManager.newRemoteDesktop(id,
@@ -616,7 +699,7 @@ index ec7ab98..b92bdd6 100644
          loginMethod: loginMethod,
          password: password,
          isSharedPassword: isSharedPassword,
-@@ -2600,7 +2708,8 @@ connectMainDesktop(String id,
+@@ -2600,7 +2770,8 @@ connectMainDesktop(String id,
  /// If [isTcpTunneling], starts a session only for tcp tunneling.
  /// If [isRDP], starts a session only for rdp.
  connect(BuildContext context, String id,
@@ -626,7 +709,7 @@ index ec7ab98..b92bdd6 100644
      bool isViewCamera = false,
      bool isTerminal = false,
      bool isTcpTunneling = false,
-@@ -2611,6 +2720,49 @@ connect(BuildContext context, String id,
+@@ -2611,6 +2782,49 @@ connect(BuildContext context, String id,
      bool? isSharedPassword,
      String loginMethod = ''}) async {
    if (id == '') return;
@@ -676,7 +759,7 @@ index ec7ab98..b92bdd6 100644
    if (!isDesktop || desktopType == DesktopType.main) {
      try {
        if (Get.isRegistered<IDTextEditingController>()) {
-@@ -2634,6 +2786,7 @@ connect(BuildContext context, String id,
+@@ -2634,6 +2848,7 @@ connect(BuildContext context, String id,
      if (desktopType == DesktopType.main) {
        await connectMainDesktop(
          id,
@@ -684,7 +767,7 @@ index ec7ab98..b92bdd6 100644
          loginMethod: loginMethod,
          isFileTransfer: isFileTransfer,
          isViewCamera: isViewCamera,
-@@ -3061,7 +3214,7 @@ int versionCmp(String v1, String v2) {
+@@ -3061,7 +3276,7 @@ int versionCmp(String v1, String v2) {
  }
  
  String getWindowName({WindowType? overrideType}) {
@@ -693,7 +776,7 @@ index ec7ab98..b92bdd6 100644
    switch (overrideType ?? kWindowType) {
      case WindowType.Main:
        return name;
-@@ -3217,6 +3370,23 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
+@@ -3217,6 +3432,23 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
  }
  
  typedef WhetherUseRemoteBlock = Future<bool> Function();
@@ -717,7 +800,7 @@ index ec7ab98..b92bdd6 100644
  Widget buildRemoteBlock(
      {required Widget child,
      required RxBool block,
-@@ -3231,7 +3401,9 @@ Widget buildRemoteBlock(
+@@ -3231,7 +3463,9 @@ Widget buildRemoteBlock(
            // scope block tab
            preventMouseKeyBuilder(child: child, block: block.value),
            // mask block click, cm not block click and still use check_click_time to avoid block local click
@@ -728,7 +811,7 @@ index ec7ab98..b92bdd6 100644
              Offstage(
                  offstage: !block.value,
                  child: Container(
-@@ -3778,7 +3950,7 @@ Widget loadPowered(BuildContext context) {
+@@ -3778,7 +4012,7 @@ Widget loadPowered(BuildContext context) {
      cursor: SystemMouseCursors.click,
      child: GestureDetector(
        onTap: () {
@@ -928,10 +1011,76 @@ index 4d8083d..e175234 100644
      final theme = Theme.of(context);
  
 diff --git a/flutter/lib/common/widgets/login.dart b/flutter/lib/common/widgets/login.dart
-index 34e8270..fe75b98 100644
+index 34e8270..59360ff 100644
 --- a/flutter/lib/common/widgets/login.dart
 +++ b/flutter/lib/common/widgets/login.dart
-@@ -1009,10 +1009,6 @@ Future<bool?> _openLoginDialog() async {
+@@ -721,7 +721,9 @@ Future<bool?> _openLoginDialogOnce() async {
+ }
+
+ Future<bool?> _openLoginDialog() async {
+-  final hideAccountPasswordLogin =
++  final publicLogin = isWindows && await bind.mainIsUsingPublicServer() &&
++      await bind.mainGetApiServer() == 'https://admin.rustdesk.com';
++  final hideAccountPasswordLogin = publicLogin ||
+       bind.mainGetBuildinOption(key: kOptionHideAccountPasswordLogin) == 'Y';
+   var username =
+       TextEditingController(text: UserModel.getLocalUserInfo()?['name'] ?? '');
+@@ -746,7 +748,8 @@ Future<bool?> _openLoginDialog() async {
+   fetchLoginOptions() async {
+     loginOptionsInProgress.value = true;
+     try {
+-      loginOptions.value = await UserModel.queryOidcLoginOptions();
++      loginOptions.value = await UserModel.queryOidcLoginOptions()
++          .timeout(const Duration(seconds: 15));
+       loginOptionsError.value = null;
+     } catch (e) {
+       debugPrint("queryOidcLoginOptions failed: $e");
+@@ -899,6 +902,8 @@ Future<bool?> _openLoginDialog() async {
+                 const LinearProgressIndicator()
+               else
+                 Text(translate('username-login-disabled-oidc-unavailable')),
++              if (!inProgress)
++                TextButton(onPressed: fetchLoginOptions, child: Text(translate('Retry'))),
+             ]);
+           }
+           return Offstage(
+@@ -926,20 +931,20 @@ Future<bool?> _openLoginDialog() async {
+                   cancelAuth: oidcAuth.cancelCurrent,
+                   canStartAuth: oidcAuth.canStart,
+                   cbLogin: (Map<String, dynamic> authBody) async {
+-                    LoginResponse? resp;
++                    final LoginResponse resp;
+                     try {
+                       // access_token is already stored in the rust side.
+                       resp =
+                           gFFI.userModel.getLoginResponseFromAuthBody(authBody);
+                     } catch (e) {
+-                      debugPrint(
+-                          'Failed to parse oidc login body: "$authBody"');
++                      debugPrint('Failed to parse sign-in response');
++                      close(false);
++                      showToast(translate('Login Error'));
++                      return;
+                     }
+                     close(true);
+
+-                    if (resp != null) {
+-                      handleLoginResponse(resp, false, null);
+-                    }
++                    handleLoginResponse(resp, false, null);
+                   },
+                 ),
+               ],
+@@ -952,7 +957,7 @@ Future<bool?> _openLoginDialog() async {
+       crossAxisAlignment: CrossAxisAlignment.start,
+       children: [
+         Text(
+-          translate('Login'),
++          publicLogin ? "RustDesk · ${translate('Login')}" : translate('Login'),
+         ).marginOnly(top: MyTheme.dialogPadding),
+         MouseRegion(
+           onEnter: (_) => setState(() => isCloseHovered = true),
+@@ -1009,10 +1014,6 @@ Future<bool?> _openLoginDialog() async {
      );
    }).whenComplete(oidcAuth.close);
  
@@ -942,7 +1091,7 @@ index 34e8270..fe75b98 100644
    return res;
  }
  
-@@ -1118,12 +1114,6 @@ Future<bool?> verificationCodeDialog(
+@@ -1118,12 +1119,6 @@ Future<bool?> verificationCodeDialog(
            dialogButton("Verify", onPressed: getOnSubmit()),
          ]);
    });
@@ -1284,7 +1433,7 @@ index 3064a91..830e822 100644
  const Duration kTabTransitionDuration = Duration.zero;
  const double kEmptyMarginTop = 50;
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index d5facfa..9aeb71b 100644
+index d5facfa..109bec3 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
 @@ -1,10 +1,21 @@
@@ -1454,7 +1603,7 @@ index d5facfa..9aeb71b 100644
    @override
    void onWindowEvent(String eventName) {
      super.onWindowEvent(eventName);
-@@ -303,6 +395,444 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -303,6 +395,448 @@ class _ConnectionPageState extends State<ConnectionPage>
  
    @override
    Widget build(BuildContext context) {
@@ -1519,7 +1668,7 @@ index d5facfa..9aeb71b 100644
 +      if (peer.id == selectedId) selected = peer;
 +    }
 +    return LayoutBuilder(builder: (context, limits) {
-+      final compact = limits.maxWidth < 700;
++      final compact = limits.maxWidth < 780;
 +      final dark = theme.brightness == Brightness.dark;
 +      Widget item(String label, IconData icon, bool active, VoidCallback tap) {
 +        return Padding(
@@ -1672,8 +1821,9 @@ index d5facfa..9aeb71b 100644
 +    final dark = theme.brightness == Brightness.dark;
 +    final quickPeers = _quickHomePeers;
 +    final favIds = gFFI.favoritePeersModel.peers.map((p) => p.id).toSet();
++    final short = MediaQuery.sizeOf(context).height < 670;
 +    Widget card(Widget child) => Container(
-+      padding: EdgeInsets.all(compact ? 18 : 24),
++      padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 22, vertical: short ? 12 : 18),
 +      decoration: BoxDecoration(
 +        color: dark ? const Color(0xFF232234) : Colors.white,
 +        borderRadius: BorderRadius.circular(16),
@@ -1682,13 +1832,16 @@ index d5facfa..9aeb71b 100644
 +      child: child,
 +    );
 +    return Column(children: [
-+      Expanded(child: ListView(padding: EdgeInsets.all(compact ? 16 : 28), children: [
++      Expanded(child: ScrollConfiguration(
++        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
++        child: ListView(
++          padding: EdgeInsets.all(compact || short ? 16 : 26), children: [
 +        Text(translate('Start assistance'),
 +            style: theme.textTheme.headlineMedium?.copyWith(
 +              fontWeight: FontWeight.w700,
 +              color: theme.colorScheme.onSurface,
 +            )),
-+        const SizedBox(height: 20),
++        SizedBox(height: short ? 12 : 20),
 +        if (!bind.isOutgoingOnly()) ...[
 +          card(widget.localPane!(context)),
 +          const SizedBox(height: 16),
@@ -1784,7 +1937,7 @@ index d5facfa..9aeb71b 100644
 +            ),
 +          ])),
 +        ],
-+      ])),
++      ]))),
 +      if (!bind.isOutgoingOnly()) OnlineStatusWidget(),
 +    ]);
 +  }
@@ -1899,7 +2052,7 @@ index d5facfa..9aeb71b 100644
      final isOutgoingOnly = bind.isOutgoingOnly();
      return Column(
        children: [
-@@ -340,54 +870,136 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -340,54 +874,136 @@ class _ConnectionPageState extends State<ConnectionPage>
          isTcpTunneling: isTcpTunneling);
    }
  
@@ -2075,7 +2228,7 @@ index d5facfa..9aeb71b 100644
              Row(
                children: [
                  Expanded(
-@@ -456,8 +1068,8 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -456,8 +1072,8 @@ class _ConnectionPageState extends State<ConnectionPage>
                            focusNode: fieldFocusNode,
                            style: const TextStyle(
                              fontFamily: 'WorkSans',
@@ -2086,7 +2239,7 @@ index d5facfa..9aeb71b 100644
                            ),
                            maxLines: 1,
                            cursorColor:
-@@ -469,10 +1081,11 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -469,10 +1085,11 @@ class _ConnectionPageState extends State<ConnectionPage>
                                    ? null
                                    : translate('Enter Remote ID'),
                                contentPadding: const EdgeInsets.symmetric(
@@ -2099,7 +2252,7 @@ index d5facfa..9aeb71b 100644
                              _idController.id = v;
                            },
                            onSubmitted: (_) {
-@@ -482,6 +1095,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -482,6 +1099,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                    },
                    onSelected: (option) {
                      setState(() {
@@ -2107,7 +2260,7 @@ index d5facfa..9aeb71b 100644
                        _idController.id = option.id;
                        FocusScope.of(context).unfocus();
                      });
-@@ -504,22 +1118,25 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -504,22 +1122,25 @@ class _ConnectionPageState extends State<ConnectionPage>
                        alignment: Alignment.topLeft,
                        child: Container(
                            decoration: BoxDecoration(
@@ -2139,7 +2292,7 @@ index d5facfa..9aeb71b 100644
                                    ),
                                    child: _allPeersLoader.peers.isEmpty &&
                                            !_allPeersLoader.isPeersLoaded
-@@ -548,121 +1165,22 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -548,121 +1169,22 @@ class _ConnectionPageState extends State<ConnectionPage>
                      );
                    },
                  )),
@@ -2272,7 +2425,7 @@ index d5facfa..9aeb71b 100644
    }
  }
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3ede..cc3f215 100644
+index 71e3ede..462afd0 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -1,4 +1,6 @@
@@ -2282,10 +2435,19 @@ index 71e3ede..cc3f215 100644
  import 'dart:io';
  import 'dart:convert';
 
-@@ -49,6 +51,38 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -8,6 +10,7 @@ import 'package:flutter/services.dart';
+ import 'package:flutter_hbb/common.dart';
+ import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
+ import 'package:flutter_hbb/common/widgets/custom_password.dart';
++import 'package:flutter_hbb/common/widgets/login.dart';
+ import 'package:flutter_hbb/consts.dart';
+ import 'package:flutter_hbb/desktop/pages/connection_page.dart';
+ import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
+@@ -49,6 +52,39 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    var watchIsCanRecordAudio = false;
    Timer? _updateTimer;
    bool isCardClosed = false;
++  bool _changingNumber = false;
 +  bool _showHomePassword = false;
 +  int _passwordTurns = 0;
 +  Timer? _hideTimer;
@@ -2321,7 +2483,7 @@ index 71e3ede..cc3f215 100644
  
    final RxBool _editHover = false.obs;
    final RxBool _block = false.obs;
-@@ -59,6 +93,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -59,6 +95,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    Widget build(BuildContext context) {
      super.build(context);
      final isIncomingOnly = bind.isIncomingOnly();
@@ -2331,20 +2493,19 @@ index 71e3ede..cc3f215 100644
      return _buildBlock(
          child: Row(
        crossAxisAlignment: CrossAxisAlignment.start,
-@@ -75,6 +112,152 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -75,6 +114,253 @@ class _DesktopHomePageState extends State<DesktopHomePage>
          block: _block, mask: true, use: canBeBlocked, child: child);
    }
  
 +  Widget buildAssistedDevice(BuildContext context) {
 +    final theme = Theme.of(context);
-+    final dark = theme.brightness == Brightness.dark;
 +    final model = gFFI.serverModel;
 +    return AnimatedBuilder(
 +      animation: Listenable.merge([model, model.serverId, model.serverPasswd]),
 +      builder: (context, _) {
 +        final idText = model.serverId.text;
 +        final id = idText.replaceAll(RegExp(r'\s'), '');
-+        final ready = id.isNotEmpty && idText != translate('Generating ...');
++        final ready = id.isNotEmpty && id != '-' && idText != translate('Generating ...');
 +        final method = model.verificationMethod;
 +        final custom = method == kUsePermanentPassword;
 +        final code = model.serverPasswd.text.trim();
@@ -2398,82 +2559,184 @@ index 71e3ede..cc3f215 100644
 +          [for(final e in labels.entries) CheckedPopupMenuItem<String>(
 +            checked:e.key==selection,value:e.key,child:Text(translate(e.value)))];
 +        final label = theme.textTheme.bodyMedium?.copyWith(color:theme.colorScheme.onSurfaceVariant);
-+        final idPanel = Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-+          Text(translate('This device ID'),style:label),
-+          const SizedBox(height:10),
-+          Row(children:[
-+            Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:SelectableText(ready?idText:translate('Generating ...'),
-+              style:theme.textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w700,letterSpacing:1.1)))),
-+            IconButton(tooltip:translate('Copy device ID'),icon:const Icon(Icons.copy_rounded,size:18),
-+              onPressed:ready?() async {await Clipboard.setData(ClipboardData(text:id));showToast(translate('Copied'));}:null),
++        void replaceNumber() {
++          protect(() async {
++            if (_changingNumber) return;
++            final confirmed = await showDialog<bool>(
++              context: context,
++              builder: (ctx) => AlertDialog(
++                title: Text(translate('Switch to a 9-digit ID')),
++                content: SizedBox(width: 390, child: Text(translate(
++                  'Your old ID will stop working. Update saved devices and share the new ID again. Only continue if you are at this computer.'))),
++                actions: [
++                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(translate('Cancel'))),
++                  FilledButton(onPressed: () => Navigator.pop(ctx, true),
++                    child: Text(translate('Switch to a 9-digit ID'))),
++                ],
++              ),
++            );
++            if (!mounted || confirmed != true || _changingNumber || model.serverId.text != idText) return;
++            setState(() => _changingNumber = true);
++            try {
++              await bind.mainSetCommon(key: 'yori-nine-digit-id', value: id);
++              for (var i = 0; i < 8 && mounted; i++) {
++                await Future<void>.delayed(const Duration(milliseconds: 350));
++                if (!mounted) return;
++                await model.fetchID();
++                if (RegExp(r'^\d{9}$').hasMatch(model.serverId.text.replaceAll(RegExp(r'\s'), ''))) return;
++              }
++              if (mounted) showToast(translate('Check that this computer is online and disconnect active sessions first.'));
++            } catch (_) {
++              if (mounted) showToast(translate('Failed'));
++            } finally {
++              if (mounted) setState(() => _changingNumber = false);
++            }
++          });
++        }
++        Widget idPanel(bool dense) => Column(
++          crossAxisAlignment: CrossAxisAlignment.start,
++          children: [
++            Text(translate('This device ID'), style: label),
++            const SizedBox(height: 8),
++            Row(children: [
++              Flexible(child: FittedBox(
++                fit: BoxFit.scaleDown,
++                child: SelectableText(ready ? idText : translate('Generating ...'),
++                  style: TextStyle(fontSize: dense ? 21 : 25, color: theme.colorScheme.onSurface,
++                    fontWeight: FontWeight.w700, letterSpacing: .4)),
++              )),
++              IconButton(
++                tooltip: translate('Copy device ID'),
++                icon: const Icon(Icons.copy_rounded, size: 17),
++                onPressed: ready ? () async {
++                  await Clipboard.setData(ClipboardData(text: id));
++                  showToast(translate('Copied'));
++                } : null,
++              ),
++            ]),
++            if (ready && editable && !isChangeIdDisabled() &&
++                id.length != 9 && RegExp(r'^\d{6,16}$').hasMatch(id))
++              TextButton(
++                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 30),
++                    tapTargetSize: MaterialTapTargetSize.shrinkWrap),
++                onPressed: _changingNumber ? null : replaceNumber,
++                child: Text(translate('Switch to a 9-digit ID')),
++              ),
++          ],
++        );
++        final codePanel = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
++          Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
++            Text(translate('Verification method'), style: label),
++            PopupMenuButton<String>(
++              enabled: editable,
++              onSelected: changeMethod,
++              itemBuilder: (_) => options(modes, method),
++              child: Row(mainAxisSize: MainAxisSize.min, children: [
++                Flexible(child: Text(translate(modes[method] ?? modes[kUseTemporaryPassword]!),
++                  style: TextStyle(color: theme.colorScheme.primary, fontWeight: FontWeight.w600))),
++                Icon(Icons.expand_more, size: 18, color: theme.colorScheme.primary),
++              ]),
++            ),
 +          ]),
-+        ]);
-+        final codePanel = Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-+          Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:8,children:[
-+            Text(translate('Verification method'),style:label),
-+            PopupMenuButton<String>(enabled:editable,onSelected:changeMethod,
-+              itemBuilder:(_)=>options(modes,method),
-+              child:Row(mainAxisSize:MainAxisSize.min,children:[
-+                Flexible(child:Text(translate(modes[method]??modes[kUseTemporaryPassword]!),
-+                  style:TextStyle(color:theme.colorScheme.primary,fontWeight:FontWeight.w600))),
-+                Icon(Icons.expand_more,size:18,color:theme.colorScheme.primary)])),
-+          ]),
-+          const SizedBox(height:8),
-+          Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
-+            Text(custom?'••••••••':!available?translate('Generating ...'):
-+              _showHomePassword?code:'•'*code.length,
-+              style:theme.textTheme.titleLarge?.copyWith(letterSpacing:2,fontWeight:FontWeight.bold)),
++          const SizedBox(height: 8),
++          Row(children: [
++            Flexible(child: FittedBox(fit: BoxFit.scaleDown,
++              child: Text(custom ? '••••••••' : !available ? translate('Generating ...') :
++                _showHomePassword ? code : '•' * code.length,
++                style: TextStyle(fontSize: 20, letterSpacing: 1, fontWeight: FontWeight.bold,
++                  color: theme.colorScheme.onSurface)))),
 +            if (!custom) ...[
-+              IconButton(visualDensity:VisualDensity.compact,tooltip:translate(_showHomePassword?'Hide password':'Show password'),
-+                onPressed:available?_togglePassword:null,icon:Icon(_showHomePassword?Icons.visibility_off_outlined:Icons.visibility_outlined,size:18)),
-+              IconButton(visualDensity:VisualDensity.compact,tooltip:translate('Refresh now'),
-+                onPressed:available?refreshCode:null,icon:AnimatedRotation(turns:_passwordTurns.toDouble(),
-+                  duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:320),
-+                  child:const Icon(Icons.refresh_rounded,size:19))),
-+              PopupMenuButton<String>(icon:const Icon(Icons.settings_outlined,size:18),
-+                tooltip:translate('Code settings'),onSelected:(v){
-+                  if(v=='now'){refreshCode();return;}
-+                  if(v=='edit'){protect(()=>setPasswordDialog());return;}
-+                  protect(()=>save(schedule,v));
-+                },itemBuilder:(_)=>[
-+                  PopupMenuItem(value:'now',child:Text(translate('Refresh now'))),
-+                  const PopupMenuDivider(),
-+                  ...options(periods,interval),
-+                  if(method==kUseBothPasswords&&!isChangePermanentPasswordDisabled())
-+                    PopupMenuItem(value:'edit',child:Text(translate('Change custom code'))),
-+                ]),
-+            ]
++              IconButton(visualDensity: VisualDensity.compact,
++                tooltip: translate(_showHomePassword ? 'Hide password' : 'Show password'),
++                onPressed: available ? _togglePassword : null,
++                icon: Icon(_showHomePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18)),
++              IconButton(visualDensity: VisualDensity.compact, tooltip: translate('Refresh now'),
++                onPressed: available && editable ? refreshCode : null,
++                icon: AnimatedRotation(turns: _passwordTurns.toDouble(),
++                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 320),
++                  child: const Icon(Icons.refresh_rounded, size: 19))),
++              PopupMenuButton<String>(
++                padding: EdgeInsets.zero,
++                enabled: editable,
++                icon: const Icon(Icons.settings_outlined, size: 18),
++                tooltip: translate('Code settings'),
++                onSelected: (v) {
++                  if (v == 'edit') {
++                    protect(() => setPasswordDialog());
++                    return;
++                  }
++                  protect(() => save(schedule, v));
++                },
++                itemBuilder: (_) => [
++                  ...options(periods, interval),
++                  if (method == kUseBothPasswords && !isChangePermanentPasswordDisabled())
++                    PopupMenuItem(value: 'edit', child: Text(translate('Change custom code'))),
++                ],
++              ),
++            ] else const SizedBox(height: 40),
 +          ]),
-+          Text(translate(custom?'Valid until changed':periods[interval]!),style:theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant)),
++          Text(translate(custom ? 'Valid until changed' : periods[interval]!),
++            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
 +        ]);
-+        final share = custom?OutlinedButton(
-+          onPressed:editable&&!isChangePermanentPasswordDisabled()?()=>protect(()=>setPasswordDialog()):null,
-+          child:Text(translate('Change custom code'))):FilledButton.icon(
-+          style:FilledButton.styleFrom(minimumSize:const Size(140,44),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10))),
-+          icon:const Icon(Icons.share_outlined,size:17),label:Text(translate('Copy and share')),
-+          onPressed:available?() async {
++        final shareStyle = FilledButton.styleFrom(
++          minimumSize: const Size(0, 40),
++          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
++          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
++        );
++        final share = custom ? OutlinedButton(
++          style: shareStyle,
++          onPressed: editable && !isChangePermanentPasswordDisabled() ? () => protect(() => setPasswordDialog()) : null,
++          child: Text(translate('Change custom code')),
++        ) : FilledButton.icon(
++          style: shareStyle,
++          icon: const Icon(Icons.share_outlined, size: 17),
++          label: Text(translate('Copy and share')),
++          onPressed: available ? () async {
 +            final current = await bind.mainGetTemporaryPassword();
-+            if (!mounted || current!=code || model.verificationMethod==kUsePermanentPassword) return;
++            if (!mounted || current != code || model.verificationMethod == kUsePermanentPassword ||
++                model.serverId.text != idText || !mainGetBoolOptionSync(incoming)) return;
 +            await _copySecret('${translate("This device ID")}: $idText\n${translate("Temporary code")}: $code');
 +            showToast(translate('Copied'));
-+          }:null);
-+        return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-+          Row(children:[
-+            Icon(Icons.shield_outlined,color:theme.colorScheme.secondary,size:20),const SizedBox(width:8),
-+            Expanded(child:Text(translate('This device'),style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold))),
-+            Flexible(child:Text(translate('Accept remote assistance'))),
-+            Switch(value:active,onChanged:editable&&!isOptionFixed(incoming)?(v)=>protect(()=>save(incoming,v?'':'N')):null),
++          } : null,
++        );
++        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
++          Row(children: [
++            Icon(Icons.shield_outlined, color: theme.colorScheme.secondary, size: 20),
++            const SizedBox(width: 8),
++            Expanded(child: Text(translate('This device'),
++              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
++            Flexible(child: Align(alignment: Alignment.centerRight,
++              child: Text(translate('Accept remote assistance'), textAlign: TextAlign.end))),
++            const SizedBox(width: 8),
++            Switch(value: active, onChanged: editable && !isOptionFixed(incoming)
++                ? (v) => protect(() => save(incoming, v ? '' : 'N')) : null),
 +          ]),
-+          const Divider(height:28),
-+          if(!active) Text(translate('Incoming connections disabled'),style:label)
-+          else LayoutBuilder(builder:(_,size){
-+            if(size.maxWidth<720 || MediaQuery.textScalerOf(context).scale(14)>16) {
-+              return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[idPanel,const SizedBox(height:18),codePanel,const SizedBox(height:14),share]);
++          Divider(height: 24, color: theme.dividerColor),
++          if (!active) Text(translate('Incoming connections disabled'), style: label)
++          else LayoutBuilder(builder: (_, size) {
++            final width = size.maxWidth;
++            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
++            // Budget the inner card width, after the sidebar and both paddings.
++            if (width < 440 || scale > 1.45) {
++              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
++                idPanel(true), const SizedBox(height: 14), codePanel, const SizedBox(height: 12), share,
++              ]);
 +            }
-+            return Row(children:[
-+              SizedBox(width:245,child:idPanel),
-+              const SizedBox(height:88,child:VerticalDivider(width:36)),
-+              Expanded(child:codePanel),const SizedBox(width:10),share]);
++            final inline = width >= 550 && scale <= 1.2;
++            final dense = width < 680;
++            return Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
++              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
++                Expanded(flex: 46, child: idPanel(dense)),
++                SizedBox(height: 76, child: VerticalDivider(width: dense ? 22 : 36, color: theme.dividerColor)),
++                Expanded(flex: 54, child: codePanel),
++                if (inline) ...[
++                  const SizedBox(width: 8),
++                  Padding(padding: const EdgeInsets.only(top: 28),
++                    child: ConstrainedBox(constraints: BoxConstraints(maxWidth: width * .215), child: share)),
++                ],
++              ]),
++              if (!inline) ...[const SizedBox(height: 8), share],
++            ]);
 +          }),
 +          buildHelpCards(''),
 +        ]);
@@ -2484,7 +2747,7 @@ index 71e3ede..cc3f215 100644
    Widget buildLeftPane(BuildContext context) {
      final isIncomingOnly = bind.isIncomingOnly();
      final isOutgoingOnly = bind.isOutgoingOnly();
-@@ -342,7 +525,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -342,7 +628,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                        ),
                        if (showOneTime)
                          AnimatedRotationWidget(
@@ -2493,7 +2756,7 @@ index 71e3ede..cc3f215 100644
                            child: Tooltip(
                              message: translate('Refresh Password'),
                              child: Obx(() => RotatedBox(
-@@ -401,7 +584,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -401,7 +687,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                  Align(
                    alignment: Alignment.centerLeft,
                    child: Text(
@@ -2502,7 +2765,7 @@ index 71e3ede..cc3f215 100644
                      style: Theme.of(context).textTheme.titleLarge,
                    ),
                  ),
-@@ -625,12 +808,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -625,12 +911,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
            child: Container(
                decoration: BoxDecoration(
@@ -2519,7 +2782,7 @@ index 71e3ede..cc3f215 100644
                  ],
                )),
                padding: EdgeInsets.all(20),
-@@ -716,6 +900,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -716,6 +1003,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    @override
    void initState() {
      super.initState();
@@ -2527,7 +2790,25 @@ index 71e3ede..cc3f215 100644
      _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
        await gFFI.serverModel.fetchID();
        final error = await bind.mainGetError();
-@@ -891,6 +1076,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -795,10 +1083,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+     rustDeskWinManager.setMethodHandler((call, fromWindowId) async {
+       if (!isChattyMethod(call.method)) {
+         debugPrint(
+-          "[Main] call ${call.method} with args ${call.arguments} from window $fromWindowId");
++          "[Main] call ${call.method} from window $fromWindowId");
+       }
+       if (call.method == kWindowMainWindowOnTop) {
+         windowOnTop(null);
++      } else if (call.method == kOpenServerLogin) {
++        if (!isWindows || bind.isDisableAccount()) return false;
++        await windowOnTop(null);
++        if (!mounted) return false;
++        loginDialog();
++        return true;
+       } else if (call.method == kWindowRefreshCurrentUser) {
+         gFFI.userModel.refreshCurrentUser();
+       } else if (call.method == kWindowGetScreenList) {
+@@ -891,6 +1185,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    void dispose() {
      _uniLinksSubscription?.cancel();
      Get.delete<RxBool>(tag: 'stop-service');
@@ -2536,7 +2817,7 @@ index 71e3ede..cc3f215 100644
      _updateTimer?.cancel();
      WidgetsBinding.instance.removeObserver(this);
      super.dispose();
-@@ -899,6 +1086,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -899,6 +1195,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    @override
    void didChangeAppLifecycleState(AppLifecycleState state) {
      super.didChangeAppLifecycleState(state);
@@ -2544,7 +2825,7 @@ index 71e3ede..cc3f215 100644
      if (state == AppLifecycleState.resumed) {
        shouldBeBlocked(_block, canBeBlocked);
      }
-@@ -933,7 +1121,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+@@ -933,7 +1230,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
 
    gFFI.dialogManager.show((setState, close, context) {
      updateCanSubmit() {
@@ -2553,7 +2834,7 @@ index 71e3ede..cc3f215 100644
      }
 
      submit() async {
-@@ -945,6 +1133,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+@@ -945,6 +1242,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
          errMsg1 = "";
        });
        final pass = p0.text.trim();
@@ -2561,7 +2842,7 @@ index 71e3ede..cc3f215 100644
        if (pass.isNotEmpty) {
          final Iterable violations = rules.where((r) => !r.validate(pass));
          if (violations.isNotEmpty) {
-@@ -980,7 +1169,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+@@ -980,7 +1278,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
          mainAxisAlignment: MainAxisAlignment.center,
          children: [
            Icon(Icons.key, color: MyTheme.accent),
@@ -2570,7 +2851,7 @@ index 71e3ede..cc3f215 100644
          ],
        ),
        content: ConstrainedBox(
-@@ -997,7 +1186,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+@@ -997,7 +1295,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
                    child: TextField(
                      obscureText: true,
                      decoration: InputDecoration(
@@ -2579,7 +2860,7 @@ index 71e3ede..cc3f215 100644
                          errorText: errMsg0.isNotEmpty ? errMsg0 : null),
                      controller: p0,
                      autofocus: true,
-@@ -1100,6 +1289,10 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+@@ -1100,6 +1398,10 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
                });
                return;
              }
@@ -4076,7 +4357,7 @@ index 77d445f..6415990 100644
        setState(() {
          proxyMsg = '';
 diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
-index 6440e55..487f616 100644
+index 6440e55..cf1e033 100644
 --- a/flutter/lib/desktop/pages/desktop_tab_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
 @@ -1,4 +1,6 @@
@@ -4115,7 +4396,7 @@ index 6440e55..487f616 100644
      try {
        DesktopTabController tabController = Get.find<DesktopTabController>();
        tabController.add(TabInfo(
-@@ -89,22 +104,116 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+@@ -89,22 +104,108 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
      super.dispose();
    }
  
@@ -4205,35 +4486,27 @@ index 6440e55..487f616 100644
 +                  Obx(() {
 +                    final user = gFFI.userModel;
 +                    final signedIn = user.userName.value.isNotEmpty;
-+                    final label = signedIn ? "${translate('Account')} · ${user.accountLabelWithHandle}" : translate('Sign in to YoriDesk');
-+                    return FutureBuilder<bool>(
-+                      future: signedIn ? Future.value(false) : bind.mainIsUsingPublicServer(),
-+                      builder: (context, snapshot) {
-+                        if (!signedIn && snapshot.data != false) {
-+                          return const SizedBox.shrink();
++                    final label = signedIn ? "${translate('Account')} · ${user.accountLabelWithHandle}" : translate('Sign in to server');
++                    return Semantics(button: true, label: label, child: ActionIcon(
++                      message: label, icon: signedIn ? Icons.account_circle : Icons.person_outline_rounded, iconSize: 20, boxSize: 38,
++                      onTap: () {
++                        if (!signedIn) {
++                          loginDialog();
++                          return;
 +                        }
-+                        return Semantics(button: true, label: label, child: ActionIcon(
-+                          message: label, icon: Icons.person_outline_rounded, iconSize: 17, boxSize: 38,
-+                          onTap: () {
-+                            if (!signedIn) {
-+                              loginDialog();
-+                              return;
-+                            }
-+                            showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
-+                              title: Text(translate('Current account')),
-+                              content: SelectableText(user.accountLabelWithHandle),
-+                              actions: [
-+                                TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(translate('Close'))),
-+                                TextButton(onPressed: () {
-+                                  Navigator.pop(dialogContext);
-+                                  logOutConfirmDialog();
-+                                }, child: Text(translate('Log out'))),
-+                              ],
-+                            ));
-+                          },
++                        showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
++                          title: Text(translate('Current account')),
++                          content: SelectableText(user.accountLabelWithHandle),
++                          actions: [
++                            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(translate('Close'))),
++                            TextButton(onPressed: () {
++                              Navigator.pop(dialogContext);
++                              logOutConfirmDialog();
++                            }, child: Text(translate('Log out'))),
++                          ],
 +                        ));
 +                      },
-+                    );
++                    ));
 +                  }),
 +                if (!bind.isIncomingOnly() && !bind.isDisableSettings())
 +                  if (isWindows) reachMenu() else ActionIcon(message: 'Settings', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
@@ -5418,7 +5691,7 @@ index 15a6ce6..5d7d080 100644
    }
  
 diff --git a/flutter/lib/desktop/pages/remote_tab_page.dart b/flutter/lib/desktop/pages/remote_tab_page.dart
-index acd46db..94264e8 100644
+index acd46db..3e2629d 100644
 --- a/flutter/lib/desktop/pages/remote_tab_page.dart
 +++ b/flutter/lib/desktop/pages/remote_tab_page.dart
 @@ -21,7 +21,9 @@ import 'package:get/get.dart';
@@ -5484,7 +5757,7 @@ index acd46db..94264e8 100644
        MenuEntryButton<String>(
          childBuilder: (TextStyle? style) => Obx(() => Text(
                translate(
-@@ -418,6 +437,15 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -418,13 +437,41 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
      }
    }
  
@@ -5500,10 +5773,12 @@ index acd46db..94264e8 100644
    _update_remote_count() =>
        RemoteCountState.find().value = tabController.length;
  
-@@ -425,6 +453,25 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+   Future<dynamic> _remoteMethodHandler(call, fromWindowId) async {
      debugPrint(
-         "[Remote Page] call ${call.method} with args ${call.arguments} from window $fromWindowId");
- 
+-        "[Remote Page] call ${call.method} with args ${call.arguments} from window $fromWindowId");
+-
++        "[Remote Page] call ${call.method} from window $fromWindowId");
++
 +    if (call.method == 'reachAppCatalog' || call.method == 'reachOpenApp') {
 +      if (fromWindowId != kMainWindowId) return false;
 +      final launch = call.method == 'reachOpenApp';
@@ -7250,7 +7525,7 @@ index 001887c..6064fac 100644
  
    reset() async {
 diff --git a/flutter/lib/models/model.dart b/flutter/lib/models/model.dart
-index f20127f..f374a61 100644
+index f20127f..6d88459 100644
 --- a/flutter/lib/models/model.dart
 +++ b/flutter/lib/models/model.dart
 @@ -116,6 +116,7 @@ class FfiModel with ChangeNotifier {
@@ -7307,7 +7582,16 @@ index f20127f..f374a61 100644
      } else if (type == 'on-uac' || type == 'on-foreground-elevated') {
        showOnBlockDialog(sessionId, type, title, text, dialogManager);
      } else if (type == 'wait-uac') {
-@@ -1125,7 +1112,7 @@ class FfiModel with ChangeNotifier {
+@@ -1067,6 +1054,8 @@ class FfiModel with ChangeNotifier {
+   showMsgBox(SessionID sessionId, String type, String title, String text,
+       String link, bool hasRetry, OverlayDialogManager dialogManager,
+       {bool? hasCancel}) async {
++    // The public server needs a user action. A timer cannot fix this denial.
++    if (isWindows && isPublicLoginNotice(text)) hasRetry = false;
+     final noteAllowed = parent.target != null &&
+         allowAskForNoteAtEndOfConnection(parent.target, false) &&
+         (title == "Connection Error" || type == "restarting");
+@@ -1125,7 +1114,7 @@ class FfiModel with ChangeNotifier {
      clearPermissions();
      dialogManager.dismissAll();
      dialogManager.showLoading(translate('Connecting...'),
@@ -7316,7 +7600,7 @@ index f20127f..f374a61 100644
    }
  
    Future<void> showRelayHintDialog(
-@@ -1139,7 +1126,13 @@ class FfiModel with ChangeNotifier {
+@@ -1139,7 +1128,13 @@ class FfiModel with ChangeNotifier {
      if (text.contains("10054") || text.contains("104")) {
        hint = "";
      }
@@ -7331,7 +7615,7 @@ index f20127f..f374a61 100644
  
      if (parent.target != null &&
          allowAskForNoteAtEndOfConnection(parent.target, false) &&
-@@ -1152,6 +1145,16 @@ class FfiModel with ChangeNotifier {
+@@ -1152,6 +1147,16 @@ class FfiModel with ChangeNotifier {
        return;
      }
 
@@ -7348,7 +7632,7 @@ index f20127f..f374a61 100644
      dialogManager.show(tag: '$sessionId-$type', (setState, close, context) {
        onClose() {
          closeConnection();
-@@ -1166,14 +1169,15 @@ class FfiModel with ChangeNotifier {
+@@ -1166,14 +1171,15 @@ class FfiModel with ChangeNotifier {
          content: msgboxContent(type, title, text2),
          actions: [
            dialogButton('Close', onPressed: onClose, isOutline: true),
@@ -7367,7 +7651,7 @@ index f20127f..f374a61 100644
              dialogButton('Connect via relay',
                  onPressed: () => reconnect(dialogManager, sessionId, true),
                  buttonStyle: style),
-@@ -1193,7 +1197,10 @@ class FfiModel with ChangeNotifier {
+@@ -1193,7 +1199,10 @@ class FfiModel with ChangeNotifier {
      // A second show under the same tag would orphan the first overlay: no dismiss can reach it.
      clearWaitingForImage(dialogManager, sessionId);
      dialogManager.show(
@@ -7379,7 +7663,7 @@ index f20127f..f374a61 100644
            title: null,
            content: SelectionArea(child: msgboxContent(type, title, text)),
            actions: [
-@@ -3903,6 +3910,7 @@ class CursorModel with ChangeNotifier {
+@@ -3903,6 +3912,7 @@ class CursorModel with ChangeNotifier {
  }
  
  class QualityMonitorData {
@@ -7387,7 +7671,7 @@ index f20127f..f374a61 100644
    String? speed;
    String? fps;
    String? delay;
-@@ -3916,7 +3924,12 @@ class QualityMonitorModel with ChangeNotifier {
+@@ -3916,7 +3926,12 @@ class QualityMonitorModel with ChangeNotifier {
  
    QualityMonitorModel(this.parent);
    var _show = false;
@@ -7401,7 +7685,7 @@ index f20127f..f374a61 100644
  
    bool get show => _show;
    QualityMonitorData get data => _data;
-@@ -3969,6 +3982,10 @@ class QualityMonitorModel with ChangeNotifier {
+@@ -3969,6 +3984,10 @@ class QualityMonitorModel with ChangeNotifier {
            _data.fps = null;
          }
        }
@@ -7680,7 +7964,7 @@ index 20014a5..dbf59ee 100644
    // toolbar's `_VoiceCallMenu` state-driven button. Web bridge throws
    // UnimplementedError on both sessionRequestVoiceCall and
 diff --git a/flutter/lib/models/user_model.dart b/flutter/lib/models/user_model.dart
-index 405a9fa..1ed2ba1 100644
+index 405a9fa..f61060e 100644
 --- a/flutter/lib/models/user_model.dart
 +++ b/flutter/lib/models/user_model.dart
 @@ -4,7 +4,6 @@ import 'dart:convert';
@@ -7707,6 +7991,15 @@ index 405a9fa..1ed2ba1 100644
      }
    }
  
+@@ -121,7 +118,7 @@ class UserModel {
+     try {
+       return json.decode(userInfo);
+     } catch (e) {
+-      debugPrint('Failed to get local user info "$userInfo": $e');
++      debugPrint('Failed to parse stored user info');
+     }
+     return null;
+   }
 @@ -159,14 +156,6 @@ class UserModel {
      }
    }
@@ -7855,7 +8148,7 @@ index 358cb5e..0e62ddf 100644
 +int clipboardVersion() => 0;
 +void clearClipboardVersion(int version) {}
 diff --git a/flutter/lib/desktop/pages/view_camera_tab_page.dart b/flutter/lib/desktop/pages/view_camera_tab_page.dart
-index b72a867..626a496 100644
+index b72a867..c4fbc59 100644
 --- a/flutter/lib/desktop/pages/view_camera_tab_page.dart
 +++ b/flutter/lib/desktop/pages/view_camera_tab_page.dart
 @@ -73,7 +73,6 @@ class _ViewCameraTabPageState extends State<ViewCameraTabPage> {
@@ -7875,6 +8168,15 @@ index b72a867..626a496 100644
                ],
              );
 
+@@ -387,7 +384,7 @@ class _ViewCameraTabPageState extends State<ViewCameraTabPage> {
+
+   Future<dynamic> _remoteMethodHandler(call, fromWindowId) async {
+     debugPrint(
+-        "[View Camera Page] call ${call.method} with args ${call.arguments} from window $fromWindowId");
++        "[View Camera Page] call ${call.method} from window $fromWindowId");
+
+     dynamic returnValue;
+     // for simplify, just replace connectionId
 diff --git a/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart b/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart
 index 88d82fb..c357a98 100644
 --- a/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart
@@ -7889,3 +8191,42 @@ index 88d82fb..c357a98 100644
      KeyboardShortcutActionEntry(kShortcutActionToggleVoiceCall, 'Voice call'),
    ]),
    // "Other" collects single-icon toolbar buttons that have no dropdown
+diff --git a/flutter/lib/desktop/pages/file_manager_tab_page.dart b/flutter/lib/desktop/pages/file_manager_tab_page.dart
+index b6f633c..ae8b10d 100644
+--- a/flutter/lib/desktop/pages/file_manager_tab_page.dart
++++ b/flutter/lib/desktop/pages/file_manager_tab_page.dart
+@@ -68,7 +68,7 @@ class _FileManagerTabPageState extends State<FileManagerTabPage> {
+
+     rustDeskWinManager.setMethodHandler((call, fromWindowId) async {
+       debugPrint(
+-          "[FileTransfer] call ${call.method} with args ${call.arguments} from window $fromWindowId to ${windowId()}");
++          "[FileTransfer] call ${call.method} from window $fromWindowId to ${windowId()}");
+       // for simplify, just replace connectionId
+       if (call.method == kWindowEventNewFileTransfer) {
+         final args = jsonDecode(call.arguments);
+diff --git a/flutter/lib/desktop/pages/port_forward_tab_page.dart b/flutter/lib/desktop/pages/port_forward_tab_page.dart
+index a0833bf..1653749 100644
+--- a/flutter/lib/desktop/pages/port_forward_tab_page.dart
++++ b/flutter/lib/desktop/pages/port_forward_tab_page.dart
+@@ -59,7 +59,7 @@ class _PortForwardTabPageState extends State<PortForwardTabPage> {
+
+     rustDeskWinManager.setMethodHandler((call, fromWindowId) async {
+       debugPrint(
+-          "[Port Forward] call ${call.method} with args ${call.arguments} from window $fromWindowId");
++          "[Port Forward] call ${call.method} from window $fromWindowId");
+       // for simplify, just replace connectionId
+       if (call.method == kWindowEventNewPortForward) {
+         final args = jsonDecode(call.arguments);
+diff --git a/flutter/lib/desktop/pages/terminal_tab_page.dart b/flutter/lib/desktop/pages/terminal_tab_page.dart
+index 3fa93fb..e887a44 100644
+--- a/flutter/lib/desktop/pages/terminal_tab_page.dart
++++ b/flutter/lib/desktop/pages/terminal_tab_page.dart
+@@ -506,7 +506,7 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
+
+     rustDeskWinManager.setMethodHandler((call, fromWindowId) async {
+       print(
+-          "[Remote Terminal] call ${call.method} with args ${call.arguments} from window $fromWindowId");
++          "[Remote Terminal] call ${call.method} from window $fromWindowId");
+       if (call.method == kWindowEventNewTerminal) {
+         final args = jsonDecode(call.arguments);
+         final id = args['id'];

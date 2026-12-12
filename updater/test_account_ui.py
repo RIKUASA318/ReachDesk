@@ -1,4 +1,4 @@
-"""Check Reach account entry and host availability on a disposable Windows install."""
+"""Check YoriDesk account entry and host availability on a disposable Windows install."""
 import os
 import time
 
@@ -30,6 +30,19 @@ def open_general():
     return current
 
 
+source = int(os.environ["SOURCE_BUILD"])
+if source > 80:
+    activate("开始协助")
+    # Flutter merges static text into the card's semantics node.
+    # Action buttons each expose a distinct screen rectangle.
+    device = find_label("复制设备码", embedded=True)
+    method = find_label("立即刷新", embedded=True)
+    share = find_label("复制并分享", embedded=True)
+    left, middle, right = [control.rectangle() for control in (device, method, share)]
+    assert left.left < middle.left < right.left, (left, middle, right)
+    assert max(r.top for r in (left, middle, right)) < min(r.bottom for r in (left, middle, right)), (left, middle, right)
+    print("Verified horizontal device ID, verification method and sharing controls.", left, middle, right)
+
 window = open_general()
 assert not any(node.window_text().strip() in ("Account", "账户") for node in window.descendants())
 if int(os.environ["SOURCE_BUILD"]) >= 16:
@@ -43,14 +56,17 @@ else:
         window = open_general()
         find_label(expected, embedded=True)
 
-if int(os.environ["SOURCE_BUILD"]) >= 72:
+if 72 <= source <= 80:
     labels = [node.window_text().strip() for node in window.descendants() if node.window_text()]
     assert not any("账户登录" in text or "Sign in to YoriDesk" in text for text in labels), labels
-    print("Verified dead account sign-in button is hidden on the public relay server.")
+    print("Legacy build hides sign-in on public servers.")
 else:
-    press(window, "账户登录")
+    press(window, "登录服务器" if source > 80 else "账户登录")
     def login_visible():
         labels = [node.window_text().strip().lower() for node in window.descendants()]
+        if source > 80:
+            return any(provider in label for label in labels
+                       for provider in ("github", "google", "microsoft"))
         return (any("github" in label or "google" in label or "microsoft" in label for label in labels)
                 or (any("username" in label or "用户名" in label for label in labels)
                     and any("password" in label or "密码" in label for label in labels)))
@@ -61,4 +77,4 @@ else:
         print("Visible account controls", ascii([(c.element_info.control_type, c.window_text())
               for c in window.descendants() if c.window_text()][:80]), flush=True)
         raise
-    print("Opened the account sign-in dialog from the header and paused and resumed incoming connections.")
+    print("Opened server sign-in from the header and verified sign-in options.")

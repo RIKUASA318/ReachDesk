@@ -2,35 +2,172 @@ use crate::client::translate;
 use crate::platform::{wide_string, REACH_WINDOW_TITLE};
 use hbb_common::{anyhow::Context, ResultType};
 use std::{fs, process::Command, ptr::null_mut};
-use tray_icon::menu::{Icon, IconMenuItem, Menu, MenuId, PredefinedMenuItem};
+use tray_icon::menu::{ContextMenu, Menu, MenuId, MenuItem, PredefinedMenuItem};
 use winapi::um::winuser::*;
 
+// Draw on the native popup, keeping Windows keyboard navigation, dismissal,
+// accessibility labels and the original command IDs. The stock text menu is
+// still usable in high contrast or if the window subclass cannot be installed.
+use winapi::{
+    shared::{minwindef::{LPARAM, LRESULT, UINT, WPARAM}, windef::{HDC, HMENU, HWND, RECT}},
+    um::{
+        commctrl::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+        shellscalingapi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
+        wingdi::*,
+    },
+};
+
+const ROWS: [(&str, &str); 5] = [
+    ("Show main window", "\u{E80F}"),
+    ("Lock this computer", "\u{E72E}"),
+    ("Help and feedback", "\u{E897}"),
+    ("Check for updates", "\u{E72C}"),
+    ("Quit", "\u{E7E8}"),
+];
+
+pub(super) fn style(hwnd: HWND, menu: &Menu) {
+    // No borrowed Rust data crosses the callback boundary. The tray owns
+    // the menu and its HWND for the lifetime of this subclass.
+    unsafe {
+        let popup = menu.hpopupmenu() as HMENU;
+        if SetWindowSubclass(hwnd, Some(menu_proc), 1, popup as usize) != 0 {
+            prepare_popup(popup);
+        }
+    }
+}
+
+unsafe fn menu_dpi() -> i32 {
+    let mut cursor = std::mem::zeroed();
+    GetCursorPos(&mut cursor);
+    let monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+    let (mut x, mut y) = (96, 96);
+    if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y) == 0 {
+        x.clamp(96, 768) as i32
+    } else {
+        96
+    }
+}
+
+unsafe fn prepare_popup(menu: HMENU) {
+    let mut hc: HIGHCONTRASTW = std::mem::zeroed();
+    hc.cbSize = std::mem::size_of::<HIGHCONTRASTW>() as u32;
+    SystemParametersInfoW(SPI_GETHIGHCONTRAST, hc.cbSize, &mut hc as *mut _ as _, 0);
+    let custom = hc.dwFlags & HCF_HIGHCONTRASTON == 0;
+    let dpi = menu_dpi() as usize;
+    // Separators stay native. Updating the type before each measure also
+    // refreshes cached row sizes after a move between monitors.
+    let count = GetMenuItemCount(menu);
+    for (index, pos) in [0, 1, 2, 4, 6].iter().copied().enumerate() {
+        if pos >= count {
+            break;
+        }
+        let mut info: MENUITEMINFOW = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MENUITEMINFOW>() as u32;
+        info.fMask = MIIM_FTYPE | MIIM_DATA;
+        info.fType = if custom { MFT_OWNERDRAW } else { MFT_STRING };
+        info.dwItemData = (dpi << 8) | index;
+        SetMenuItemInfoW(menu, pos as u32, 1, &info);
+    }
+}
+
+unsafe extern "system" fn menu_proc(
+    hwnd: HWND, msg: UINT, w: WPARAM, l: LPARAM, id: usize, popup: usize,
+) -> LRESULT {
+    match msg {
+        WM_INITMENUPOPUP if w == popup => prepare_popup(popup as HMENU),
+        WM_MEASUREITEM if l != 0 => {
+            let item = &mut *(l as *mut MEASUREITEMSTRUCT);
+            if item.CtlType == ODT_MENU {
+                let dpi = ((item.itemData >> 8) as u32).clamp(96, 768);
+                item.itemWidth = 190 * dpi / 96;
+                item.itemHeight = 42 * dpi / 96;
+                return 1;
+            }
+        }
+        WM_DRAWITEM if l != 0 => {
+            let item = &*(l as *const DRAWITEMSTRUCT);
+            if item.CtlType == ODT_MENU && item.hwndItem as usize == popup {
+                if let Some(&(label, glyph)) = ROWS.get(item.itemData & 255) {
+                    paint_row(item, label, glyph);
+                    return 1;
+                }
+            }
+        }
+        WM_NCDESTROY => {
+            RemoveWindowSubclass(hwnd, Some(menu_proc), id);
+        }
+        _ => {}
+    }
+    DefSubclassProc(hwnd, msg, w, l)
+}
+
+unsafe fn draw_label(dc: HDC, mut rect: RECT, text: &str, face: &str, size: i32, color: u32, align: UINT) {
+    let mut font: LOGFONTW = std::mem::zeroed();
+    font.lfHeight = -size;
+    font.lfQuality = CLEARTYPE_QUALITY as u8;
+    font.lfCharSet = DEFAULT_CHARSET as u8;
+    for (dest, ch) in font.lfFaceName.iter_mut().zip(face.encode_utf16()) {
+        *dest = ch;
+    }
+    let handle = CreateFontIndirectW(&font);
+    let previous = SelectObject(dc, handle as _);
+    SetTextColor(dc, color);
+    let text = wide_string(text);
+    DrawTextW(dc, text.as_ptr(), -1, &mut rect,
+        align | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+    SelectObject(dc, previous);
+    DeleteObject(handle as _);
+}
+
+unsafe fn paint_row(item: &DRAWITEMSTRUCT, label: &str, glyph: &str) {
+    let dpi = (item.itemData >> 8) as i32;
+    let px = |n: i32| (n * dpi + 48) / 96;
+    let dc = item.hDC;
+    let saved = SaveDC(dc);
+    let selected = item.itemState & (ODS_SELECTED | ODS_HOTLIGHT) != 0;
+    let r = item.rcItem;
+    FillRect(dc, &r, GetSysColorBrush(COLOR_MENU));
+    if selected {
+        let brush = CreateSolidBrush(RGB(236, 232, 255));
+        SelectObject(dc, brush as _);
+        SelectObject(dc, GetStockObject(NULL_PEN as _) as _);
+        RoundRect(dc, r.left + px(4), r.top + px(2), r.right - px(4),
+            r.bottom - px(2), px(13), px(13));
+        SelectObject(dc, GetStockObject(WHITE_BRUSH as _) as _);
+        DeleteObject(brush as _);
+    }
+    SetBkMode(dc, TRANSPARENT as i32);
+    let primary = RGB(91, 63, 209);
+    let mut icon = r;
+    icon.right = r.left + px(46);
+    draw_label(dc, icon, glyph, "Segoe MDL2 Assets", px(18),
+        if label == "Quit" { RGB(207, 52, 67) } else { primary }, DT_CENTER);
+    let mut text = r;
+    text.left += px(46);
+    text.right -= px(10);
+    draw_label(dc, text, &translate(label.into()), "Segoe UI", px(15),
+        if selected { primary } else { GetSysColor(COLOR_MENUTEXT) }, DT_LEFT);
+    RestoreDC(dc, saved);
+}
+
 pub(super) struct Actions {
-    lock: IconMenuItem,
-    help: IconMenuItem,
-    update: IconMenuItem,
+    lock: MenuItem,
+    help: MenuItem,
+    update: MenuItem,
 }
 
 pub(super) fn populate(
     menu: &Menu,
     hide_exit: bool,
-) -> ResultType<(IconMenuItem, Option<IconMenuItem>, Actions)> {
-    let symbols = image::load_from_memory(include_bytes!("symbols.png"))?.into_rgba8();
-    let color = unsafe { GetSysColor(COLOR_MENUTEXT) }.to_le_bytes();
-    let item = |index: u32, label: &str| -> ResultType<IconMenuItem> {
-        let size = symbols.height();
-        let mut image = image::imageops::crop_imm(&symbols, size * index, 0, size, size).to_image();
-        for pixel in image.pixels_mut() {
-            pixel.0[..3].copy_from_slice(&color[..3]);
-        }
-        let icon = Icon::from_rgba(image.into_raw(), size, size)?;
-        Ok(IconMenuItem::new(translate(label.into()), true, Some(icon), None))
-    };
-    let open = item(0, "Show main window")?;
+) -> ResultType<(MenuItem, Option<MenuItem>, Actions)> {
+    // A native bitmap makes Windows use the bitmap dimensions instead
+    // of measuring the owner-drawn content. Draw both glyph and text here.
+    let item = |index: usize| MenuItem::new(translate(ROWS[index].0.into()), true, None);
+    let open = item(0);
     let actions = Actions {
-        lock: item(1, "Lock this computer")?,
-        help: item(2, "Help and feedback")?,
-        update: item(3, "Check for updates")?,
+        lock: item(1),
+        help: item(2),
+        update: item(3),
     };
     menu.append_items(&[
         &open,
@@ -42,7 +179,7 @@ pub(super) fn populate(
     let exit = if hide_exit {
         None
     } else {
-        let exit = item(4, "Quit")?;
+        let exit = item(4);
         menu.append_items(&[&PredefinedMenuItem::separator(), &exit])?;
         Some(exit)
     };

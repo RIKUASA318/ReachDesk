@@ -34,6 +34,32 @@ for patch_name in (
         check=True,
     )
 
+# Use the same nine-digit range for first registration and a server-reported
+# collision. Config::load still preserves already registered machines.
+config = "libs/hbb_common/src/config.rs"
+replace_once(config, "    fn get_auto_id() -> Option<String> {", """    #[cfg(windows)]
+    fn new_device_number() -> String {
+        rand::thread_rng().gen_range(100_000_000u32..1_000_000_000).to_string()
+    }
+
+    #[cfg(windows)]
+    fn get_auto_id() -> Option<String> {
+        Some(Self::new_device_number())
+    }
+
+    #[cfg(not(windows))]
+    fn get_auto_id() -> Option<String> {""")
+replace_once(config, """        let id = Self::get_id();
+        let mut rng = rand::thread_rng();
+        let new_id = rng.gen_range(1_000_000_000..2_000_000_000).to_string();
+        Config::set_id(&new_id);
+        log::info!("id updated from {} to {}", id, new_id);""", """        #[cfg(windows)]
+        let new_id = Self::new_device_number();
+        #[cfg(not(windows))]
+        let new_id = rand::thread_rng().gen_range(1_000_000_000..2_000_000_000).to_string();
+        Config::set_id(&new_id);
+        log::info!("Device number updated");""")
+
 # 2. Inject dynamic YoriDesk release version and CI build number.
 replace_once("src/core_main.rs", 'println!("REACH_VERSION");', f'println!("{version}");')
 replace_once(
@@ -64,8 +90,7 @@ for target in ("flutter/assets/icon.png", "flutter/assets/logo.png"):
 
 # Windows tray menu resources are compiled into the client, not loaded from disk.
 (root / "src/tray").mkdir(exist_ok=True)
-for asset in ("windows_menu.rs", "symbols.png"):
-    copyfile(branding / "tray" / asset, root / "src/tray" / asset)
+copyfile(branding / "tray/windows_menu.rs", root / "src/tray/windows_menu.rs")
 
 # 4. Copy standalone YoriDesk Rust & Dart modules and unit tests.
 MODULE_COPIES = (
