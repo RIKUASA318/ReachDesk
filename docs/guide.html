@@ -38,10 +38,9 @@
         <li><a href="#connect" data-i18n="guide.toc1">首次连接</a></li>
         <li><a href="#web" data-i18n="guide.toc2">从浏览器连接</a></li>
         <li><a href="#assist" data-i18n="guide.toc3">临时协助别人的电脑</a></li>
-        <li><a href="#pair" data-i18n="guide.toc4">记住自己的控制电脑</a></li>
+        <li><a href="#pair" data-i18n="guide.toc4">管理验证码</a></li>
         <li><a href="#files" data-i18n="guide.toc5">在两台电脑之间传文件</a></li>
         <li><a href="#display" data-i18n="guide.toc6">切换屏幕、调整画质和声音</a></li>
-        <li><a href="#apps" data-i18n="guide.toc7">快速启动常用应用</a></li>
         <li><a href="#update" data-i18n="guide.toc8">安装位置、语言和在线更新</a></li>
       </ul>
       <p class="toc-note" data-i18n-html="guide.tocNote">遇到连接或显示疑问？<br><a href="faq.html">查看常见问题 →</a></p>
@@ -53,7 +52,7 @@
         <ol>
           <li data-i18n="guide.s1.li1">在两台 Windows x64 电脑上安装同一个 Yori 远程客户端，打开「开始协助」，等待设备就绪。</li>
           <li data-i18n="guide.s1.li2">请对方在「本机设备码」点击「复制设备码」。在你的「连接伙伴设备」中粘贴，点击「连接」。公共服务提示登录时，在发起端顶部的账户入口完成登录。</li>
-          <li data-i18n="guide.s1.li3">请对方核对来访电脑并点击「允许本次连接」。在远端打开记事本，输入几个字，试一次鼠标右键。结束后任意一方都可以断开。</li>
+          <li data-i18n="guide.s1.li3">选择「请求对方允许」并等待对方确认，或输入对方提供的临时验证码。</li>
         </ol>
       </section>
 
@@ -62,7 +61,7 @@
         <ol>
           <li data-i18n="guide.s2.li1">在被控 Windows 电脑上打开 Yori 远程，找到「开始协助」中的本机设备码。</li>
           <li data-i18n-html="guide.s2.li2">在控制电脑上用 Chrome 或 Edge 打开 <a href="web-demo/">YoriDesk 网页控制</a>，无需登录账号，直接输入对方设备码即可发起连接（也可在下方切换为自建 WSS 服务器）。</li>
-          <li data-i18n="guide.s2.li3">输入设备码并点击「请求连接」。对方核对请求、点击允许后，你就能在当前网页中操作远端桌面。使用完毕后点「断开」。</li>
+          <li data-i18n="guide.s2.li3">输入设备码和验证码后连接。验证码留空时发送手动请求。结束后点「断开」。</li>
         </ol>
         <p data-i18n="guide.s2.p">这条公共线路仅供测试和演示。</p>
       </section>
@@ -76,11 +75,11 @@
       </section>
 
       <section class="doc-card" id="pair">
-        <h2 data-i18n="guide.s4.h2">记住自己的控制电脑</h2>
+        <h2 data-i18n="guide.s4.h2">管理验证码与无人值守访问</h2>
         <ol>
-          <li data-i18n="guide.s4.li1">两端使用 1.5.13 或更高版本，首次配对时让被控端有人在场。</li>
-          <li data-i18n="guide.s4.li2">被控端勾选「以后始终允许这台电脑」，点「允许并记住」，完成 Windows 管理员确认，核对两边显示的设备密钥指纹。</li>
-          <li data-i18n="guide.s4.li3">断开后用同一台电脑重连。家中电脑要保持开机、联网、唤醒并运行接收服务。要取消授权，在被控端打开「设置 → 安全 → 管理已授权电脑」。</li>
+          <li data-i18n="guide.s4.li1">从 1.8.1 起，旧版「始终允许」不再生效。升级前请确保能操作被控电脑。</li>
+          <li data-i18n="guide.s4.li2">在「开始协助 → 验证方式」选择自定义验证码或同时使用两种验证码。在本机设置专用验证码，切勿分享。</li>
+          <li data-i18n="guide.s4.li3">保持被控电脑开机、联网且未休眠。离开前测试连接。恢复「仅使用临时验证码」可停用自定义验证码。</li>
         </ol>
       </section>
 
@@ -101,14 +100,6 @@
         </ol>
       </section>
 
-      <section class="doc-card" id="apps">
-        <h2 data-i18n="guide.s7.h2">快速启动常用应用</h2>
-        <ol>
-          <li data-i18n="guide.s7.li1">两台电脑升级到 1.6.0，使用支持设备目录的账号，先完成设备配对。</li>
-          <li data-i18n-html="guide.s7.li2">在被控端打开「设置 → 安全 → 管理可快速启动的应用」，添加要共享的本机程序（支持本机固定硬盘上的 <code>.exe</code>）。</li>
-          <li data-i18n="guide.s7.li3">在控制端打开自己的设备详情，选择「快速启动 → 添加应用」。以后点击该应用即可启动。被控端需要进入已解锁的 Windows 桌面。</li>
-        </ol>
-      </section>
 
       <section class="doc-card" id="update">
         <h2 data-i18n="guide.s8.h2">安装位置、语言和在线更新</h2>

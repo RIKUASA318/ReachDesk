@@ -10,7 +10,7 @@
 
 1. **被控端**在「开始协助」查看本机设备码，打开「允许远程协助」。
 2. **控制端**输入设备码，选择「请求对方允许」或输入验证码。网页端留空验证码即可发送手动请求。
-3. **被控端**收到请求时核对来源，点击「允许本次连接」。使用正确的验证码可直接连接，已启用的两步验证仍需完成。
+3. **被控端**收到请求时核对来源，点击「允许本次连接」。使用正确的验证码可直接连接，验证码连接启用两步验证时还须完成第二步。
 
 1.8.1 默认使用临时验证码，每次远控结束后刷新。可在首页切换为自定义验证码或同时接受两种验证码。复制分享只包含设备码和临时码。自定义验证码长期有效，请勿分享。手动请求可在「设置 → 安全」单独关闭。
 
@@ -29,7 +29,7 @@
 
 YoriDesk 基于 [RustDesk](https://github.com/rustdesk/rustdesk) 开发，默认使用上游公共中继服务，也可配置自定义服务器。
 
-- [Windows 构建流程](.github/workflows/windows.yml) 拉取指定版本的上游源码，通过 [集成脚本](updater/integrate.py) 应用[补丁](patches/)并整合[配对](pairing/)、[设备](devices/)、[会话](session/)和[设置](settings/)模块。
+- [Windows 构建流程](.github/workflows/windows.yml) 拉取指定版本的上游源码，通过 [集成脚本](updater/integrate.py) 应用[补丁](patches/)并整合[设备](devices/)、[会话](session/)和[设置](settings/)模块。
 - [安装程序](installer/)与[在线更新器](updater/)使用 WPF。更新器通过 Sigstore 离线验证更新清单。
 - [网页控制端构建说明](web/README.md) · [官网源码](docs/) · [Pages 部署流程](.github/workflows/pages.yml)。官网图标在部署时从 [branding/](branding/) 复制到站点的 `assets/` 目录。
 

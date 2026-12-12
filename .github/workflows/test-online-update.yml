@@ -85,7 +85,7 @@ jobs:
           Set-ItemProperty 'HKCU:/Software/YoriDesk' PendingLanguage 'zh-cn'
           New-Item 'HKCU:/Software/ReachRemote' -Force | Out-Null
           Set-ItemProperty 'HKCU:/Software/ReachRemote' PendingLanguage 'zh-cn'
-      - name: Verify revocation of one authorized local device
+      - name: Check legacy pairing retirement or revocation
         if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 15
         run: python updater/test_pairing_manager.py
       - name: Check for updates from the installed client

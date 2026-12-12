@@ -55,6 +55,10 @@ jobs:
           if (!$app) { throw 'Previous installed binary not found' }
           $previousVersion = (& $app --version | Out-String).Trim()
           "PREVIOUS_VERSION=$previousVersion" >> $env:GITHUB_ENV
+          # Disposable grant with no real controller. Upgrading must remove it.
+          $legacy = 'HKLM:\SOFTWARE\YoriDesk\PairedControllers'
+          New-Item -Path $legacy -Force | Out-Null
+          New-ItemProperty -Path $legacy -Name ('ab' * 32) -Value '123456' -PropertyType String -Force | Out-Null
       - name: Choose a directory on a separate NTFS volume in the installer
         if: matrix.install-mode == 'choose' || matrix.install-mode == 'relocate'
         run: |

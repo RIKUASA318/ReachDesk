@@ -115,7 +115,7 @@
                       <span class="peer-badge"><i class="status-dot" style="margin:0;"></i><span data-i18n="mock.online">在线</span></span>
                       <span class="peer-name" data-i18n="mock.homePc">家里电脑</span>
                     </div>
-                    <span style="font-size:0.75rem;color:#848099;" data-i18n="mock.paired">已配对</span>
+                    <span style="font-size:0.75rem;color:#848099;" data-i18n="mock.paired">已收藏</span>
                   </div>
                   <div class="desk-wallpaper">
                     <span class="enter-pill" data-i18n="mock.connectBtn">进入桌面 →</span>
@@ -125,20 +125,6 @@
                     <div class="desk-act" data-i18n="mock.viewOnly">仅观看</div>
                     <div class="desk-act" data-i18n="mock.controlCenter">控制中心</div>
                     <div class="desk-act" data-i18n="mock.relay">中继线路</div>
-                  </div>
-                  <div class="desk-quick-head">
-                    <span data-i18n="mock.quickLaunch">快速启动</span>
-                    <span data-i18n="mock.manageApps">应用管理</span>
-                  </div>
-                  <div class="app-tile-grid">
-                    <div class="app-tile"><span class="app-ico ico-blue">VS</span><span>VS Code</span></div>
-                    <div class="app-tile"><span class="app-ico ico-teal">E</span><span>Edge</span></div>
-                    <div class="app-tile"><span class="app-ico ico-dark">&gt;_</span><span data-i18n="mock.terminal">终端</span></div>
-                    <div class="app-tile"><span class="app-ico ico-amber">▤</span><span data-i18n="mock.explorer">资源管理</span></div>
-                    <div class="app-tile"><span class="app-ico ico-purple">N</span><span data-i18n="mock.notepad">记事本</span></div>
-                    <div class="app-tile"><span class="app-ico ico-indigo">W</span><span data-i18n="mock.office">办公文档</span></div>
-                    <div class="app-tile"><span class="app-ico ico-rose">▶</span><span data-i18n="mock.player">播放器</span></div>
-                    <div class="app-tile"><span class="app-ico ico-add">+</span><span data-i18n="mock.addApp">添加应用</span></div>
                   </div>
                 </div>
               </div>
@@ -271,7 +257,7 @@
                       <div class="auth-top">
                         <div class="auth-peer">
                           <strong data-i18n="scene2.peer">工作室电脑</strong>
-                          <span data-i18n="scene2.meta">设备码 123 456 789 · 指纹 a49f 82c1</span>
+                          <span data-i18n="scene2.meta">设备码 123 456 789</span>
                         </div>
                       </div>
                       <div class="perm-grid">
@@ -279,10 +265,6 @@
                         <div class="perm-tile" data-i18n="scene2.p2">✓ 声音</div>
                         <div class="perm-tile" data-i18n="scene2.p3">✓ 剪贴板</div>
                         <div class="perm-tile off" data-i18n="scene2.p4">− 文件</div>
-                      </div>
-                      <div class="auth-remember">
-                        <span class="auth-check">✓</span>
-                        <span data-i18n="scene2.remember">以后始终允许这台电脑（需管理员确认并核对指纹）</span>
                       </div>
                       <div class="auth-btns">
                         <div class="auth-btn reject" data-i18n="scene2.reject">拒绝请求</div>
@@ -379,12 +361,12 @@
                 <div class="scenario-tag tag-violet" data-i18n="scene2.tag">决定谁能连接</div>
                 <h3 data-i18n="scene2.h3">临时协助或无人值守，都由你掌控</h3>
                 <ul class="check-list">
-                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li1">陌生电脑发起临时协助必须经过被控端手动点「允许本次连接」</span></li>
-                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li2">勾选始终允许时通过本地管理员确认并核对 16 位设备密钥指纹</span></li>
-                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li3">会话期间在被控端实时显示会话时长，单项权限随时开关</span></li>
-                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li4">可在「设置 → 安全 → 已授权电脑」随时撤销任意一台设备的访问权</span></li>
+                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li1">仅提供设备码时，可由你在本机确认每次连接。</span></li>
+                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li2">临时验证码默认在每次远控结束后刷新。</span></li>
+                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li3">被控端显示连接时长，随时可以断开。</span></li>
+                  <li><span class="check-icon tone-violet-check">✓</span><span data-i18n="scene2.li4">在首页设置自定义验证码，供自己长期使用。</span></li>
                 </ul>
-                <a class="more-link" href="guide.html#pair" data-i18n="scene2.link">查看配对与授权说明 →</a>
+                <a class="more-link" href="guide.html#pair" data-i18n="scene2.link">查看验证方式 →</a>
               </div>
             </article>
           </div>
@@ -399,7 +381,7 @@
           <div class="dark-head">
             <div class="eyebrow" data-i18n="cap.eyebrow">核心特性</div>
             <h2 data-i18n="cap.h2">功能强大，干净无广</h2>
-            <p data-i18n="cap.sub">聚焦 Windows 远控高频场景，把网络恢复、快捷应用、网页直连和更新验签全部打磨到位。</p>
+            <p data-i18n="cap.sub">查看弱网恢复、验证码、网页控制与客户端更新。</p>
           </div>
 
           <div class="dark-grid">
@@ -409,8 +391,8 @@
                 <span class="cap-tab-desc" data-i18n="cap.d1">自动码率开启时更早感知队列积压并平滑降码率；直连因 10054 重置时突出「中继连接」一键换线。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-apps">
-                <span class="cap-tab-title" data-i18n="cap.t2">快捷启动远端常用应用</span>
-                <span class="cap-tab-desc" data-i18n="cap.d2">被控端管理员挑选本机固定硬盘上的 .exe 应用，控制端一键直达；匿名 ID 通信，严格不提权。</span>
+                <span class="cap-tab-title" data-i18n="cap.t2">按需选择验证方式</span>
+                <span class="cap-tab-desc" data-i18n="cap.d2">可单独使用临时验证码或自定义验证码，也可同时启用两种。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-web">
                 <span class="cap-tab-title" data-i18n="cap.t3">浏览器网页控制（公测）</span>
@@ -443,16 +425,10 @@
 
               <div class="cap-panel" id="cap-apps">
                 <div class="mock-card">
-                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k1">共享方式</span><span class="mock-v" data-i18n="cap.a.v1">被控端管理员在「设置 → 安全」挑选本机应用</span></div>
-                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k2">支持范围</span><span class="mock-v mint" data-i18n="cap.a.v2">本机固定硬盘 .exe（拦截网络路径、符号链接与临时目录）</span></div>
-                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k3">隐私保护</span><span class="mock-v" data-i18n="cap.a.v3">仅传输随机 32 位 ID 与显示名，不暴露真实文件路径</span></div>
-                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k4">权限边界</span><span class="mock-v purple" data-i18n="cap.a.v4">强制以交互登录用户权限启动，绝不提权</span></div>
-                </div>
-                <div class="mock-pill-row">
-                  <span class="mock-pill">VS Code</span>
-                  <span class="mock-pill" data-i18n="mock.browser">浏览器</span>
-                  <span class="mock-pill" data-i18n="mock.notepad">记事本</span>
-                  <span class="mock-pill highlight" data-i18n="cap.a.p4">+ 添加应用</span>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k1">临时验证码</span><span class="mock-v" data-i18n="cap.a.v1">默认在远控结束后刷新</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k2">定时刷新</span><span class="mock-v mint" data-i18n="cap.a.v2">1、12 或 24 小时</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k3">自定义验证码</span><span class="mock-v" data-i18n="cap.a.v3">长期有效，请勿分享</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.a.k4">手动请求</span><span class="mock-v purple" data-i18n="cap.a.v4">可在「设置 → 安全」关闭</span></div>
                 </div>
               </div>
 
@@ -529,7 +505,7 @@
         <div class="section-head center reveal">
           <div class="eyebrow" data-i18n="trust.eyebrow">安全与透明</div>
           <h2 class="section-title" data-i18n="trust.title">开源可审计，安全有保障</h2>
-          <p class="section-sub" data-i18n="trust.sub">从设备配对、应用启动到在线更新，每一环都经过自动化测试与密码学校验。</p>
+          <p class="section-sub" data-i18n="trust.sub">连接权限由本机管理，安装包在更新前验证签名。</p>
         </div>
 
         <div class="trust-grid stagger">
@@ -544,8 +520,8 @@
             <div class="trust-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             </div>
-            <h3 data-i18n="trust.c2.h3">独立 Ed25519 配对</h3>
-            <p data-i18n="trust.c2.p">每台主机派生独立控制密钥防重放，配合 16 位指纹核对与管理员确认。</p>
+            <h3 data-i18n="trust.c2.h3">仅允许本次连接</h3>
+            <p data-i18n="trust.c2.p">手动允许不会记住来访电脑。旧版配对授权升级后失效。</p>
           </article>
           <article class="trust-card">
             <div class="trust-icon" aria-hidden="true">

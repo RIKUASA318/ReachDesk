@@ -2272,7 +2272,7 @@ index d5facfa..9aeb71b 100644
    }
  }
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3ede..3fab27a 100644
+index 71e3ede..cc3f215 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -1,4 +1,6 @@
@@ -2303,7 +2303,7 @@ index 71e3ede..3fab27a 100644
 +  void _togglePassword() {
 +    if (_showHomePassword) return _conceal();
 +    setState(() => _showHomePassword = true);
-+    _hideTimer = Timer(const Duration(seconds: 10), _conceal);
++    _hideTimer = Timer(const Duration(seconds: 15), _conceal);
 +  }
 +
 +  Future<void> _copySecret(String value) async {
@@ -2570,8 +2570,28 @@ index 71e3ede..3fab27a 100644
          ],
        ),
        content: ConstrainedBox(
+@@ -997,7 +1186,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+                   child: TextField(
+                     obscureText: true,
+                     decoration: InputDecoration(
+-                        labelText: translate('Password'),
++                        labelText: translate(isWindows?'Custom code':'Password'),
+                         errorText: errMsg0.isNotEmpty ? errMsg0 : null),
+                     controller: p0,
+                     autofocus: true,
+@@ -1100,6 +1289,10 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+               });
+               return;
+             }
++            if (isWindows) {
++              await bind.mainSetOption(key: 'yori-code-method',value:kUseTemporaryPassword);
++              await gFFI.serverModel.updatePasswordModel();
++            }
+             close();
+           },
+           buttonStyle: ButtonStyle(
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 77d445f..6d27f03 100644
+index 77d445f..6415990 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -1,5 +1,6 @@
@@ -3512,15 +3532,19 @@ index 77d445f..6d27f03 100644
    }
  
    Widget tfa() {
-@@ -1178,7 +1471,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1178,9 +1471,9 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
        return Column(
          children: [
            tfa,
 -          bot,
+-          trust,
+-          if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
 +          if (!isWindows || hasBot.value) bot,
-           trust,
-           if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
++          if (!isWindows) trust,
++          if (!isWindows && mainGetBoolOptionSync(kOptionEnableTrustedDevices))
              trustedDeviceExpiration(
+               enabled: !locked,
+               onChanged: () {
 @@ -1259,10 +1552,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable keyboard/mouse', kOptionEnableKeyboard,
@@ -7176,9 +7200,18 @@ index 76c9316..f208bce 100644
    @override
    ThemeExtension<TabbarTheme> copyWith({
 diff --git a/flutter/lib/main.dart b/flutter/lib/main.dart
-index 09250a8..ee605de 100644
+index 09250a8..d62bb0b 100644
 --- a/flutter/lib/main.dart
 +++ b/flutter/lib/main.dart
+@@ -39,7 +39,7 @@ Future<void> main(List<String> args) async {
+   earlyAssert();
+   WidgetsFlutterBinding.ensureInitialized();
+
+-  debugPrint("launch args: $args");
++  // Window launch payloads can include session credentials. Do not log them.
+   kBootArgs = List.from(args);
+
+   if (!isDesktop) {
 @@ -139,7 +139,6 @@ void runMainApp(bool startService) async {
    if (startService) {
      gFFI.serverModel.startService();

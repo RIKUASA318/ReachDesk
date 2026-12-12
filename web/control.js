@@ -21,7 +21,7 @@ const PUBLIC_SERVER_KEY = 'OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=';
 const LANG_KEY = 'yoridesk-lang';
 const RECENT_KEY = 'yoridesk-web-recent';
 const SERVER_KEY = 'yoridesk-web-server';
-const CLIENT_VERSION = '1.8.0';
+const CLIENT_VERSION = '1.8.1';
 
 const isPublicDemo = document.documentElement.hasAttribute('data-public-demo');
 const get = id => document.getElementById(id);
@@ -36,8 +36,8 @@ const I18N = {
     subtitleSelf: '在对方电脑的 YoriDesk 中打开「开始协助」，输入本机设备码即可发起端到端加密协助。',
     deviceLabel: '对方设备码',
     deviceHint: '6–16 位数字',
-    passwordLabel: '访问密码（可选）',
-    passwordHint: '留空将由对方点击「允许」',
+    passwordLabel: '验证码（可选）',
+    passwordHint: '留空将请求对方允许',
     passwordPlaceholder: '留空表示请求对方手动允许',
     connectBtn: '请求连接',
     connectingBtn: '连接中…',
@@ -102,7 +102,7 @@ const I18N = {
     statusVideoFatal: '浏览器无法显示远程画面，连接已结束。',
     statusFailedPrefix: '连接未完成。',
     errOffline: '对方设备不在线或设备码不存在，请确认对方已打开 YoriDesk。',
-    errRejected: '对方拒绝了本次连接请求，或连接密码不正确。',
+    errRejected: '对方拒绝了本次连接请求，或验证码不正确。',
     errTimeout: '连接超时，请检查双方网络后重试。',
     errPublicAuth: '公共中继节点当前限制了匿名网页接入。你可以在上方「连接线路与自建服务器」配置私有 WSS 网关，或直接使用 YoriDesk Windows 客户端连接。',
     toastClipCopied: '已复制到本机剪贴板',
@@ -122,7 +122,7 @@ const I18N = {
     subtitleSelf: '相手 PC の YoriDesk で「サポートを開始」を開き、デバイス ID を入力してください。',
     deviceLabel: '相手のデバイス ID',
     deviceHint: '6〜16 桁の数字',
-    passwordLabel: 'パスワード（任意）',
+    passwordLabel: '認証コード（任意）',
     passwordHint: '空欄の場合は相手側で「許可」を押します',
     passwordPlaceholder: '空欄で相手側の承認をリクエスト',
     connectBtn: '接続をリクエスト',
@@ -208,7 +208,7 @@ const I18N = {
     subtitleSelf: 'Open Start Assistance in YoriDesk on the remote PC and enter its Device ID below.',
     deviceLabel: 'Partner Device ID',
     deviceHint: '6–16 digits',
-    passwordLabel: 'Password (optional)',
+    passwordLabel: 'Verification code (optional)',
     passwordHint: 'Leave blank to request on-screen approval',
     passwordPlaceholder: 'Leave empty for host approval prompt',
     connectBtn: 'Request Connection',
@@ -900,7 +900,7 @@ form.onsubmit = async event => {
   event.preventDefault();
   if (current) return;
   const peerId = deviceInput.value.replace(/\s+/g, '');
-  const password = passwordInput ? passwordInput.value : '';
+  const password = passwordInput ? passwordInput.value.trim() : '';
   if (!/^\d{6,16}$/.test(peerId)) {
     setStatus(t('errInvalidId'), 'error');
     return;
@@ -919,7 +919,11 @@ form.onsubmit = async event => {
   };
   current = run;
   deviceInput.disabled = true;
-  if (passwordInput) passwordInput.disabled = true;
+  if (passwordInput) {
+    passwordInput.disabled = true;
+    passwordInput.value = '';
+    passwordInput.type = 'password';
+  }
   get('start').disabled = true;
   get('start').textContent = t('connectingBtn');
   endBtn.textContent = t('cancelRequest');
@@ -1019,6 +1023,7 @@ form.onsubmit = async event => {
       serverKey: config.serverKey,
       peerId,
       password,
+      timeouts: password ? undefined : { loginMs: 180000 },
       myId: crypto.randomUUID(),
       myName: 'YoriDesk Web',
       myPlatform: 'Web',

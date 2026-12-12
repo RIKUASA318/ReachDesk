@@ -76,6 +76,8 @@ with socket.socket() as listener:
         paste(address)
         wait_until(5, .1, lambda: field.iface_value.CurrentValue == address)
         send_keys("{ENTER}")
+        if int(os.environ["SOURCE_BUILD"]) >= 80:
+            activate("请求对方允许")
         # Only this runner can reach the test endpoint. Closing the peer simulates a dropped link.
         conn, _ = listener.accept()
         remote = win32.window(title_re=re.escape(address) + ".*")

@@ -1,5 +1,6 @@
 """Verify device-specific revocation with disposable local records on a Windows CI machine."""
 import os
+import subprocess
 import winreg
 from pathlib import Path
 
@@ -8,6 +9,13 @@ from pywinauto.timings import wait_until
 
 helper = Path(os.environ["ProgramFiles"]) / "YoriDesk" / "YoriPairing.exe"
 path = r"SOFTWARE\YoriDesk\PairedControllers"
+if int(os.environ.get("SOURCE_BUILD", "0")) >= 80:
+    assert not helper.exists(), "Pairing manager must no longer ship"
+    result = subprocess.run([str(helper.with_name("YoriDesk.exe")), "--reach-pairing-check",
+                             "1234567", "ab" * 32, "123456"], timeout=15)
+    assert result.returncode == 2, "Old grant attempts must always fail"
+    raise SystemExit(0)
+
 # These keys contain no private counterpart and cannot authenticate.
 selected, untouched = "ab" * 32, "cd" * 32
 with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, path) as grants:

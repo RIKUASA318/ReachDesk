@@ -69,12 +69,10 @@ for asset in ("windows_menu.rs", "symbols.png"):
 
 # 4. Copy standalone YoriDesk Rust & Dart modules and unit tests.
 MODULE_COPIES = (
-    ("pairing/proof.rs", "src/reach_pairing_proof.rs"),
     ("session/pacing.rs", "src/reach_stream.rs"),
     ("session/access.rs", "src/yori_access.rs"),
     ("session/reach_session.dart", "flutter/lib/common/widgets/reach_session.dart"),
     ("session/reach_session_test.dart", "flutter/test/reach_session_test.dart"),
-    ("devices/reach_apps.rs", "src/reach_apps.rs"),
     ("devices/reach_device_ownership.dart", "flutter/lib/models/reach_device_ownership.dart"),
     ("devices/reach_device_directory.dart", "flutter/lib/models/reach_device_directory.dart"),
     ("devices/reach_device_toolbar.dart", "flutter/lib/desktop/widgets/reach_device_toolbar.dart"),

@@ -113,7 +113,10 @@ if int(os.environ["SOURCE_BUILD"]) >= 44:
                     and el.element_info.control_type == "Button")
     advanced.click_input()
     mouse.scroll(coords=scroll_at, wheel_dist=-2)
-    find_label("Manage authorized computers", embedded=True)
+    if int(os.environ["SOURCE_BUILD"]) >= 80:
+        assert not any("Manage authorized computers" in el.window_text() for el in security.descendants())
+    else:
+        find_label("Manage authorized computers", embedded=True)
 else:
     security = find_label("Manage authorized computers", embedded=True).top_level_parent()
     security.capture_as_image().save("reach-security.png")
