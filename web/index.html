@@ -1,7 +1,201 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>网页控制 · YoriDesk</title><link rel="icon" href="reach.png"><link rel="stylesheet" href="style.css"><script type="module" src="control.js"></script></head>
-<body><header><img src="reach.png" alt=""><strong>YoriDesk</strong><span>网页控制</span></header>
-<main><section id="connect"><h1>连接远程电脑</h1><p>在对方电脑的 YoriDesk 中打开「开始协助」，查看本机设备码。</p>
-<form><label for="device">对方的设备码</label><input id="device" required inputmode="numeric" autocomplete="off" maxlength="20" pattern="[0-9 ]{6,20}" placeholder="000 000 000"><button id="start">请求连接</button></form></section>
-<div id="controls"><p id="status" role="status">被控电脑需先接入 YoriDesk 网页控制服务。</p><button type="button" id="end" hidden>取消请求</button></div><div id="screen"></div></main>
-<footer><a href="https://github.com/RIKUASA318/ReachDesk/tree/main/web">网页端源码</a> · <a href="Ferry-LICENSE.txt">开源许可</a></footer></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>网页控制 · YoriDesk</title>
+  <link rel="icon" href="reach.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="control.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <a class="brand-link" href="./">
+        <img src="reach.png" alt="YoriDesk">
+        <span data-i18n="brand">Yori 远程</span>
+      </a>
+      <span class="brand-badge" data-i18n="badge">网页控制</span>
+    </div>
+    <div class="topbar-right">
+      <div class="lang-switcher" role="group" aria-label="Language">
+        <button type="button" class="lang-btn" data-set-lang="zh-cn">简体中文</button>
+        <button type="button" class="lang-btn" data-set-lang="ja">日本語</button>
+        <button type="button" class="lang-btn" data-set-lang="en">English</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="connect-shell" id="connect-shell">
+      <section id="connect">
+        <div class="card-head">
+          <div class="card-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          </div>
+          <div>
+            <h1 data-i18n="title">连接远程电脑</h1>
+            <p data-i18n="subtitleSelf">在对方电脑的 YoriDesk 中打开「开始协助」，输入本机设备码即可发起端到端加密协助。</p>
+          </div>
+        </div>
+
+        <form id="connect-form">
+          <div class="field">
+            <div class="field-label-row">
+              <label for="device" data-i18n="deviceLabel">对方设备码</label>
+              <span class="field-hint" data-i18n="deviceHint">6–16 位数字</span>
+            </div>
+            <div class="input-wrap">
+              <input id="device" type="text" required inputmode="numeric" autocomplete="off" maxlength="20" pattern="[0-9 ]{6,20}" placeholder="000 000 000">
+              <button type="button" id="clear-device" class="input-action" title="清空" hidden aria-label="Clear">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label for="password" data-i18n="passwordLabel">访问密码（可选）</label>
+              <span class="field-hint" data-i18n="passwordHint">留空将由对方点击「允许」</span>
+            </div>
+            <div class="input-wrap">
+              <input id="password" type="password" autocomplete="off" placeholder="留空表示请求对方手动允许" data-i18n-placeholder="passwordPlaceholder">
+              <button type="button" id="toggle-password" class="input-action" title="显示或隐藏密码" aria-label="Toggle password">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button id="start" type="submit" class="btn btn-primary" data-i18n="connectBtn">请求连接</button>
+          </div>
+        </form>
+
+        <div id="recent-wrap" class="recent-wrap" hidden>
+          <div class="recent-head">
+            <span data-i18n="recentTitle">最近连接</span>
+            <button type="button" id="clear-recent" class="link-btn" data-i18n="clearRecent">清空记录</button>
+          </div>
+          <div id="recent-list" class="recent-list"></div>
+        </div>
+      </section>
+
+      <div id="controls">
+        <div class="status-wrap">
+          <span class="status-dot" aria-hidden="true"></span>
+          <p id="status" role="status">被控电脑需先接入 YoriDesk 网页控制服务。</p>
+        </div>
+        <button type="button" id="end" class="btn btn-soft" hidden>取消请求</button>
+      </div>
+
+      <div id="cap-strip" class="cap-strip" aria-live="polite"></div>
+    </div>
+
+    <section id="session-stage" aria-label="Remote Session">
+      <div class="session-bar">
+        <div class="session-left">
+          <span class="session-peer">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="session-peer-id">—</span>
+          </span>
+          <span id="session-stats" class="session-stats">准备中…</span>
+        </div>
+
+        <div class="session-center">
+          <select id="display-select" class="tb-select" hidden aria-label="Monitor"></select>
+
+          <div class="menu-anchor">
+            <button type="button" id="quality-btn" class="tb-btn" data-i18n="tbQuality">画质</button>
+            <div id="quality-menu" class="tb-popover" hidden>
+              <div class="tb-popover-title" data-i18n="qualityTitle">画面清晰度</div>
+              <button type="button" class="tb-menu-item" data-quality="best"><span data-i18n="qBest">高清优先</span><span>Best</span></button>
+              <button type="button" class="tb-menu-item selected" data-quality="balanced"><span data-i18n="qBalanced">智能均衡</span><span>Auto</span></button>
+              <button type="button" class="tb-menu-item" data-quality="low"><span data-i18n="qLow">流畅省流</span><span>Fast</span></button>
+              <hr>
+              <div class="tb-popover-title" data-i18n="fpsTitle">帧率上限</div>
+              <button type="button" class="tb-menu-item" data-fps="30"><span>30 FPS</span></button>
+              <button type="button" class="tb-menu-item selected" data-fps="60"><span>60 FPS</span></button>
+            </div>
+          </div>
+
+          <button type="button" id="fit-btn" class="tb-btn" data-i18n="tbFit">适应窗口</button>
+          <button type="button" id="audio-btn" class="tb-btn" data-i18n="tbAudioOn">声音已开</button>
+
+          <div class="menu-anchor">
+            <button type="button" id="keys-btn" class="tb-btn" data-i18n="tbKeys">快捷键</button>
+            <div id="keys-menu" class="tb-popover" hidden>
+              <div class="tb-popover-title" data-i18n="keysSend">发送组合键</div>
+              <button type="button" class="tb-menu-item" data-key-action="cad">Ctrl + Alt + Del</button>
+              <button type="button" class="tb-menu-item" data-key-action="win">Win</button>
+              <button type="button" class="tb-menu-item" data-key-action="alttab">Alt + Tab</button>
+              <button type="button" class="tb-menu-item" data-key-action="taskmgr">Ctrl + Shift + Esc</button>
+              <button type="button" class="tb-menu-item" data-key-action="lock">Win + L</button>
+              <hr>
+              <div class="tb-popover-title" data-i18n="keyModeTitle">输入模式</div>
+              <button type="button" class="tb-menu-item selected" data-key-mode="map" data-i18n="keyModeMap">键位映射</button>
+              <button type="button" class="tb-menu-item" data-key-mode="translate" data-i18n="keyModeTranslate">字符直传</button>
+            </div>
+          </div>
+
+          <button type="button" id="clip-btn" class="tb-btn">
+            <span data-i18n="tbClip">剪贴板</span>
+            <span id="clip-dot" class="badge-dot" hidden></span>
+          </button>
+
+          <button type="button" id="chat-btn" class="tb-btn">
+            <span data-i18n="tbChat">聊天</span>
+            <span id="chat-dot" class="badge-dot" hidden></span>
+          </button>
+
+          <button type="button" id="shot-btn" class="tb-btn" data-i18n="tbShot">截屏</button>
+          <button type="button" id="fs-btn" class="tb-btn" data-i18n="tbFullscreen">全屏</button>
+        </div>
+
+        <div class="session-right" id="session-right"></div>
+      </div>
+
+      <div class="stage-body">
+        <div id="screen"></div>
+
+        <aside id="side-drawer" class="side-drawer" hidden>
+          <div class="drawer-head">
+            <span id="drawer-title">剪贴板</span>
+            <button type="button" id="drawer-close" class="drawer-close" aria-label="Close">×</button>
+          </div>
+
+          <div id="clip-pane" class="drawer-pane" hidden>
+            <label for="clip-remote" data-i18n="clipRemoteLabel">远端剪贴板内容</label>
+            <textarea id="clip-remote" rows="5" readonly placeholder="远端复制文字后会同步显示在这里"></textarea>
+            <div class="drawer-row">
+              <button type="button" id="clip-copy-local" class="btn btn-soft" style="flex:1;padding:.5rem .8rem;font-size:.82rem;" data-i18n="clipCopyLocal">复制到本机</button>
+            </div>
+
+            <label for="clip-send-text" data-i18n="clipSendLabel">发送文字到远端剪贴板</label>
+            <textarea id="clip-send-text" rows="4" placeholder="粘贴或输入文字，点击发送到对方电脑"></textarea>
+            <div class="drawer-row">
+              <button type="button" id="clip-paste-send" class="btn btn-primary" style="padding:.55rem .9rem;font-size:.84rem;" data-i18n="clipSendBtn">发送到远端</button>
+            </div>
+          </div>
+
+          <div id="chat-pane" class="drawer-pane" hidden>
+            <div id="chat-log" class="chat-log">
+              <div class="chat-empty" data-i18n="chatEmpty">暂无消息，可以直接给对方电脑发文字提示。</div>
+            </div>
+            <form id="chat-form" class="chat-form">
+              <input id="chat-input" type="text" autocomplete="off" placeholder="输入消息…" data-i18n-placeholder="chatPlaceholder">
+              <button type="submit" class="btn btn-primary" style="flex:0 0 auto;padding:.5rem .9rem;font-size:.84rem;" data-i18n="chatSend">发送</button>
+            </form>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <div id="session-toast" class="session-toast" hidden></div>
+  </main>
+
+  <footer>
+    <a href="https://github.com/RIKUASA318/ReachDesk/tree/main/web" target="_blank" rel="noopener" data-i18n="footerSource">网页端源码</a> ·
+    <a href="Ferry-LICENSE.txt" data-i18n="footerLicense">开源许可</a>
+  </footer>
+</body>
+</html>
