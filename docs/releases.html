@@ -27,7 +27,7 @@
     <div class="container">
       <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.releases">更新日志</span></div>
       <h1 data-i18n="rel.h1">更新日志</h1>
-      <p data-release-count="26">共记录 26 个公开版本，由 GitHub Releases 自动同步生成。</p>
+      <p data-release-count="27">共记录 27 个公开版本，由 GitHub Releases 自动同步生成。</p>
     </div>
   </section>
 
@@ -35,6 +35,7 @@
     <aside class="doc-toc" aria-label="发布记录">
       <h2 data-i18n="rel.tocTitle">近期版本</h2>
       <ul>
+        <li><a href="#preview-69">YoriDesk 1.7.0</a></li>
         <li><a href="#preview-66">YoriDesk 1.6.10</a></li>
         <li><a href="#preview-48">YoriDesk 1.6.9</a></li>
         <li><a href="#preview-44">YoriDesk 1.6.8</a></li>
@@ -42,7 +43,6 @@
         <li><a href="#preview-41">YoriDesk 1.6.6</a></li>
         <li><a href="#preview-40">YoriDesk 1.6.5</a></li>
         <li><a href="#preview-39">YoriDesk 1.6.4</a></li>
-        <li><a href="#preview-29">YoriDesk 1.6.3</a></li>
       </ul>
       <p class="toc-note" data-i18n-html="rel.upgradeNote">
         <strong>如何升级客户端</strong><br>
@@ -52,11 +52,23 @@
     </aside>
 
     <div class="doc-content">
+      <article class="release-card" id="preview-69">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk 1.7.0</h2>
+            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
+          </div>
+          <span class="release-date">2026-12-12</span>
+        </div>
+        <div class="release-body">
+          <ul><li>仓库与安装包全面统一为 <strong>YoriDesk</strong>：GitHub 仓库更名为 <code>RIKUASA318/YoriDesk</code>，安装包正式更名为 <strong>YoriDesk-Setup.exe</strong>。</li><li>彻底清理 Windows 底层旧名：默认安装目录改为 <code>C:\Program Files\YoriDesk\</code>，主程序与辅助工具统一更名为 <code>YoriDesk.exe</code>、<code>YoriUpdate.exe</code>、<code>YoriPairing.exe</code>、<code>YoriUninstall.exe</code>，Windows 服务名、开机自启项与注册表路径全部切换至 <code>YoriDesk</code>。</li><li>无残留旧版自动迁移：安装 <code>YoriDesk-Setup.exe</code> 时会自动迁移已授权电脑与快捷启动应用列表，并自动清除旧版 <code>YoriDesk</code> 服务、注册表与安装目录。</li><li>网页控制端移除 GitHub 登录入口并全面升级：免登录直接输入设备码连接，新增远程音频、双向剪贴板、会话聊天、画质/帧率调节、多屏切换、快捷键菜单与自建 WSS 服务器配置。</li></ul>
+        <p>因仓库名与安装包名变更，已安装 1.6.10 及更早版本的用户请手动下载运行一次 YoriDesk-Setup.exe 完成迁移，之后即可在「设置 → 关于」继续享受全自动签名在线更新。</p>
+        </div>
+      </article>
       <article class="release-card" id="preview-66">
         <div class="release-head">
           <div class="release-title">
             <h2>YoriDesk 1.6.10</h2>
-            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
           </div>
           <span class="release-date">2026-12-11</span>
         </div>
@@ -273,7 +285,7 @@
         </div>
         <div class="release-body">
           <p>修复伙伴设备码的输入、粘贴、历史回填和本机误连提示。修复检查更新超时、下载停滞和取消下载的反馈。</p>
-        <p>Windows 安装包已改为 EXE。已安装此版本的用户，请手动运行一次 <a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe" target="_blank" rel="noopener">YoriDesk 安装包</a> 覆盖升级。之后可在「设置 → 关于」检查更新。</p>
+        <p>Windows 安装包已改为 EXE。已安装此版本的用户，请手动运行一次 <a href="https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe" target="_blank" rel="noopener">YoriDesk 安装包</a> 覆盖升级。之后可在「设置 → 关于」检查更新。</p>
         </div>
       </article>
       <article class="release-card" id="preview-14">
@@ -353,7 +365,7 @@
           <span class="release-date">2026-12-07</span>
         </div>
         <div class="release-body">
-          <p>此预览版的安装包已下架。两台 Windows x64 电脑可安装同一个<a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe" target="_blank" rel="noopener">最新版 EXE</a>。打开 YoriDesk，输入另一台电脑的设备码，在被控端点击允许本次连接。</p>
+          <p>此预览版的安装包已下架。两台 Windows x64 电脑可安装同一个<a href="https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe" target="_blank" rel="noopener">最新版 EXE</a>。打开 YoriDesk，输入另一台电脑的设备码，在被控端点击允许本次连接。</p>
         </div>
       </article>
       <article class="release-card" id="preview-2">
@@ -365,7 +377,7 @@
           <span class="release-date">2026-12-07</span>
         </div>
         <div class="release-body">
-          <p>此预览版的安装包已下架。两台 Windows x64 电脑可安装同一个<a href="https://github.com/RIKUASA318/ReachDesk/releases/latest/download/ReachDesk.exe" target="_blank" rel="noopener">最新版 EXE</a>。打开 YoriDesk，输入另一台电脑的设备码，在被控端点击允许本次连接。</p>
+          <p>此预览版的安装包已下架。两台 Windows x64 电脑可安装同一个<a href="https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe" target="_blank" rel="noopener">最新版 EXE</a>。打开 YoriDesk，输入另一台电脑的设备码，在被控端点击允许本次连接。</p>
         </div>
       </article>
     </div>
@@ -374,7 +386,7 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top: 0;">
-        <span><span data-i18n="brand.name">Yori 远程</span> · <a href="index.html" data-i18n="common.home">返回首页</a> · <a href="guide.html" data-i18n="nav.guide">连接指南</a> · <a href="faq.html" data-i18n="nav.faq">常见问题</a> · <a href="https://github.com/RIKUASA318/ReachDesk/releases" target="_blank" rel="noopener" data-i18n="common.allReleases">在 GitHub 查看全部发布</a></span>
+        <span><span data-i18n="brand.name">Yori 远程</span> · <a href="index.html" data-i18n="common.home">返回首页</a> · <a href="guide.html" data-i18n="nav.guide">连接指南</a> · <a href="faq.html" data-i18n="nav.faq">常见问题</a> · <a href="https://github.com/RIKUASA318/YoriDesk/releases" target="_blank" rel="noopener" data-i18n="common.allReleases">在 GitHub 查看全部发布</a></span>
         <div class="lang-switcher" role="group" aria-label="Language">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
           <button type="button" class="lang-btn" data-set-lang="zh-cn">简体中文</button>
