@@ -73,7 +73,7 @@ def verify_window_colors(window):
     print("Matched title, sidebar and content pixels:", pair)
 
 
-def open_update(check_assist=False, *, about=False):
+def open_update(check_assist=False, *, about=False, upgrading=False):
     subprocess.Popen([str(app)])
     if check_assist:
         activate("开始协助")
@@ -129,6 +129,16 @@ def open_update(check_assist=False, *, about=False):
     # after the installer exits. Only inspect the result of this Settings click.
     titles = ("Yori 远程 · 在线更新", "Reach 远程 · 在线更新")
     existing = {(w.process_id(), w.handle) for title in titles for w in win32.windows(title=title)}
+    # On 1.8.0, checking at startup can already own the update mutex.
+    # Accept that prompt only for the first leg of an upgrade. For a current
+    # installation a fresh result from the button is still required.
+    if upgrading and existing:
+        for title in titles:
+            for w in win32.windows(title=title):
+                if psutil.Process(w.process_id()).name().lower() in ("yoriupdate.exe", "reachupdate.exe"):
+                    labels = " ".join(c.window_text() for c in uia.window(handle=w.handle).descendants())
+                    if "发现 Yori 远程更新" in labels or "发现 Reach 远程更新" in labels:
+                        return w
     activate("检查更新")
     end = time.monotonic() + 50
     while time.monotonic() < end:
