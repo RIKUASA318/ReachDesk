@@ -125,11 +125,17 @@ def open_update(check_assist=False, *, about=False):
             labels = [node.window_text() for node in window.descendants()]
             for label in labels:
                 assert not any(old in label for old in ("Windows x64", "开源许可", "构建 ", "打印机", "Printer")), label
+    # An older startup check can leave its own "already running" window up
+    # after the installer exits. Only inspect the result of this Settings click.
+    titles = ("Yori 远程 · 在线更新", "Reach 远程 · 在线更新")
+    existing = {(w.process_id(), w.handle) for title in titles for w in win32.windows(title=title)}
     activate("检查更新")
     end = time.monotonic() + 50
     while time.monotonic() < end:
-        for title in ("Yori 远程 · 在线更新", "Reach 远程 · 在线更新"):
+        for title in titles:
             for window in win32.windows(title=title):
+                if (window.process_id(), window.handle) in existing:
+                    continue
                 proc = psutil.Process(window.process_id())
                 if proc.name().lower() in ("yoriupdate.exe", "reachupdate.exe"):
                     return window
