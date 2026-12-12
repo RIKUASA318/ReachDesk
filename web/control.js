@@ -16,6 +16,7 @@ import {
   videoLoginOption,
 } from 'ferry-core';
 import { beginLogin, queryLogin, endLogin, needsPublicLogin } from './account.mjs';
+import { FrameRate, LiveVideoSink } from './latency.mjs';
 import { formatDeviceId, pastedDeviceId } from './device.mjs';
 
 const PUBLIC_ID_SERVER = 'rs-ny.rustdesk.com';
@@ -888,6 +889,7 @@ get('display-select')?.addEventListener('change', event => {
   const idx = Number(event.target.value);
   const d = current.session.peerInfo.displays[idx];
   if (!d) return;
+  current.live.switchDisplay();
   current.video.switchDisplay(idx);
   current.input?.setGeometry({ x: d.x, y: d.y, width: d.width, height: d.height });
   current.canvas?.focus();
@@ -920,7 +922,8 @@ get('quality-menu')?.addEventListener('click', event => {
   }
   if (current?.session) {
     try {
-      current.session.send(qualityMessage({ quality: qualitySetting.quality, fps: qualitySetting.fps }));
+      if (fps) current.rate.setCap(qualitySetting.fps);
+      current.session.send(qualityMessage({ quality: qualitySetting.quality, fps: current.rate.fps }));
       showToast(t('toastQualityUpdated'));
     } catch { /* ignore */ }
   }
@@ -1116,11 +1119,17 @@ form.onsubmit = async event => {
     canvas.setAttribute('aria-label', 'Remote desktop');
     run.canvas = canvas;
 
-    const sink = new WorkerVideoSink(new Worker('./video-worker.js', { type: 'module' }), canvas, {
+    run.rate = new FrameRate(qualitySetting.fps);
+    const worker = new WorkerVideoSink(new Worker('./video-worker.js', { type: 'module' }), canvas, {
       decoders,
       onStats(stats) {
         if (current !== run || !run.session) return;
         run.videoStats = stats;
+        const fps = run.rate.sample(run.live.takePressure(), stats.fps, run.freshDelay);
+        run.freshDelay = undefined;
+        if (fps !== undefined) {
+          try { run.session.send(qualityMessage({ fps })); } catch { /* session ended */ }
+        }
         if (stats.rendered > 0) {
           canvas.dataset.rendered = 'true';
           statusEl.textContent = `${t('statusConnected')} · ${formatDeviceId(peerId)}`;
@@ -1146,10 +1155,13 @@ form.onsubmit = async event => {
       },
     });
 
+    run.live = new LiveVideoSink(worker, () => run.video.refresh());
     run.video = new VideoStream({
-      sink,
+      sink: run.live,
+      ackPolicy: 'streaming',
       onSwitchDisplay(d) {
         if (current !== run) return;
+        run.live.switchDisplay();
         run.geometry = { x: d.x, y: d.y, width: d.width, height: d.height };
         run.input?.setGeometry(run.geometry);
         const sel = get('display-select');
@@ -1168,7 +1180,7 @@ form.onsubmit = async event => {
       if (evt.type !== 'message') return;
       const msg = evt.message;
       if (msg.union.case === 'testDelay' && !msg.union.value.fromClient) {
-        run.rttMs = msg.union.value.lastDelay;
+        run.freshDelay = run.rttMs = msg.union.value.lastDelay;
         updateStatsText(run);
       }
       const clipText = readClipboardMessage(msg);
@@ -1193,9 +1205,10 @@ form.onsubmit = async event => {
       pageIsHttps: location.protocol === 'https:',
       requireDisplay: true,
       autoAckVideo: false,
+      videoAckRequired: false,
       option: videoLoginOption({
         quality: qualitySetting.quality,
-        fps: qualitySetting.fps,
+        fps: run.rate.fps,
         ...able,
       }),
       connect: async (url, options) => {

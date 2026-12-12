@@ -13,10 +13,13 @@ if [ ! -d .build/ferry/.git ]; then
 fi
 test "$(git -C .build/ferry rev-parse HEAD)" = "$ref"
 core=.build/ferry/core
-git -C .build/ferry restore core/src/session/login.ts core/src/audio/player.ts
-git -C .build/ferry apply ../../approval.patch ../../audio.patch
+git -C .build/ferry restore core/src/session/{login,connect}.ts core/src/audio/player.ts core/src/video/{stream,pipeline,worker}.ts
+git -C .build/ferry apply ../../approval.patch ../../audio.patch ../../streaming.patch
 npm ci --prefix "$core" --ignore-scripts --no-audit --no-fund
 esbuild="$core/node_modules/.bin/esbuild"
+"$esbuild" stream-check.mjs --bundle --platform=node --format=esm --outfile=.build/stream-check.mjs \
+  --banner:js="import { createRequire } from 'node:module';const require = createRequire(import.meta.url);"
+node .build/stream-check.mjs
 "$esbuild" control.js --define:CLIENT_VERSION=\"$version\" --alias:ferry-core="./$core/src/index.ts" --bundle --format=esm --minify --legal-comments=linked --outfile=dist/control.js
 "$esbuild" "$core/src/video/worker.ts" --bundle --format=esm --minify --legal-comments=linked --outfile=dist/video-worker.js
 cp style.css dist/

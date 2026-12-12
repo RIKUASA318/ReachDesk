@@ -1,3 +1,17 @@
+diff --git a/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart b/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart
+index c357a98..32f57b0 100644
+--- a/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart
++++ b/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart
+@@ -160,9 +160,6 @@ final List<KeyboardShortcutActionGroup> kKeyboardShortcutActionGroups = [
+     KeyboardShortcutActionEntry(
+         kShortcutActionToggleSwapLeftRightMouse, 'swap-left-right-mouse'),
+   ]),
+-  KeyboardShortcutActionGroup('Voice call', [
+-    KeyboardShortcutActionEntry(kShortcutActionToggleVoiceCall, 'Voice call'),
+-  ]),
+   // "Other" collects single-icon toolbar buttons that have no dropdown
+   // (Pin, Close), plus actions with no toolbar entry at all (Fullscreen —
+   // driven by callback, not menu; Toggle Toolbar / tab navigation — tab
 diff --git a/flutter/lib/common/widgets/toolbar.dart b/flutter/lib/common/widgets/toolbar.dart
 index 6769847..20f7730 100644
 --- a/flutter/lib/common/widgets/toolbar.dart
@@ -494,8 +508,53 @@ index 391b7bd..8745edc 100644
                        fontSize: 12,
                      ),
                    ),
+diff --git a/flutter/lib/models/shortcut_model.dart b/flutter/lib/models/shortcut_model.dart
+index dbf59ee..3e895a8 100644
+--- a/flutter/lib/models/shortcut_model.dart
++++ b/flutter/lib/models/shortcut_model.dart
+@@ -13,7 +13,6 @@ import '../common/widgets/toolbar.dart'
+     show allowDisplaySwitchInPrivacyMode, showVirtualDisplayMenu;
+ import '../consts.dart';
+ import '../desktop/widgets/remote_toolbar.dart' show ToolbarState;
+-import 'chat_model.dart' show VoiceCallStatus;
+ import '../desktop/widgets/tabbar_widget.dart' show DesktopTabController;
+ import '../models/model.dart';
+ import '../models/platform_model.dart';
+@@ -231,7 +230,7 @@ class ShortcutModel {
+       includeResetCanvasShortcut: isMobile,
+       includePinToolbarShortcut: desktopLayout,
+       includeViewModeShortcut: true,
+-      includeVoiceCallShortcut: !isWeb && !isIOS,
++      includeVoiceCallShortcut: false,
+       excludedActions: Set.unmodifiable({
+         kShortcutActionToggleChat,
+         if (!isDesktop) ...[
+@@ -449,23 +448,6 @@ void registerSessionShortcutActions(
+     });
+   }
+
+-  // Toggle Voice Call — start when idle, hang up when active. Mirrors the
+-  // toolbar's `_VoiceCallMenu` state-driven button. Web bridge throws
+-  // UnimplementedError on both sessionRequestVoiceCall and
+-  // sessionCloseVoiceCall; iOS has no audio capture implementation.
+-  if (!isWeb && !isIOS) {
+-    ffi.shortcutModel.register(kShortcutActionToggleVoiceCall, () {
+-      final status = ffi.chatModel.voiceCallStatus.value;
+-      if (status == VoiceCallStatus.connected ||
+-          status == VoiceCallStatus.waitingForResponse) {
+-        bind.sessionCloseVoiceCall(sessionId: sessionId);
+-      } else if (bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) !=
+-          'Y') {
+-        bind.sessionRequestVoiceCall(sessionId: sessionId);
+-      }
+-    });
+-  }
+-
+   // ── Inline _KeyboardMenu items + actions with no toolbar TToggleMenu/TRadioMenu ─
+   // The toolbar's TToggleMenu / TRadioMenu helpers (toolbarDisplayToggle,
+   // toolbarCursor, toolbarKeyboardToggles, toolbarCodec, toolbarPrivacyMode,
 diff --git a/src/client/io_loop.rs b/src/client/io_loop.rs
-index 252be29..b6e1316 100644
+index 252be29..8b4c1ea 100644
 --- a/src/client/io_loop.rs
 +++ b/src/client/io_loop.rs
 @@ -1,13 +1,12 @@
@@ -738,14 +797,19 @@ index 252be29..b6e1316 100644
                  Some(message::Union::PeerInfo(pi)) => {
                      self.handler.set_displays(&pi.displays);
                      self.handler.set_platform_additions(&pi.platform_additions);
-@@ -2777,10 +2638,16 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -2777,10 +2638,21 @@ impl<T: InvokeUiSession> Remote<T> {
                  self.handler.msgbox(
                      "custom-error",
                      "Privacy mode",
 -                    if details.is_empty() {
 -                        "Failed"
 -                    } else {
-+                    if details == "No virtual displays." {
++                    if details == "Physical display is still active."
++                        || details.starts_with("Failed ChangeDisplaySettingsEx")
++                    {
++                        "privacy_display_unchanged"
++                    } else if matches!(details.as_str(),
++                        "No virtual displays." | "No active virtual displays.") {
 +                        "privacy_activation_failed"
 +                    } else if !details.is_empty() {
                          &details
@@ -758,11 +822,39 @@ index 252be29..b6e1316 100644
                      },
                      "",
                  );
+diff --git a/src/keyboard/shortcuts.rs b/src/keyboard/shortcuts.rs
+index 1231d4e..569a69d 100644
+--- a/src/keyboard/shortcuts.rs
++++ b/src/keyboard/shortcuts.rs
+@@ -293,7 +293,8 @@ fn action_available_on_platform(action: &str, platform: &str, is_wayland: bool)
+         | action_id::KEYBOARD_MODE_TRANSLATE | action_id::KEYBOARD_MODE_LEGACY
+         | action_id::TOGGLE_SHOW_MY_CURSOR | action_id::TOGGLE_ZOOM_CURSOR => !mobile,
+         action_id::RESET_CANVAS => mobile,
+-        action_id::TOGGLE_RECORDING | action_id::TOGGLE_VOICE_CALL => platform != "ios",
++        action_id::TOGGLE_VOICE_CALL => false,
++        action_id::TOGGLE_RECORDING => platform != "ios",
+         _ => true,
+     }
+ }
+@@ -981,10 +982,11 @@ mod tests {
+             }).collect() };
+         let raw = serde_json::to_string(&saved).unwrap();
+         for (platform, expected) in [
+-            ("android", vec![action_id::TOGGLE_RECORDING, action_id::TOGGLE_VOICE_CALL,
++            ("android", vec![action_id::TOGGLE_RECORDING,
+                 action_id::RESET_CANVAS, action_id::TOGGLE_MUTE, action_id::SEND_CTRL_ALT_DEL]),
+             ("ios", vec![action_id::RESET_CANVAS, action_id::TOGGLE_MUTE, action_id::SEND_CTRL_ALT_DEL]),
+-            ("macos", actions.iter().copied().filter(|a| *a != action_id::RESET_CANVAS).collect()),
++            ("macos", actions.iter().copied().filter(|a| *a != action_id::RESET_CANVAS
++                && *a != action_id::TOGGLE_VOICE_CALL).collect()),
+         ] {
+             reload_from_raw(&raw, platform, false);
+             let active = current();
 diff --git a/src/lang/cn.rs b/src/lang/cn.rs
-index 60a0788..01a42d5 100644
+index 60a0788..fa3953b 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -754,8 +754,11 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -754,8 +754,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("True color (4:4:4)", "真彩模式（4:4:4）"),
          ("Enable blocking user input", "允许阻止用户输入"),
          ("id_input_tip", "可以输入 ID、直连 IP，或域名和端口号（<域名>:<端口号>）。\n要访问另一台服务器上的设备，请附加服务器地址（<ID>@<服务器地址>?key=<密钥>）。比如，\n9123456234@192.168.16.1:21117?key=5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=。\n要访问公共服务器上的设备，请输入 \"<ID>@public\"，无需密钥。\n\n如果您想要在首次连接时，强制走中继连接，请在 ID 的后面添加 \"/r\"，例如，\"9123456234/r\"。"),
@@ -771,16 +863,17 @@ index 60a0788..01a42d5 100644
 +        ("privacy_mode_impl_mag_tip", "屏幕遮罩"),
 +        ("privacy_mode_impl_virtual_display_tip", "虚拟显示器"),
 +        ("privacy_virtual_display_label", "隐私模式（虚拟显示器）"),
-+        ("privacy_overlay_unavailable", "被控端缺少屏幕遮罩组件。请更新被控端，或在控制中心查看可用的隐私模式。"),
++        ("privacy_overlay_unavailable", "被控端无法使用屏幕遮罩。请更新被控端，或在控制中心查看可用的隐私模式。"),
++        ("privacy_display_unchanged", "无法切换显示器。被控端的屏幕可能仍然可见，请先在被控端检查显示设置。"),
 +        ("privacy_activation_failed", "无法启用隐私模式。请检查被控端的服务、虚拟显示器驱动和显示设置。"),
          ("Enter privacy mode", "进入隐私模式"),
          ("Exit privacy mode", "退出隐私模式"),
          ("idd_not_support_under_win10_2004_tip", "不支持 Indirect display driver 。需要 Windows 10 版本 2004 及更高的版本。"),
 diff --git a/src/lang/en.rs b/src/lang/en.rs
-index 306ee6a..b914619 100644
+index 306ee6a..87c4b6c 100644
 --- a/src/lang/en.rs
 +++ b/src/lang/en.rs
-@@ -189,8 +189,11 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -189,8 +189,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("doc_fix_wayland", "https://rustdesk.com/docs/en/client/linux/#x11-required"),
          ("display_is_plugged_out_msg", "The display is plugged out, switch to the first display."),
          ("id_input_tip", "You can input an ID, a direct IP, or a domain with a port (<domain>:<port>).\nIf you want to access a device on another server, please append the server address (<id>@<server_address>?key=<key_value>), for example,\n9123456234@192.168.16.1:21117?key=5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=.\nIf you want to access a device on a public server, please input \"<id>@public\", the key is not needed for public server.\n\nIf you want to force the use of a relay connection on the first connection, add \"/r\" at the end of the ID, for example, \"9123456234/r\"."),
@@ -790,15 +883,16 @@ index 306ee6a..b914619 100644
 +        ("privacy_mode_impl_virtual_display_tip", "Virtual display"),
 +        ("privacy_virtual_display_label", "Privacy mode (virtual display)"),
 +        ("privacy_overlay_unavailable", "Screen overlay is unavailable on the remote PC. Update the remote app or check available methods in Control Center."),
++        ("privacy_display_unchanged", "The display switch failed. The remote screen may still be visible. Check the display settings on the remote PC."),
 +        ("privacy_activation_failed", "Privacy mode could not start. Check the remote service, virtual display driver and display settings."),
          ("idd_not_support_under_win10_2004_tip", "Indirect display driver is not supported. Windows 10, version 2004 or newer is required."),
          ("input_source_1_tip", "Input source 1"),
          ("input_source_2_tip", "Input source 2"),
 diff --git a/src/lang/ja.rs b/src/lang/ja.rs
-index 481baa4..1965061 100644
+index 481baa4..1a2d710 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -755,8 +755,11 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -755,8 +755,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("True color (4:4:4)", "True Color (4:4:4)"),
          ("Enable blocking user input", "ユーザー入力のブロックを有効化する"),
          ("id_input_tip", "ID、IPアドレス、またはドメインとポート番号(<ドメイン>:<ポート>)を使用できます。\n他のサーバーのデバイスにアクセスしたい場合は、サーバーアドレス(<id>@<サーバーアドレス>?key=<キーの値>)を追加してください。 \n(例: 9123456234@192.168.16.1:21117?key=5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=)\nパブリックサーバーのデバイスに接続したい場合は、「<id>@public」のように入力してください。パブリックサーバーの場合、キーは不要です。\n\n初回接続で中継接続を行いたい場合は、「9123456234/r」のように末尾に「/r」を付けてください。"),
@@ -808,6 +902,7 @@ index 481baa4..1965061 100644
 +        ("privacy_mode_impl_virtual_display_tip", "仮想ディスプレイ"),
 +        ("privacy_virtual_display_label", "プライバシーモード（仮想ディスプレイ）"),
 +        ("privacy_overlay_unavailable", "接続先で画面マスクを利用できません。接続先を更新するか、コントロールセンターで利用可能な方式を確認してください。"),
++        ("privacy_display_unchanged", "画面を切り替えられませんでした。接続先の画面が見えている可能性があります。接続先のディスプレイ設定を確認してください。"),
 +        ("privacy_activation_failed", "接続先のサービス、仮想ディスプレイドライバー、画面設定を確認してください。"),
          ("Enter privacy mode", "プライバシーモードを起動"),
          ("Exit privacy mode", "プライバシーモードを終了"),

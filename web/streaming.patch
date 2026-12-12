@@ -1,0 +1,96 @@
+diff --git a/core/src/session/connect.ts b/core/src/session/connect.ts
+index 884cca8..a2eef60 100644
+--- a/core/src/session/connect.ts
++++ b/core/src/session/connect.ts
+@@ -30,6 +30,7 @@ export interface ConnectSessionOptions
+       | "myId"
+       | "myName"
+       | "myPlatform"
++      | "videoAckRequired"
+       | "version"
+       | "option"
+       | "fileTransfer"
+@@ -131,6 +132,7 @@ export async function connectSession(
+     myId: opts.myId,
+     myName: opts.myName,
+     myPlatform: opts.myPlatform,
++    videoAckRequired: opts.videoAckRequired,
+     version: opts.version,
+     option: opts.option,
+     fileTransfer: opts.fileTransfer,
+diff --git a/core/src/video/pipeline.ts b/core/src/video/pipeline.ts
+index 8ff2a83..c80bc8a 100644
+--- a/core/src/video/pipeline.ts
++++ b/core/src/video/pipeline.ts
+@@ -36,6 +36,7 @@ export interface VideoPipelineOptions {
+   onResize?: (width: number, height: number) => void;
+   /** Default 1000. */
+   statsIntervalMs?: number;
++  measureLuma?: boolean;
+   /** Default 250. */
+   ackTimeoutMs?: number;
+   /** From probeDecoders(). Without it: the default codec strings, no hardware hint. */
+@@ -296,7 +297,7 @@ export class VideoPipeline implements VideoSink {
+       decodeMs: this.intervalDecoded
+         ? this.intervalDecodeMs / this.intervalDecoded
+         : 0,
+-      meanLuma: this.totals.rendered ? this.meanLuma() : -1,
++      meanLuma: this.opts.measureLuma !== false && this.totals.rendered ? this.meanLuma() : -1,
+     };
+     this.intervalStart = now;
+     this.intervalFrames = 0;
+diff --git a/core/src/video/stream.ts b/core/src/video/stream.ts
+index 3f7f42f..29cd1ca 100644
+--- a/core/src/video/stream.ts
++++ b/core/src/video/stream.ts
+@@ -69,7 +69,7 @@ export interface VideoStreamOptions {
+    * so at most one frame decodes while the peer encodes the next. "after-decode": when it is
+    * decoded, as the 1.2.5 reference does (adds our decode time to every frame's period).
+    */
+-  ackPolicy?: "pipelined" | "after-decode";
++  ackPolicy?: "pipelined" | "after-decode" | "streaming";
+   /** Time source, for tests. */
+   now?: () => number;
+ }
+@@ -126,7 +126,7 @@ export class VideoStream {
+   private closed = false;
+   private readonly now: () => number;
+   private readonly refreshIntervalMs: number;
+-  private readonly ackPolicy: "pipelined" | "after-decode";
++  private readonly ackPolicy: "pipelined" | "after-decode" | "streaming";
+   private readonly counts: VideoStreamStats = {
+     messages: 0,
+     chunks: 0,
+@@ -218,6 +218,12 @@ export class VideoStream {
+         this.counts.sinkErrors++;
+         this.requestKeyframe();
+       };
++      // With videoAckRequired=false, the live sink owns its bounded queue.
++      // Never build an unbounded promise chain behind a slow worker.
++      if (this.ackPolicy === "streaming") {
++        void sink.submit(chunks).catch(fail);
++        return;
++      }
+       const prev = this.opts.sinkFor
+         ? (this.chains.get(sink) ?? Promise.resolve())
+         : this.chain;
+@@ -297,6 +303,7 @@ export class VideoStream {
+   }
+
+   private ack(): void {
++    if (this.ackPolicy === "streaming") return;
+     this.counts.acks++;
+     this.sendMisc({ case: "videoReceived", value: true });
+   }
+diff --git a/core/src/video/worker.ts b/core/src/video/worker.ts
+index 2542384..00f3d59 100644
+--- a/core/src/video/worker.ts
++++ b/core/src/video/worker.ts
+@@ -19,6 +19,7 @@ scope.onmessage = (e) => {
+       try {
+         pipeline = new VideoPipeline({
+           canvas: req.canvas,
++          measureLuma: false,
+           statsIntervalMs: req.statsIntervalMs,
+           decoders: req.decoders,
+           onStats: (stats) => post({ type: "stats", stats }),

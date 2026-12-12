@@ -9,6 +9,7 @@
 - 新设备使用 9 位设备码，旧设备请完整输入原号码。支持临时验证码、自定义验证码或手动确认。被控端要求两步验证时请使用 Windows 客户端。
 - 支持公共中继线路与自定义 WSS 网关一键切换，本地记住最近连接设备。
 - 完整远程会话工具栏：多屏切换、画质/帧率预设、自适应/1:1 缩放、远程音频、常用组合键、双向剪贴板、画面截屏与全屏模式。
+- 帧率选项是上限。网页端从 30 FPS 起步，根据解码积压和网络往返时间自动调整。经中继连接时，实际延迟也受中继位置和双方网络影响。
 - 界面支持简体中文 / 日本語 / English 三语切换。
 
 ## 本地构建
@@ -17,4 +18,4 @@
 bash web/build.sh --public-demo
 ```
 
-需要 Git、Node.js 22+ 与 npm。核心传输与解码复用 [Ferry](https://github.com/notryanfraser/ferry/tree/9aebdd25a1ce13be576b23e9e1095c2aad802ecb/core)，并通过 [`approval.patch`](approval.patch) 支持被控端人工确认连接。
+需要 Git、Node.js 22+ 与 npm。核心传输与解码复用 [Ferry](https://github.com/notryanfraser/ferry/tree/9aebdd25a1ce13be576b23e9e1095c2aad802ecb/core)，并通过 [`approval.patch`](approval.patch) 支持被控端人工确认连接。[视频传输补丁](streaming.patch) 取消逐帧网络回执，[解码队列](latency.mjs) 在积压时从新的关键帧恢复。构建时会运行本地加密回环测试。
