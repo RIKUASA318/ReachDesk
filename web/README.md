@@ -1,10 +1,12 @@
 # YoriDesk 网页控制端
 
-免登录浏览器远程桌面客户端，自动随官网部署至 [https://rikuasa318.github.io/YoriDesk/web-demo/](https://rikuasa318.github.io/YoriDesk/web-demo/)。
+浏览器远程桌面客户端，自动随官网部署至 [https://rikuasa318.github.io/YoriDesk/web-demo/](https://rikuasa318.github.io/YoriDesk/web-demo/)。
 
 ## 主要功能
 
-- 打开页面即可直接输入设备码发起连接（支持临时验证码、自定义验证码或手动确认），无需账号登录。
+- 公共线路使用 RustDesk 登录。在 GitHub、Google 或 Microsoft 授权后返回本页，再输入对方设备码。若浏览器拦截弹窗，点击「打开授权页」。
+- 登录凭据仅保存在当前页面内存，退出、切换到自建线路或关闭页面时清除。自建线路不接收公共账号凭据。
+- 新设备使用 9 位设备码，旧设备请完整输入原号码。支持临时验证码、自定义验证码或手动确认。被控端要求两步验证时请使用 Windows 客户端。
 - 支持公共中继线路与自定义 WSS 网关一键切换，本地记住最近连接设备。
 - 完整远程会话工具栏：多屏切换、画质/帧率预设、自适应/1:1 缩放、远程音频、常用组合键、双向剪贴板、画面截屏与全屏模式。
 - 界面支持简体中文 / 日本語 / English 三语切换。

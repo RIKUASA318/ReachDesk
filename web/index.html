@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>网页控制 · YoriDesk</title>
   <link rel="icon" href="reach.png">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="control.js"></script>
+  <link rel="stylesheet" href="style.css?v=@VERSION@">
+  <script type="module" src="control.js?v=@VERSION@"></script>
 </head>
 <body>
   <header class="topbar">
@@ -43,10 +43,10 @@
           <div class="field">
             <div class="field-label-row">
               <label for="device" data-i18n="deviceLabel">对方设备码</label>
-              <span class="field-hint" data-i18n="deviceHint">6–16 位数字</span>
+              <span class="field-hint" data-i18n="deviceHint">9 位数字，兼容旧码</span>
             </div>
             <div class="input-wrap">
-              <input id="device" type="text" required inputmode="numeric" autocomplete="off" maxlength="20" pattern="[0-9 ]{6,20}" placeholder="000 000 000">
+              <input id="device" type="text" required inputmode="numeric" autocomplete="off" maxlength="21" pattern="[0-9 ]{6,21}" placeholder="000 000 000">
               <button type="button" id="clear-device" class="input-action" title="清空" hidden aria-label="Clear">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
               </button>

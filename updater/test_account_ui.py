@@ -1,5 +1,6 @@
 """Check YoriDesk account entry and host availability on a disposable Windows install."""
 import os
+import re
 import time
 
 from pywinauto.timings import wait_until
@@ -42,6 +43,28 @@ if source > 80:
     assert left.left < middle.left < right.left, (left, middle, right)
     assert max(r.top for r in (left, middle, right)) < min(r.bottom for r in (left, middle, right)), (left, middle, right)
     print("Verified horizontal device ID, verification method and sharing controls.", left, middle, right)
+
+if source >= 83:
+    # This suite runs only on a disposable Windows VM. Inspect the copied
+    # number without printing it or the temporary access code to the CI log.
+    import win32clipboard
+    import win32con
+
+    def copied_nine_digits():
+        try:
+            win32clipboard.OpenClipboard()
+            try:
+                number = win32clipboard.GetClipboardData(win32con.CF_UNICODETEXT)
+                return bool(re.fullmatch(r"[1-9][0-9]{8}", number))
+            finally:
+                win32clipboard.CloseClipboard()
+        except Exception:
+            return False
+
+    wait_until(15, .25, device.is_enabled)
+    device.click_input()
+    wait_until(8, .25, copied_nine_digits)
+    print("Verified a nine-digit ID copied from a fresh Windows installation.")
 
 window = open_general()
 assert not any(node.window_text().strip() in ("Account", "账户") for node in window.descendants())

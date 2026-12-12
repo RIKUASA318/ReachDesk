@@ -192,7 +192,7 @@ def render_releases_html(releases: list[dict]) -> str:
       </ul>
       <p class="toc-note" data-i18n-html="rel.upgradeNote">
         <strong>如何升级客户端</strong><br>
-        1.6.3 及以上版本可在「设置 → 关于」点击「检查更新」。<br>
+        1.7.0 及以上版本可在「设置 → 关于」点击「检查更新」。<br>
         <a href="guide.html#update">查看升级说明 →</a>
       </p>
     </aside>

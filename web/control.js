@@ -1,4 +1,4 @@
-// YoriDesk Web Controller — login-free direct connection & full remote session controls.
+// YoriDesk Web Controller — public sign-in & full remote session controls.
 // Protocol, input mapping, audio, clipboard and video decoding use the Ferry core (AGPL-3.0).
 import {
   AudioPlayer,
@@ -15,13 +15,14 @@ import {
   textClipboardMessage,
   videoLoginOption,
 } from 'ferry-core';
+import { beginLogin, queryLogin, endLogin, needsPublicLogin } from './account.mjs';
+import { formatDeviceId, pastedDeviceId } from './device.mjs';
 
 const PUBLIC_ID_SERVER = 'rs-ny.rustdesk.com';
 const PUBLIC_SERVER_KEY = 'OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=';
 const LANG_KEY = 'yoridesk-lang';
 const RECENT_KEY = 'yoridesk-web-recent';
 const SERVER_KEY = 'yoridesk-web-server';
-const CLIENT_VERSION = '1.8.1';
 
 const isPublicDemo = document.documentElement.hasAttribute('data-public-demo');
 const get = id => document.getElementById(id);
@@ -32,10 +33,10 @@ const I18N = {
     brand: 'Yori 远程',
     badge: '网页控制',
     title: '连接远程电脑',
-    subtitle: '无需登录账号，直接输入对方 YoriDesk 的设备码即可发起端到端加密协助。',
+    subtitle: '输入对方在「开始协助」页面显示的完整设备码。',
     subtitleSelf: '在对方电脑的 YoriDesk 中打开「开始协助」，输入本机设备码即可发起端到端加密协助。',
     deviceLabel: '对方设备码',
-    deviceHint: '6–16 位数字',
+    deviceHint: '9 位数字，兼容旧码',
     passwordLabel: '验证码（可选）',
     passwordHint: '留空将请求对方允许',
     passwordPlaceholder: '留空表示请求对方手动允许',
@@ -48,14 +49,14 @@ const I18N = {
     modeCustom: '自建 WSS 服务器',
     pillPublic: '公共线路',
     pillCustom: '自建线路',
-    publicNote: '直连公共中继节点（rs-ny.rustdesk.com），无需登录 GitHub 账号；若需长期稳定私有线路，可切换为自建 WSS 网关。',
+    publicNote: '公共线路由 RustDesk 提供，登录仅在当前页面有效。使用自建线路时，双方需接入同一服务器。',
     customGatewayLabel: 'WSS 网关地址',
     customKeyLabel: '服务器公钥（Ed25519 Key）',
     saveServer: '保存服务器配置',
     savedServer: '已保存自建服务器配置',
     invalidGateway: '请输入有效的 https:// 网关地址',
     invalidKey: '服务器公钥应为 44 位 Base64（以 = 结尾）',
-    idlePublic: '输入对方设备码即可直接发起连接。',
+    idlePublic: '请确认对方已打开 YoriDesk 并允许远程协助。',
     idleSelf: '被控电脑需先接入 YoriDesk 网页控制服务。',
     cancelRequest: '取消请求',
     disconnect: '断开连接',
@@ -90,7 +91,7 @@ const I18N = {
     capHttpsWarn: '非 HTTPS 环境（仅 localhost 可用）',
     capVideoOk: 'WebCodecs 硬件视频解码已就绪',
     capVideoWarn: '浏览器不支持 WebCodecs 视频解码',
-    capNoLogin: '免登录直连 · 端到端加密',
+    capEncryption: '端到端加密',
     errInvalidId: '请输入完整的数字设备码（6–16 位）。',
     errNoVideo: '请使用支持视频解码的桌面浏览器（Chrome / Edge），并通过 HTTPS 打开网页。',
     statusRequesting: '正在请求连接…',
@@ -104,7 +105,20 @@ const I18N = {
     errOffline: '对方设备不在线或设备码不存在，请确认对方已打开 YoriDesk。',
     errRejected: '对方拒绝了本次连接请求，或验证码不正确。',
     errTimeout: '连接超时，请检查双方网络后重试。',
-    errPublicAuth: '公共中继节点当前限制了匿名网页接入。你可以在上方「连接线路与自建服务器」配置私有 WSS 网关，或直接使用 YoriDesk Windows 客户端连接。',
+    errPublicAuth: '公共服务器要求重新登录。请在上方选择登录方式，授权后再连接。',
+    signInFirst: '请先登录公共线路',
+    accountTitle: 'RustDesk 公共线路',
+    accountReady: '连接前，请选择一种方式登录。登录仅在本页有效。',
+    accountStarting: '正在获取授权链接…',
+    accountWaiting: '请在新窗口完成授权，然后返回本页。',
+    accountSuccess: '已登录，仍需对方允许或提供验证码。',
+    accountFailed: '登录未完成。请重试或换一种登录方式。若账号需要额外验证，请使用 Windows 客户端。',
+    accountExpired: '授权已超时，请重新登录。',
+    authLink: '打开授权页',
+    cancelLogin: '取消登录',
+    signOut: '退出登录',
+    errWrongCode: '验证码不正确，请核对后重试。',
+    errTwoFactor: '这台电脑要求两步验证，请改用 Windows 客户端连接。',
     toastClipCopied: '已复制到本机剪贴板',
     toastClipSent: '已发送到远端剪贴板',
     toastClipEmpty: '请输入要发送的文字',
@@ -118,10 +132,10 @@ const I18N = {
     brand: 'YoriDesk',
     badge: 'Web 操作',
     title: 'リモート PC に接続',
-    subtitle: 'アカウントログイン不要。相手の YoriDesk デバイス ID を入力するだけで暗号化接続を開始できます。',
+    subtitle: '相手のサポート画面に表示されるデバイス ID をすべて入力してください。',
     subtitleSelf: '相手 PC の YoriDesk で「サポートを開始」を開き、デバイス ID を入力してください。',
     deviceLabel: '相手のデバイス ID',
-    deviceHint: '6〜16 桁の数字',
+    deviceHint: '9 桁、従来の ID も有効',
     passwordLabel: '認証コード（任意）',
     passwordHint: '空欄の場合は相手側で「許可」を押します',
     passwordPlaceholder: '空欄で相手側の承認をリクエスト',
@@ -134,14 +148,14 @@ const I18N = {
     modeCustom: '独自 WSS サーバー',
     pillPublic: '公開回線',
     pillCustom: '独自回線',
-    publicNote: '公開中継ノード（rs-ny.rustdesk.com）に直接接続します。GitHub ログインは不要です。安定した専用運用には独自 WSS ゲートウェイをご利用ください。',
+    publicNote: '公開サーバーは RustDesk が提供し、ログインはこのページでのみ有効です。独自サーバーの場合は両方の端末で同じサーバーを使ってください。',
     customGatewayLabel: 'WSS ゲートウェイ URL',
     customKeyLabel: 'サーバー公開鍵（Ed25519 Key）',
     saveServer: 'サーバー設定を保存',
     savedServer: '独自サーバー設定を保存しました',
     invalidGateway: '有効な https:// URL を入力してください',
     invalidKey: '公開鍵は 44 文字の Base64（末尾 =）で入力してください',
-    idlePublic: '相手のデバイス ID を入力して接続を開始してください。',
+    idlePublic: '相手側で YoriDesk を開き、リモート操作を許可してください。',
     idleSelf: '接続先 PC は YoriDesk Web サービスに接続している必要があります。',
     cancelRequest: 'リクエストをキャンセル',
     disconnect: '切断',
@@ -176,7 +190,7 @@ const I18N = {
     capHttpsWarn: '非 HTTPS 環境（localhost のみ動作）',
     capVideoOk: 'WebCodecs 動画デコード対応',
     capVideoWarn: 'WebCodecs 非対応ブラウザ',
-    capNoLogin: 'ログイン不要 · E2E 暗号化',
+    capEncryption: 'エンドツーエンド暗号化',
     errInvalidId: '6〜16 桁の数字デバイス ID を入力してください。',
     errNoVideo: 'WebCodecs 対応のデスクトップブラウザ（Chrome / Edge）で HTTPS 経由で開いてください。',
     statusRequesting: '接続をリクエストしています…',
@@ -190,7 +204,20 @@ const I18N = {
     errOffline: '対象デバイスがオフラインか、ID が存在しません。',
     errRejected: '相手側で拒否されたか、パスワードが一致しません。',
     errTimeout: '接続がタイムアウトしました。ネットワークを確認して再試行してください。',
-    errPublicAuth: '公開中継ノードが匿名 Web 接続を一時制限しています。上の「独自 WSS サーバー」を設定するか、YoriDesk Windows アプリをご利用ください。',
+    errPublicAuth: '公開サーバーへの再ログインが必要です。上で認証してから再接続してください。',
+    signInFirst: '先にログインしてください',
+    accountTitle: 'RustDesk 公開サーバー',
+    accountReady: '接続前にログインしてください。このページでのみ有効です。',
+    accountStarting: '認証リンクを取得中…',
+    accountWaiting: '新しいウィンドウで認証し、このページに戻ってください。',
+    accountSuccess: 'ログイン済み。接続には相手の承認または確認コードが必要です。',
+    accountFailed: 'ログインできません。再試行するか、別の方法をお試しください。追加認証には Windows 版をご利用ください。',
+    accountExpired: '認証がタイムアウトしました。もう一度ログインしてください。',
+    authLink: '認証ページを開く',
+    cancelLogin: 'キャンセル',
+    signOut: 'ログアウト',
+    errWrongCode: '確認コードが一致しません。',
+    errTwoFactor: 'この PC は二段階認証が必要です。Windows 版を使ってください。',
     toastClipCopied: 'クリップボードにコピーしました',
     toastClipSent: 'リモート側へ送信しました',
     toastClipEmpty: '送信するテキストを入力してください',
@@ -204,10 +231,10 @@ const I18N = {
     brand: 'YoriDesk',
     badge: 'Web Control',
     title: 'Connect to Remote PC',
-    subtitle: 'No account login required. Enter the host YoriDesk Device ID to start an end-to-end encrypted session.',
+    subtitle: 'Enter the full device ID shown on the remote PC.',
     subtitleSelf: 'Open Start Assistance in YoriDesk on the remote PC and enter its Device ID below.',
     deviceLabel: 'Partner Device ID',
-    deviceHint: '6–16 digits',
+    deviceHint: '9 digits or legacy ID',
     passwordLabel: 'Verification code (optional)',
     passwordHint: 'Leave blank to request on-screen approval',
     passwordPlaceholder: 'Leave empty for host approval prompt',
@@ -220,14 +247,14 @@ const I18N = {
     modeCustom: 'Self-Hosted WSS',
     pillPublic: 'Public Line',
     pillCustom: 'Custom WSS',
-    publicNote: 'Connects directly through the public relay (rs-ny.rustdesk.com) with no GitHub login. Switch to a self-hosted WSS gateway for private production use.',
+    publicNote: 'RustDesk provides the public service. Sign-in lasts only for this page. For self-hosting, connect both devices to the same server.',
     customGatewayLabel: 'WSS Gateway Origin',
     customKeyLabel: 'Server Public Key (Ed25519)',
     saveServer: 'Save Server Settings',
     savedServer: 'Custom server saved',
     invalidGateway: 'Enter a valid https:// gateway URL',
     invalidKey: 'Public key must be 44-char Base64 ending with =',
-    idlePublic: 'Enter a Device ID to connect directly without signing in.',
+    idlePublic: 'Make sure the host has opened YoriDesk and enabled remote assistance.',
     idleSelf: 'The host PC must be connected to your YoriDesk web service.',
     cancelRequest: 'Cancel Request',
     disconnect: 'Disconnect',
@@ -262,7 +289,7 @@ const I18N = {
     capHttpsWarn: 'Non-HTTPS context (localhost only)',
     capVideoOk: 'WebCodecs hardware video ready',
     capVideoWarn: 'WebCodecs VideoDecoder unsupported',
-    capNoLogin: 'No login required · E2E encrypted',
+    capEncryption: 'End-to-end encryption',
     errInvalidId: 'Please enter a valid 6–16 digit Device ID.',
     errNoVideo: 'Please open this page over HTTPS in a desktop browser supporting WebCodecs (Chrome / Edge).',
     statusRequesting: 'Requesting connection…',
@@ -276,7 +303,20 @@ const I18N = {
     errOffline: 'Target device is offline or the ID does not exist.',
     errRejected: 'Connection was declined by the host or password was rejected.',
     errTimeout: 'Connection timed out. Check both networks and try again.',
-    errPublicAuth: 'The public relay temporarily restricted anonymous web sessions. Configure your own self-hosted WSS gateway above or use the YoriDesk Windows app.',
+    errPublicAuth: 'Sign in to the public service above and try connecting again.',
+    signInFirst: 'Sign in to connect',
+    accountTitle: 'RustDesk public service',
+    accountReady: 'Sign in before connecting. You stay signed in only on this page.',
+    accountStarting: 'Requesting a sign-in link…',
+    accountWaiting: 'Finish signing in in the new window, then return here.',
+    accountSuccess: 'Signed in. The host must still approve or provide a code.',
+    accountFailed: 'Could not sign in. Retry or choose another provider. For extra verification, use the Windows app.',
+    accountExpired: 'Sign-in timed out. Please try again.',
+    authLink: 'Open sign-in page',
+    cancelLogin: 'Cancel sign-in',
+    signOut: 'Sign out',
+    errWrongCode: 'Incorrect verification code. Check the code and try again.',
+    errTwoFactor: 'This PC requires two-factor authentication. Use the Windows app.',
     toastClipCopied: 'Copied to local clipboard',
     toastClipSent: 'Sent to remote clipboard',
     toastClipEmpty: 'Enter text to send first',
@@ -301,15 +341,6 @@ function detectLang() {
 
 let lang = detectLang();
 const t = key => (I18N[lang] && I18N[lang][key]) || I18N['zh-cn'][key] || key;
-
-function formatDeviceId(raw) {
-  const digits = String(raw || '').replace(/\D/g, '').slice(0, 16);
-  if (!digits) return '';
-  if (digits.length <= 3) return digits;
-  const parts = [];
-  for (let i = 0; i < digits.length; i += 3) parts.push(digits.slice(i, i + 3));
-  return parts.join(' ');
-}
 
 let current;
 let qualitySetting = { quality: 'balanced', fps: 60 };
@@ -355,7 +386,104 @@ function loadServerPrefs() {
 
 let serverPrefs = loadServerPrefs();
 
+// No account token in persistent storage, a URL, a relay request or a custom endpoint.
+let account;
+let pendingLogin;
+let accountMessage = 'accountReady';
+const onPublicRoute = () => isPublicDemo && serverPrefs.mode === 'public';
+
+function renderAccount() {
+  if (!isPublicDemo) return;
+  const visible = onPublicRoute();
+  get('account').hidden = !visible;
+  get('account-status').textContent = t(accountMessage);
+  get('account-status').className = account ? 'success' :
+    ['accountFailed', 'accountExpired', 'errPublicAuth'].includes(accountMessage) ? 'error' : '';
+  get('providers').hidden = !!(account || pendingLogin);
+  get('cancel-login').hidden = !pendingLogin;
+  get('sign-out').hidden = !account;
+  const link = get('authorize');
+  link.hidden = !pendingLogin?.url;
+  if (pendingLogin?.url) link.href = pendingLogin.url;
+  else link.removeAttribute('href');
+  if (!current) {
+    get('start').disabled = !!pendingLogin;
+    get('start').formNoValidate = visible && !account;
+    get('start').textContent = t(visible && !account ? 'signInFirst' : 'connectBtn');
+  }
+}
+
+function resetAccount(message = 'accountReady') {
+  pendingLogin?.controller.abort();
+  pendingLogin = undefined;
+  if (account) endLogin(account).catch(() => {});
+  account = undefined;
+  accountMessage = message;
+  passwordInput.value = '';
+  passwordInput.type = 'password';
+  renderAccount();
+}
+
+async function signIn(provider) {
+  if (!onPublicRoute() || pendingLogin || current || account) return;
+  const attempt = { controller: new AbortController() };
+  const { signal } = attempt.controller;
+  pendingLogin = attempt;
+  accountMessage = 'accountStarting';
+  setStatus(t('idlePublic'));
+  renderAccount();
+  // Open synchronously for browsers that block popups after an await.
+  // A regular link remains available even when popups are blocked.
+  let popup;
+  try {
+    popup = window.open('about:blank', '_blank');
+    if (popup) popup.opener = null;
+  } catch { popup = null; }
+  const timeout = setTimeout(() => {
+    if (pendingLogin === attempt) resetAccount('accountExpired');
+  }, 180000);
+  try {
+    const challenge = await beginLogin(provider, signal);
+    signal.throwIfAborted();
+    attempt.url = challenge.url;
+    accountMessage = 'accountWaiting';
+    renderAccount();
+    try { popup?.location.replace(challenge.url); } catch { /* use the link */ }
+    while (!signal.aborted) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      signal.throwIfAborted();
+      const identity = await queryLogin(challenge, signal);
+      signal.throwIfAborted();
+      if (!identity) continue;
+      account = identity;
+      pendingLogin = undefined;
+      accountMessage = 'accountSuccess';
+      renderAccount();
+      (deviceInput.value ? passwordInput : deviceInput).focus();
+      return;
+    }
+  } catch {
+    if (pendingLogin === attempt) resetAccount('accountFailed');
+  } finally {
+    clearTimeout(timeout);
+    if (!attempt.url) popup?.close();
+  }
+}
+
+if (isPublicDemo) {
+  for (const button of document.querySelectorAll('[data-provider]')) {
+    button.onclick = () => signIn(button.dataset.provider);
+  }
+  get('cancel-login').onclick = () => resetAccount();
+  get('sign-out').onclick = () => resetAccount();
+}
+
 function saveServerPrefs(next) {
+  if (current) return;
+  if (next.mode !== serverPrefs.mode) {
+    resetAccount();
+    setStatus(t(next.mode === 'public' ? 'idlePublic' : 'idleSelf'));
+  }
   serverPrefs = next;
   try { localStorage.setItem(SERVER_KEY, JSON.stringify(serverPrefs)); } catch { /* ignore */ }
   renderServerPanel();
@@ -363,6 +491,7 @@ function saveServerPrefs(next) {
 
 function renderServerPanel() {
   if (!isPublicDemo || !get('server-panel')) return;
+  renderAccount();
   const custom = serverPrefs.mode === 'custom';
   get('mode-public').classList.toggle('active', !custom);
   get('mode-custom').classList.toggle('active', custom);
@@ -420,7 +549,7 @@ function renderCapabilities() {
   const items = [
     { ok: window.isSecureContext, text: window.isSecureContext ? t('capHttpsOk') : t('capHttpsWarn') },
     { ok: typeof window.VideoDecoder === 'function', text: typeof window.VideoDecoder === 'function' ? t('capVideoOk') : t('capVideoWarn') },
-    { ok: true, text: t('capNoLogin') },
+    { ok: true, text: t('capEncryption') },
   ];
   strip.replaceChildren();
   for (const item of items) {
@@ -451,7 +580,7 @@ function applyLanguage(next) {
     btn.classList.toggle('active', btn.getAttribute('data-set-lang') === lang);
   });
   if (!current) {
-    setStatus(isPublicDemo ? t('idlePublic') : t('idleSelf'), 'idle');
+    setStatus(onPublicRoute() ? t('idlePublic') : t('idleSelf'), 'idle');
     endBtn.textContent = t('cancelRequest');
   } else if (current.session) {
     endBtn.textContent = t('disconnect');
@@ -500,6 +629,8 @@ function buildCustomConnection(gatewayOrigin, publicKey) {
 function buildPublicConnection() {
   return {
     idServer: PUBLIC_ID_SERVER,
+    myId: account.id,
+    token: account.token,
     serverKey: PUBLIC_SERVER_KEY,
     endpoint(url) {
       const addr = new URL(url);
@@ -534,13 +665,12 @@ function formatErrorMessage(error) {
   if (code === 'ID_NOT_EXIST' || code === 'OFFLINE' || lower.includes('offline') || lower.includes('does not exist')) {
     return t('errOffline');
   }
-  if (lower.includes('not allowed') || lower.includes('login') || lower.includes('unauthorized')) {
-    return isPublicDemo ? t('errPublicAuth') : raw;
-  }
-  if (code === 'WRONG_PASSWORD' || code === 'REJECTED' || lower.includes('rejected') || lower.includes('denied') || lower.includes('password')) {
+  if (code === 'WRONG_PASSWORD') return t('errWrongCode');
+  if (code === 'TWO_FACTOR_REQUIRED' || code === 'WRONG_TWO_FACTOR') return t('errTwoFactor');
+  if (['NOT_ALLOWED', 'REJECTED', 'PASSWORD_REQUIRED', 'REFUSED'].includes(code)) {
     return t('errRejected');
   }
-  if (code === 'TIMEOUT' || lower.includes('timeout')) {
+  if (['TIMEOUT', 'CONNECT_TIMEOUT', 'NO_PASSWORD_ACCESS'].includes(code) || lower.includes('timeout')) {
     return t('errTimeout');
   }
   return raw || t('errTimeout');
@@ -580,6 +710,7 @@ function updateFitButton() {
 function updateAudioButton() {
   const btn = get('audio-btn');
   if (!btn) return;
+  btn.disabled = Boolean(current?.audioUnavailable);
   const muted = Boolean(current?.muted);
   btn.textContent = muted ? t('tbAudioOff') : t('tbAudioOn');
   btn.classList.toggle('active', !muted && Boolean(current?.session));
@@ -669,6 +800,11 @@ function finish(run, message, tone = 'idle') {
   if (passwordInput) passwordInput.disabled = false;
   get('start').disabled = false;
   get('start').textContent = t('connectBtn');
+  if (isPublicDemo) {
+    get('server-panel').inert = false;
+    get('account').inert = false;
+    renderAccount();
+  }
   dockEndButton(false);
   setStatus(message, tone);
   const clipRemote = get('clip-remote');
@@ -679,7 +815,10 @@ function finish(run, message, tone = 'idle') {
 
 /* Wire static UI events */
 endBtn.onclick = () => current && finish(current, t('statusEnded'), 'idle');
-window.addEventListener('pagehide', () => current && finish(current, t('statusEnded'), 'idle'));
+window.addEventListener('pagehide', () => {
+  if (current) finish(current, t('statusEnded'), 'idle');
+  resetAccount();
+});
 
 document.querySelectorAll('.lang-btn').forEach(btn => {
   btn.onclick = () => applyLanguage(btn.getAttribute('data-set-lang'));
@@ -697,7 +836,8 @@ deviceInput.addEventListener('paste', event => {
   const text = event.clipboardData?.getData('text');
   if (!text) return;
   event.preventDefault();
-  deviceInput.value = formatDeviceId(text);
+  deviceInput.value = pastedDeviceId(text);
+  if (!deviceInput.value) setStatus(t('errInvalidId'), 'error');
   updateClearButton();
 });
 
@@ -898,7 +1038,13 @@ document.addEventListener('click', closePopovers);
 /* Main connection handler */
 form.onsubmit = async event => {
   event.preventDefault();
-  if (current) return;
+  if (current || pendingLogin) return;
+  if (onPublicRoute() && !account) {
+    get('account-status').className = 'error';
+    get('account').scrollIntoView({ block: 'center' });
+    get('providers').querySelector('button').focus();
+    return;
+  }
   const peerId = deviceInput.value.replace(/\s+/g, '');
   const password = passwordInput ? passwordInput.value.trim() : '';
   if (!/^\d{6,16}$/.test(peerId)) {
@@ -911,6 +1057,7 @@ form.onsubmit = async event => {
   }
 
   const run = {
+    publicRoute: onPublicRoute(),
     peerId,
     sockets: new Set(),
     muted: false,
@@ -918,6 +1065,10 @@ form.onsubmit = async event => {
     videoStats: null,
   };
   current = run;
+  if (isPublicDemo) {
+    get('server-panel').inert = true;
+    get('account').inert = true;
+  }
   deviceInput.disabled = true;
   if (passwordInput) {
     passwordInput.disabled = true;
@@ -933,9 +1084,15 @@ form.onsubmit = async event => {
   // Create AudioPlayer inside the click gesture so browsers allow playback.
   let audioPlayer;
   try {
-    audioPlayer = new AudioPlayer();
+    audioPlayer = new AudioPlayer({
+      onUnavailable() {
+        if (current !== run) return;
+        run.muted = run.audioUnavailable = true;
+        updateAudioButton();
+      },
+    });
   } catch {
-    audioPlayer = undefined;
+    run.muted = run.audioUnavailable = true;
   }
 
   try {
@@ -946,6 +1103,10 @@ form.onsubmit = async event => {
     }
 
     const decoders = await probeDecoders().catch(() => ({}));
+    if (current !== run) {
+      audioPlayer?.close?.();
+      return;
+    }
     const able = { h264: Boolean(decoders.h264), h265: Boolean(decoders.h265) };
     let decodeStrikes = 0;
     let lastSeen = { decodeErrors: 0, rendered: 0 };
@@ -1024,7 +1185,8 @@ form.onsubmit = async event => {
       peerId,
       password,
       timeouts: password ? undefined : { loginMs: 180000 },
-      myId: crypto.randomUUID(),
+      myId: config.myId ?? crypto.randomUUID(),
+      token: config.token,
       myName: 'YoriDesk Web',
       myPlatform: 'Web',
       version: CLIENT_VERSION,
@@ -1097,7 +1259,14 @@ form.onsubmit = async event => {
     session.closed.then(() => finish(run, t('statusRemoteEnded'), 'idle'));
   } catch (error) {
     audioPlayer?.close?.();
-    finish(run, t('statusFailedPrefix') + formatErrorMessage(error), 'error');
+    if (current !== run) return;
+    if (run.publicRoute && needsPublicLogin(error)) {
+      resetAccount('errPublicAuth');
+      finish(run, t('errPublicAuth'), 'error');
+      get('providers').querySelector('button').focus();
+    } else {
+      finish(run, t('statusFailedPrefix') + formatErrorMessage(error), 'error');
+    }
   }
 };
 

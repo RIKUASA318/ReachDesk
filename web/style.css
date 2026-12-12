@@ -386,6 +386,46 @@ input:disabled {
   background: #c52a39;
 }
 
+#account {
+  margin: 0 0 1.3rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #f8f8ff;
+  font-size: 0.88rem;
+}
+
+.account-head, #providers {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#account .link-btn, #authorize {
+  color: var(--primary);
+  font-weight: 600;
+  font-size: inherit;
+}
+
+#account-status { margin: 0.25rem 0 0; color: var(--ink-muted); }
+#account-status.error { color: #b42333; }
+#account-status.success { color: #067d6c; }
+#providers { margin-top: 0.65rem; }
+#providers .btn {
+  flex: 1;
+  padding: 0.48rem 0.6rem;
+  background: var(--surface);
+  border-color: var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+#providers .btn:hover, #providers .btn:focus-visible {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
 /* Recent devices */
 .recent-wrap {
   margin-top: 1.2rem;

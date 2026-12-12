@@ -1,0 +1,41 @@
+diff --git a/core/src/audio/player.ts b/core/src/audio/player.ts
+index 55823fa..2c04f0d 100644
+--- a/core/src/audio/player.ts
++++ b/core/src/audio/player.ts
+@@ -69,6 +69,7 @@ export interface AudioPlayerOptions {
+    * blob: scripts; with it, script-src 'self' is enough.
+    */
+   workletUrl?: string;
++  onUnavailable?: () => void;
+ }
+
+ export class AudioPlayer implements AudioSink {
+@@ -168,14 +169,21 @@ export class AudioPlayer implements AudioSink {
+     this.node = undefined;
+     if (this.opts.workletUrl) {
+       this.ready = ctx.audioWorklet.addModule(this.opts.workletUrl);
+-      return;
++    } else {
++      const url = URL.createObjectURL(
++        new Blob([WORKLET_SOURCE], { type: "text/javascript" }),
++      );
++      this.ready = ctx.audioWorklet
++        .addModule(url)
++        .finally(() => URL.revokeObjectURL(url));
+     }
+-    const url = URL.createObjectURL(
+-      new Blob([WORKLET_SOURCE], { type: "text/javascript" }),
+-    );
+-    this.ready = ctx.audioWorklet
+-      .addModule(url)
+-      .finally(() => URL.revokeObjectURL(url));
++    // A refused connection can close the context before the first audio
++    // format arrives. Handle the rejection immediately, even without a node.
++    this.ready = this.ready.catch(() => {
++      if (this.ctx !== ctx || this.closed) return;
++      this.close();
++      this.opts.onUnavailable?.();
++    });
+   }
+
+   private startNode(format: AudioOutputFormat): void {

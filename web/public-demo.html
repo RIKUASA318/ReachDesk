@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <title>网页控制 · YoriDesk</title>
   <link rel="icon" href="reach.png">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="control.js"></script>
+  <link rel="stylesheet" href="style.css?v=@VERSION@">
+  <script type="module" src="control.js?v=@VERSION@"></script>
 </head>
 <body>
   <header class="topbar">
@@ -37,18 +37,33 @@
           </div>
           <div>
             <h1 data-i18n="title">连接远程电脑</h1>
-            <p data-i18n="subtitle">无需登录账号，直接输入对方 YoriDesk 的设备码即可发起端到端加密协助。</p>
+            <p data-i18n="subtitle">输入对方在「开始协助」页面显示的完整设备码。</p>
           </div>
         </div>
+
+        <section id="account" aria-labelledby="account-title" hidden>
+          <div class="account-head">
+            <strong id="account-title" data-i18n="accountTitle">RustDesk 公共线路</strong>
+            <button type="button" id="cancel-login" class="link-btn" data-i18n="cancelLogin" hidden>取消登录</button>
+            <button type="button" id="sign-out" class="link-btn" data-i18n="signOut" hidden>退出登录</button>
+          </div>
+          <p id="account-status" role="status"></p>
+          <a id="authorize" target="_blank" rel="noopener noreferrer" data-i18n="authLink" hidden>打开授权页</a>
+          <div id="providers">
+            <button type="button" class="btn btn-soft" data-provider="github">GitHub</button>
+            <button type="button" class="btn btn-soft" data-provider="google">Google</button>
+            <button type="button" class="btn btn-soft" data-provider="microsoft">Microsoft</button>
+          </div>
+        </section>
 
         <form id="connect-form">
           <div class="field">
             <div class="field-label-row">
               <label for="device" data-i18n="deviceLabel">对方设备码</label>
-              <span class="field-hint" data-i18n="deviceHint">6–16 位数字</span>
+              <span class="field-hint" data-i18n="deviceHint">9 位数字，兼容旧码</span>
             </div>
             <div class="input-wrap">
-              <input id="device" type="text" required inputmode="numeric" autocomplete="off" maxlength="20" pattern="[0-9 ]{6,20}" placeholder="000 000 000">
+              <input id="device" type="text" required inputmode="numeric" autocomplete="off" maxlength="21" pattern="[0-9 ]{6,21}" placeholder="000 000 000">
               <button type="button" id="clear-device" class="input-action" title="清空" hidden aria-label="Clear">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
               </button>
@@ -91,7 +106,7 @@
               <button type="button" id="mode-public" class="mode-tab active" data-i18n="modePublic">默认公共线路</button>
               <button type="button" id="mode-custom" class="mode-tab" data-i18n="modeCustom">自建 WSS 服务器</button>
             </div>
-            <p id="server-public-note" class="server-note" data-i18n="publicNote">直连公共中继节点（rs-ny.rustdesk.com），无需登录 GitHub 账号；若需长期稳定私有线路，可切换为自建 WSS 网关。</p>
+            <p id="server-public-note" class="server-note" data-i18n="publicNote">公共线路由 RustDesk 提供，登录仅在当前页面有效。使用自建线路时，双方需接入同一服务器。</p>
             <div id="server-custom-fields" class="server-custom-fields" hidden>
               <div class="field">
                 <label for="custom-gateway" data-i18n="customGatewayLabel">WSS 网关地址</label>
@@ -113,7 +128,7 @@
       <div id="controls">
         <div class="status-wrap">
           <span class="status-dot" aria-hidden="true"></span>
-          <p id="status" role="status">输入对方设备码即可直接发起连接。</p>
+          <p id="status" role="status">请确认对方已打开 YoriDesk 并允许远程协助。</p>
         </div>
         <button type="button" id="end" class="btn btn-soft" hidden>取消请求</button>
       </div>

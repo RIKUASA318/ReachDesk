@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+node --test ./*.test.mjs
+version="$(tr -d '\r\n' < ../VERSION)"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 ref=9aebdd25a1ce13be576b23e9e1095c2aad802ecb
 mkdir -p .build dist
 if [ ! -d .build/ferry/.git ]; then
@@ -10,15 +13,17 @@ if [ ! -d .build/ferry/.git ]; then
 fi
 test "$(git -C .build/ferry rev-parse HEAD)" = "$ref"
 core=.build/ferry/core
-git -C .build/ferry restore core/src/session/login.ts
-git -C .build/ferry apply ../../approval.patch
+git -C .build/ferry restore core/src/session/login.ts core/src/audio/player.ts
+git -C .build/ferry apply ../../approval.patch ../../audio.patch
 npm ci --prefix "$core" --ignore-scripts --no-audit --no-fund
 esbuild="$core/node_modules/.bin/esbuild"
-"$esbuild" control.js --alias:ferry-core="./$core/src/index.ts" --bundle --format=esm --minify --legal-comments=linked --outfile=dist/control.js
+"$esbuild" control.js --define:CLIENT_VERSION=\"$version\" --alias:ferry-core="./$core/src/index.ts" --bundle --format=esm --minify --legal-comments=linked --outfile=dist/control.js
 "$esbuild" "$core/src/video/worker.ts" --bundle --format=esm --minify --legal-comments=linked --outfile=dist/video-worker.js
-cp index.html style.css dist/
+cp style.css dist/
 cp ../branding/ReachLink.png dist/reach.png
 cp .build/ferry/LICENSE dist/Ferry-LICENSE.txt
+template=index.html
 if [ "${1:-}" = "--public-demo" ]; then
-  cp public-demo.html dist/index.html
+  template=public-demo.html
 fi
+sed "s/@VERSION@/$version/g" "$template" >dist/index.html
