@@ -60,7 +60,7 @@ def verify_window_colors(window):
     # Sample well away from window borders, controls and selected navigation rows.
     header = image.crop((width // 3, 8, width // 2, 25))
     sidebar = image.crop((15, height // 2, 45, height * 2 // 3))
-    body = image.crop((width * 3 // 4, height * 2 // 3, width * 7 // 8, height * 3 // 4))
+    body = image.crop((width * 3 // 4, 64, width * 7 // 8, 110))
     def dominant(region):
         return max(region.getcolors(region.width * region.height))[1]
     shell = dominant(header)
