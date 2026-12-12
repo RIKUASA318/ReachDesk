@@ -93,11 +93,6 @@ if button is None:
 print("Tray button", button.rectangle(), pid)
 button.click_input(button="right")
 try:
-    time.sleep(.5)
-    win32gui.EnumWindows(lambda h, _: print("Popup", win32gui.GetClassName(h),
-        win32gui.GetWindowRect(h), win32process.GetWindowThreadProcessId(h)[1])
-        if win32gui.IsWindowVisible(h) and (win32gui.GetClassName(h) == "#32768"
-        or win32process.GetWindowThreadProcessId(h)[1] == pid) else None, None)
     popup = wait_window("#32768", pid=pid)
     time.sleep(.4)
     bounds = win32gui.GetWindowRect(popup)
@@ -105,7 +100,10 @@ try:
     image = ImageGrab.grab(bbox=bounds).convert("RGB")
     violet = sum(n for n, (r, g, b) in image.getcolors(w * h)
                  if b - r > 65 and b - g > 75)
-    print("Tray menu", w, h, "violet icon pixels", violet)
-    assert w >= 190 and h >= 210 and violet > 30
+    # Check that both the icons and the command text actually rendered.
+    labels = image.crop((w // 4, 0, w - 4, h))
+    ink = sum(n for n, rgb in labels.getcolors(w * h) if max(rgb) < 100)
+    print("Tray menu", w, h, "violet icon pixels", violet, "text pixels", ink)
+    assert w >= 190 and h >= 210 and violet > 30 and ink > 200
 finally:
     send_keys("{ESC}")

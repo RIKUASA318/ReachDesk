@@ -2,13 +2,12 @@ use crate::client::translate;
 use crate::platform::{wide_string, REACH_WINDOW_TITLE};
 use hbb_common::{anyhow::Context, ResultType};
 use std::{fs, process::Command, ptr::null_mut};
-use tray_icon::menu::{Icon, IconMenuItem, Menu, MenuId, PredefinedMenuItem};
+use tray_icon::menu::{ContextMenu, Menu, MenuId, MenuItem, PredefinedMenuItem};
 use winapi::um::winuser::*;
 
 // Draw on the native popup, keeping Windows keyboard navigation, dismissal,
-// accessibility labels and the original command IDs. The stock icon menu is
+// accessibility labels and the original command IDs. The stock text menu is
 // still usable in high contrast or if the window subclass cannot be installed.
-use tray_icon::menu::ContextMenu;
 use winapi::{
     shared::{minwindef::{LPARAM, LRESULT, UINT, WPARAM}, windef::{HDC, HMENU, HWND, RECT}},
     um::{
@@ -30,7 +29,10 @@ pub(super) fn style(hwnd: HWND, menu: &Menu) {
     // No borrowed Rust data crosses the callback boundary. The tray owns
     // the menu and its HWND for the lifetime of this subclass.
     unsafe {
-        SetWindowSubclass(hwnd, Some(menu_proc), 1, menu.hpopupmenu() as usize);
+        let popup = menu.hpopupmenu() as HMENU;
+        if SetWindowSubclass(hwnd, Some(menu_proc), 1, popup as usize) != 0 {
+            prepare_popup(popup);
+        }
     }
 }
 
@@ -73,16 +75,16 @@ unsafe extern "system" fn menu_proc(
 ) -> LRESULT {
     match msg {
         WM_INITMENUPOPUP if w == popup => prepare_popup(popup as HMENU),
-        WM_MEASUREITEM if w == 0 && l != 0 => {
+        WM_MEASUREITEM if l != 0 => {
             let item = &mut *(l as *mut MEASUREITEMSTRUCT);
-            if item.CtlType == ODT_MENU && GetMenuState(popup as HMENU, item.itemID, MF_BYCOMMAND) != u32::MAX {
-                let dpi = (item.itemData >> 8) as u32;
+            if item.CtlType == ODT_MENU {
+                let dpi = ((item.itemData >> 8) as u32).clamp(96, 768);
                 item.itemWidth = 190 * dpi / 96;
                 item.itemHeight = 42 * dpi / 96;
                 return 1;
             }
         }
-        WM_DRAWITEM if w == 0 && l != 0 => {
+        WM_DRAWITEM if l != 0 => {
             let item = &*(l as *const DRAWITEMSTRUCT);
             if item.CtlType == ODT_MENU && item.hwndItem as usize == popup {
                 if let Some(&(label, glyph)) = ROWS.get(item.itemData & 255) {
@@ -149,31 +151,23 @@ unsafe fn paint_row(item: &DRAWITEMSTRUCT, label: &str, glyph: &str) {
 }
 
 pub(super) struct Actions {
-    lock: IconMenuItem,
-    help: IconMenuItem,
-    update: IconMenuItem,
+    lock: MenuItem,
+    help: MenuItem,
+    update: MenuItem,
 }
 
 pub(super) fn populate(
     menu: &Menu,
     hide_exit: bool,
-) -> ResultType<(IconMenuItem, Option<IconMenuItem>, Actions)> {
-    let symbols = image::load_from_memory(include_bytes!("symbols.png"))?.into_rgba8();
-    let color = unsafe { GetSysColor(COLOR_MENUTEXT) }.to_le_bytes();
-    let item = |index: u32, label: &str| -> ResultType<IconMenuItem> {
-        let size = symbols.height();
-        let mut image = image::imageops::crop_imm(&symbols, size * index, 0, size, size).to_image();
-        for pixel in image.pixels_mut() {
-            pixel.0[..3].copy_from_slice(&color[..3]);
-        }
-        let icon = Icon::from_rgba(image.into_raw(), size, size)?;
-        Ok(IconMenuItem::new(translate(label.into()), true, Some(icon), None))
-    };
-    let open = item(0, ROWS[0].0)?;
+) -> ResultType<(MenuItem, Option<MenuItem>, Actions)> {
+    // A native bitmap makes Windows use the bitmap dimensions instead
+    // of measuring the owner-drawn content. Draw both glyph and text here.
+    let item = |index: usize| MenuItem::new(translate(ROWS[index].0.into()), true, None);
+    let open = item(0);
     let actions = Actions {
-        lock: item(1, ROWS[1].0)?,
-        help: item(2, ROWS[2].0)?,
-        update: item(3, ROWS[3].0)?,
+        lock: item(1),
+        help: item(2),
+        update: item(3),
     };
     menu.append_items(&[
         &open,
@@ -185,7 +179,7 @@ pub(super) fn populate(
     let exit = if hide_exit {
         None
     } else {
-        let exit = item(4, ROWS[4].0)?;
+        let exit = item(4);
         menu.append_items(&[&PredefinedMenuItem::separator(), &exit])?;
         Some(exit)
     };
