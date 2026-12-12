@@ -69,7 +69,7 @@ def find_icon():
     for cls in ("NotifyIconOverflowWindow", "Shell_TrayWnd"):
         for panel in desktop.windows(class_name=cls):
             for node in panel.descendants(control_type="Button"):
-                if "yori" in node.window_text().lower():
+                if "yori" in node.window_text().lower() and node.rectangle().width() <= 40:
                     return node
     return None
 
@@ -93,6 +93,11 @@ if button is None:
 print("Tray button", button.rectangle(), pid)
 button.click_input(button="right")
 try:
+    time.sleep(.5)
+    win32gui.EnumWindows(lambda h, _: print("Popup", win32gui.GetClassName(h),
+        win32gui.GetWindowRect(h), win32process.GetWindowThreadProcessId(h)[1])
+        if win32gui.IsWindowVisible(h) and (win32gui.GetClassName(h) == "#32768"
+        or win32process.GetWindowThreadProcessId(h)[1] == pid) else None, None)
     popup = wait_window("#32768", pid=pid)
     time.sleep(.4)
     bounds = win32gui.GetWindowRect(popup)
