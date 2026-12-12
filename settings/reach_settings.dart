@@ -20,7 +20,7 @@ class _SettingsCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: theme.dividerColor)),
+          side: BorderSide(color: dark ? const Color(0xff403e51) : const Color(0xffe3e4ec))),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
@@ -50,7 +50,8 @@ class _SettingRow extends StatelessWidget {
                 ?.copyWith(fontWeight: FontWeight.w500)),
         if (detail != null) ...[
           const SizedBox(height: 3),
-          Text(translate(detail!), style: theme.textTheme.bodySmall),
+          Text(translate(detail!), style: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: 13, height: 1.4, color: theme.colorScheme.onSurfaceVariant)),
         ],
       ])),
     ]);
@@ -60,12 +61,13 @@ class _SettingRow extends StatelessWidget {
           child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               child: LayoutBuilder(builder: (context, box) {
-                if (box.maxWidth < 320 ||
+                if (box.maxWidth < 390 ||
                     MediaQuery.textScalerOf(context).scale(16) > 24) {
                   return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         label,
+                        const SizedBox(height: 8),
                         Align(alignment: Alignment.centerRight, child: control),
                       ]);
                 }

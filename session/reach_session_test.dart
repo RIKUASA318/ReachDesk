@@ -3,6 +3,45 @@ import 'package:flutter_hbb/common/widgets/reach_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('keep confirmation UI for pending, mixed and unacknowledged requests', () {
+    final visible = <int>{5};
+    expect(canHandOffRequests([], visible.contains), isFalse);
+    expect(canHandOffRequests([null], visible.contains), isFalse);
+    expect(canHandOffRequests([5, null], visible.contains), isFalse);
+    expect(canHandOffRequests([5, 7], visible.contains), isFalse);
+    visible.add(7);
+    expect(canHandOffRequests([5, 7], visible.contains), isTrue);
+    visible.clear();
+    expect(canHandOffRequests([5], visible.contains), isFalse);
+  });
+
+  testWidgets('requests keep both decisions visible for long browser IDs and large text', (tester) async {
+    var decisions = 0;
+    for (final scale in [1.0, 1.5]) {
+      await tester.pumpWidget(MaterialApp(home: MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+        child: Scaffold(body: SizedBox(width: 468, height: 358, child: ReachRequestFrame(
+          identity: const ReachSessionIdentity(
+            state: 'Incoming request', name: 'YoriDesk Web',
+            peer: '11111111-2222-3333-4444-555555555555', mode: 'Desktop',
+            badge: 'Confirm on this computer',
+          ),
+          permissions: const SizedBox(height: 120),
+          actions: ReachApprovalActions(
+            rejectLabel: 'Reject', allowLabel: 'Allow', rememberLabel: 'Remember',
+            remember: false, onAllow: () => decisions++, onReject: () => decisions--,
+          ),
+        ))),
+      )));
+      expect(find.byType(CheckboxListTile), findsNothing);
+      await tester.tap(find.text('Allow'));
+      expect(decisions, 1);
+      await tester.tap(find.text('Reject'));
+      expect(decisions, 0);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('approval retains the requested peer and fingerprint with reduced motion',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(home: MediaQuery(
@@ -109,7 +148,7 @@ void main() {
     ))));
     await tester.pump();
     expect(find.byTooltip('Measuring round-trip latency'), findsOneWidget);
-    for (final (value, level) in [(0, 'Low'), (79, 'Low'), (80, 'Medium'), (179, 'Medium'), (180, 'High')]) {
+    for (final (value, level) in [(0, 'Low'), (79, 'Low'), (80, 'Low'), (81, 'Medium'), (150, 'Medium'), (151, 'High')]) {
       rtt = value;
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
@@ -123,12 +162,32 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('lost host snapshots release the handoff after two failed reads', (tester) async {
+    var snapshot = '[{"id":"9","name":"PC","seconds":1,"connections":[9]}]';
+    Set<int>? visible;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachHostStatus(
+      translateLabel: (s) => s, readDevices: () async => snapshot,
+      onDisplayed: (ids) => visible = ids, onSessionStart: () async {},
+      onDisconnect: (_) async {}, home: const SizedBox(),
+    ))));
+    await tester.pump();
+    expect(visible, {9});
+    snapshot = '';
+    await tester.pump(const Duration(seconds: 1));
+    expect(visible, {9});
+    await tester.pump(const Duration(seconds: 1));
+    expect(visible, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('approved devices open the status page once and disconnect returns home', (tester) async {
     var peers = '[]';
     var openings = 0;
+    Set<int>? displayed;
     List<int>? disconnected;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachHostStatus(
       translateLabel: (s) => s, readDevices: () async => peers,
+      onDisplayed: (ids) => displayed = ids,
       onSessionStart: () async { openings++; }, onDisconnect: (ids) async { disconnected = ids; }, home: const Column(children: [ReachHostSidebarCard(), Text('Home page')]),
     ))));
     await tester.pump();
@@ -137,6 +196,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(find.text('Connected devices: 2'), findsOneWidget);
+    expect(displayed, {5, 7});
     expect(find.text('00:00:59'), findsOneWidget);
     expect(find.text('Office').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Disconnect').first);
@@ -160,6 +220,7 @@ void main() {
     await tester.pump();
     expect(find.text('42 is controlling this computer'), findsOneWidget);
     expect(openings, 2);
+    expect(displayed, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -178,8 +239,7 @@ void main() {
     expect(find.text('P2P'), findsOneWidget);
     expect(find.text('18ms'), findsOneWidget);
     expect(find.text('60 FPS'), findsOneWidget);
-    expect(find.text('H264'), findsOneWidget);
-    expect(find.text('02:15'), findsOneWidget);
+    expect(find.byTooltip('Toggle quality monitor\nH264 · 02:15'), findsOneWidget);
     await tester.tap(find.text('P2P'));
     expect(tapped, 1);
   });

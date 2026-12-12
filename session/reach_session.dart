@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
@@ -122,6 +121,52 @@ class ReachConnectionProgress extends StatelessWidget {
   }
 }
 
+/// Every live client must be a desktop session with a rendered disconnect control.
+/// Null denotes an unapproved or non-desktop connection.
+bool canHandOffRequests(Iterable<int?> ids, bool Function(int) displayed) {
+  var any = false;
+  for (final id in ids) {
+    if (id == null || !displayed(id)) return false;
+    any = true;
+  }
+  return any;
+}
+
+class ReachRequestFrame extends StatelessWidget {
+  const ReachRequestFrame({super.key, required this.identity, this.permissions, required this.actions});
+  final Widget identity, actions;
+  final Widget? permissions;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: dark ? const [Color(0xff302847), Color(0xff211f33)]
+            : const [Color(0xffe7e3fc), Color(0xfff5f3ff)],
+      )),
+      child: Container(
+        margin: const EdgeInsets.all(8),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xff1e1d2d) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: dark ? const Color(0xff39364d) : const Color(0xffe6e4f4)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              identity, if (permissions != null) permissions!,
+            ]),
+          )),
+          actions,
+        ]),
+      ),
+    );
+  }
+}
+
 class ReachSessionIdentity extends StatelessWidget {
   const ReachSessionIdentity({
     super.key,
@@ -157,8 +202,12 @@ class ReachSessionIdentity extends StatelessWidget {
       if (mode.isNotEmpty) mode,
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 6, 4, 12),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xff29263c) : const Color(0xfff6f5fc),
+          borderRadius: BorderRadius.circular(10),
+        ),
         child: Row(children: [
           Image.asset('assets/icon.png', width: 18, height: 18),
           const SizedBox(width: 8),
@@ -193,7 +242,7 @@ class ReachSessionIdentity extends StatelessWidget {
               ),
             )
           else if (badge != null && badge!.isNotEmpty)
-            Container(
+            Flexible(child: Align(alignment: Alignment.centerRight, child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: pillBg,
@@ -201,22 +250,22 @@ class ReachSessionIdentity extends StatelessWidget {
               ),
               child: Text(
                 badge!,
+                maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: accent,
                 ),
               ),
-            ),
+            ))),
           if (action != null) ...[
             const SizedBox(width: 4),
             action!,
           ],
         ]),
       ),
-      Divider(height: 1, color: theme.dividerColor),
       Padding(
-        padding: const EdgeInsets.fromLTRB(4, 14, 4, 12),
+        padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (name.isNotEmpty)
             Tooltip(
@@ -368,10 +417,12 @@ class ReachApprovalActions extends StatelessWidget {
     required this.onReject,
     this.onAllow,
     this.onRemember,
+    this.safetyNote,
     this.confirming = false,
   });
 
   final String rejectLabel, allowLabel, rememberLabel;
+  final String? safetyNote;
   final bool remember, confirming;
   final VoidCallback onReject;
   final VoidCallback? onAllow;
@@ -381,10 +432,20 @@ class ReachApprovalActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final allowBg = dark ? const Color(0xFF0A9D88) : const Color(0xFF089E89);
+    final allowBg = dark ? const Color(0xFF0A9D88) : const Color(0xFF007D72);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (onRemember == null && safetyNote != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(children: [
+              Icon(Icons.shield_outlined, size: 17, color: _brandPurple(context)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(safetyNote!, style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant, fontSize: 13))),
+            ]),
+          ),
         if (onRemember != null)
           Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -392,7 +453,7 @@ class ReachApprovalActions extends StatelessWidget {
             decoration: BoxDecoration(
               color: dark ? const Color(0xFF262538) : const Color(0xFFF6F7FB),
               borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: theme.dividerColor),
+              border: Border.all(color: dark ? const Color(0xff47425e) : const Color(0xffe4e2ef)),
             ),
             child: CheckboxListTile(
               value: remember,
@@ -417,14 +478,14 @@ class ReachApprovalActions extends StatelessWidget {
           Expanded(
             flex: 2,
             child: SizedBox(
-              height: 42,
+              height: 44,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   backgroundColor:
                       dark ? const Color(0xFF2B2A40) : const Color(0xFFF3F4FA),
                   foregroundColor:
                       dark ? const Color(0xFFF3F4F8) : const Color(0xFF2D2B42),
-                  side: BorderSide(color: theme.dividerColor),
+                  side: BorderSide(color: dark ? const Color(0xff47425e) : const Color(0xffe4e2ef)),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(11)),
                 ),
@@ -443,7 +504,7 @@ class ReachApprovalActions extends StatelessWidget {
             Expanded(
               flex: 3,
               child: SizedBox(
-                height: 42,
+                height: 44,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: allowBg,
@@ -508,9 +569,13 @@ class ReachLiveStatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final dotColor = isDirect
-        ? (dark ? _mintBright : _mint)
-        : const Color(0xFFF59E0B);
+    final ms = int.tryParse(RegExp(r'^[0-9]+').firstMatch(delay?.trim() ?? '')?.group(0) ?? '');
+    final dotColor = switch (ms) {
+      null => theme.disabledColor,
+      <= 80 => dark ? _mintBright : _mint,
+      <= 150 => const Color(0xffc68b00),
+      _ => theme.colorScheme.error,
+    };
     final bg = dark ? const Color(0xFF28273B) : const Color(0xFFF2F3FA);
     final fg = theme.colorScheme.onSurface;
     final muted = theme.colorScheme.onSurfaceVariant;
@@ -522,13 +587,15 @@ class ReachLiveStatusPill extends StatelessWidget {
         cleanDelay.toLowerCase().contains('ms') ? cleanDelay : '${cleanDelay}ms',
       if (cleanFps.isNotEmpty)
         cleanFps.toLowerCase().contains('fps') ? cleanFps : '$cleanFps FPS',
-      if (cleanCodec.isNotEmpty) cleanCodec,
-      elapsedText,
+
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Tooltip(
-        message: tooltip ?? '',
+        message: [
+          if (tooltip != null) tooltip!,
+          [if (cleanCodec.isNotEmpty) cleanCodec, elapsedText].join(' · '),
+        ].join('\n'),
         child: Material(
           color: bg,
           shape: RoundedRectangleBorder(
@@ -595,20 +662,20 @@ class ReachSessionBar extends StatelessWidget {
     final colors = theme.colorScheme;
     final itemStyle = ButtonStyle(
       alignment: AlignmentDirectional.centerStart,
-      minimumSize: const MaterialStatePropertyAll(Size(196, 30)),
+      minimumSize: const WidgetStatePropertyAll(Size(196, 30)),
       visualDensity: VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      padding: const MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
-      iconSize: const MaterialStatePropertyAll(17),
-      textStyle: MaterialStatePropertyAll(theme.textTheme.bodyMedium),
-      shape: MaterialStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+      iconSize: const WidgetStatePropertyAll(17),
+      textStyle: WidgetStatePropertyAll(theme.textTheme.bodyMedium),
+      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
     );
     final menuStyle = MenuStyle(
-      padding: const MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 4, vertical: 3)),
-      backgroundColor: MaterialStatePropertyAll(colors.surface),
-      surfaceTintColor: const MaterialStatePropertyAll(Colors.transparent),
-      elevation: const MaterialStatePropertyAll(4),
-      shape: MaterialStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4, vertical: 3)),
+      backgroundColor: WidgetStatePropertyAll(colors.surface),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      elevation: const WidgetStatePropertyAll(4),
+      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
     );
     return Theme(
       data: theme.copyWith(menuButtonTheme: MenuButtonThemeData(style: itemStyle),
@@ -620,7 +687,7 @@ class ReachSessionBar extends StatelessWidget {
         menuChildren: [
           ...controls,
           MenuItemButton(
-            style: itemStyle.copyWith(foregroundColor: MaterialStatePropertyAll(colors.error)),
+            style: itemStyle.copyWith(foregroundColor: WidgetStatePropertyAll(colors.error)),
             leadingIcon: const ReachMenuIcon(Icon(Icons.logout_rounded)),
             onPressed: onDisconnect,
             child: Text(disconnectLabel),
@@ -645,10 +712,11 @@ class ReachSessionBar extends StatelessWidget {
 
 class ReachHostStatus extends StatefulWidget {
   const ReachHostStatus({super.key, required this.translateLabel, required this.readDevices,
-      required this.onSessionStart, required this.onDisconnect, required this.home});
+      this.onDisplayed, required this.onSessionStart, required this.onDisconnect, required this.home});
 
   final String Function(String) translateLabel;
   final Future<String> Function() readDevices;
+  final ValueChanged<Set<int>>? onDisplayed;
   final Future<void> Function() onSessionStart;
   final Future<void> Function(List<int>) onDisconnect;
   final Widget home;
@@ -662,6 +730,10 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
   List<_HostPeer> _devices = [];
   bool _expanded = false;
   int _missedReads = 0;
+  bool _presented = false;
+  void _publish() {
+    widget.onDisplayed?.call(_devices.expand((d) => d.connections).toSet());
+  }
 
   @override
   void initState() {
@@ -684,11 +756,23 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
         _devices = devices;
         if (started || devices.isEmpty) _expanded = started;
       });
-      if (started) await widget.onSessionStart();
+      if (devices.isEmpty) {
+        _presented = false;
+        _publish();
+      } else {
+        if (!_presented) await widget.onSessionStart();
+        if (!mounted) return;
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        _presented = true;
+        _publish();
+      }
     } on Exception {
       // Allow a transient IPC failure, but remove stale device data on service shutdown.
       if (mounted && ++_missedReads >= 2 && _devices.isNotEmpty) {
         setState(() {
+          _presented = false;
+          widget.onDisplayed?.call(<int>{});
           _devices = [];
           _expanded = false;
         });
@@ -700,6 +784,7 @@ class _ReachHostStatusState extends State<ReachHostStatus> {
 
   @override
   void dispose() {
+    widget.onDisplayed?.call(<int>{});
     _timer?.cancel();
     super.dispose();
   }
@@ -871,8 +956,8 @@ class _LatencyLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final (key, color) = switch (rtt) {
       null => ('Measuring round-trip latency', Theme.of(context).disabledColor),
-      < 80 => ('Round-trip latency {} ms · Low', normal),
-      < 180 => ('Round-trip latency {} ms · Medium', const Color(0xffc68b00)),
+      <= 80 => ('Round-trip latency {} ms · Low', normal),
+      <= 150 => ('Round-trip latency {} ms · Medium', const Color(0xffc68b00)),
       _ => ('Round-trip latency {} ms · High', Theme.of(context).colorScheme.error),
     };
     return Tooltip(

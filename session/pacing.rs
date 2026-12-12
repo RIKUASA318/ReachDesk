@@ -35,7 +35,12 @@ pub(crate) fn backlog_limit(
     if !pressure || (!sustained && queued_ms < 400) {
         return None;
     }
-    let reduced = if queued_ms >= 400 { rate / 2 } else { rate * 3 / 4 };
+    // A growing queue warrants a stronger brake after a second observation.
+    let reduced = if queued_ms >= 400 || (sustained && queued_ms >= 250) {
+        rate / 2
+    } else {
+        rate * 3 / 4
+    };
     Some(reduced.max(5).min(rate))
 }
 
@@ -125,6 +130,15 @@ mod tests {
         for waiting in [0, 1, 5, 1, 6, 0] {
             assert_eq!(backlog_limit(waiting, 30, 60, &mut pressure), None);
         }
+    }
+
+    #[test]
+    fn sustained_quarter_second_backlog_brakes_early() {
+        let mut pressure = false;
+        assert_eq!(backlog_limit(8, 30, 60, &mut pressure), None);
+        assert_eq!(backlog_limit(8, 30, 60, &mut pressure), Some(15));
+        assert_eq!(backlog_limit(0, 30, 60, &mut pressure), None);
+        assert_eq!(backlog_limit(8, 30, 60, &mut pressure), None);
     }
 
     #[test]

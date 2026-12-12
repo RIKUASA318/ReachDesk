@@ -1230,19 +1230,21 @@ index 3064a91..830e822 100644
  
 -const Size kConnectionManagerWindowSizeClosedChat = Size(300, 490);
 -const Size kConnectionManagerWindowSizeOpenChat = Size(700, 490);
-+const Size kConnectionManagerWindowSizeClosedChat = Size(468, 430);
-+const Size kConnectionManagerWindowSizeOpenChat = Size(860, 430);
++const Size kConnectionManagerWindowSizeClosedChat = Size(468, 390);
++const Size kConnectionManagerWindowSizeOpenChat = Size(860, 390);
  // Tabbar transition duration, now we remove the duration
  const Duration kTabTransitionDuration = Duration.zero;
  const double kEmptyMarginTop = 50;
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index d5facfa..d7e503a 100644
+index d5facfa..341f55b 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
-@@ -1,10 +1,19 @@
+@@ -1,10 +1,21 @@
  // main window right pane
  
  import 'dart:async';
++import 'package:flutter_hbb/native/win32.dart'
++    if (dart.library.html) 'package:flutter_hbb/web/win32.dart' as reachWindows;
 +import '../../common/widgets/reach_session.dart';
 +import 'desktop_setting_page.dart';
 +import 'desktop_tab_page.dart';
@@ -1259,7 +1261,7 @@ index d5facfa..d7e503a 100644
  import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
  import 'package:flutter_hbb/consts.dart';
  import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
-@@ -41,7 +50,7 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
+@@ -41,7 +52,7 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
    double? get height => bind.isIncomingOnly() ? null : em * 3;
  
    void onUsePublicServerGuide() {
@@ -1268,7 +1270,7 @@ index d5facfa..d7e503a 100644
      canLaunchUrlString(url).then((can) {
        if (can) {
          launchUrlString(url);
-@@ -133,7 +142,7 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
+@@ -133,7 +144,7 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
              if (!isIncomingOnly) startServiceWidget(),
              // ready && public
              // No need to show the guide if is custom client.
@@ -1277,17 +1279,18 @@ index d5facfa..d7e503a 100644
            ],
          );
  
-@@ -189,7 +198,8 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
+@@ -189,7 +200,9 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
  
  /// Connection page for connecting to a remote peer.
  class ConnectionPage extends StatefulWidget {
 -  const ConnectionPage({Key? key}) : super(key: key);
++  final VoidCallback? onLeaveHome;
 +  final WidgetBuilder? localPane;
-+  const ConnectionPage({Key? key, this.localPane}) : super(key: key);
++  const ConnectionPage({Key? key, this.localPane, this.onLeaveHome}) : super(key: key);
  
    @override
    State<ConnectionPage> createState() => _ConnectionPageState();
-@@ -208,6 +218,14 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -208,6 +221,14 @@ class _ConnectionPageState extends State<ConnectionPage>
    String selectedConnectionType = 'Connect';
  
    bool isWindowMinimized = false;
@@ -1302,7 +1305,7 @@ index d5facfa..d7e503a 100644
  
    final AllPeersLoader _allPeersLoader = AllPeersLoader();
  
-@@ -220,11 +238,31 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -220,11 +241,31 @@ class _ConnectionPageState extends State<ConnectionPage>
    void initState() {
      super.initState();
      _allPeersLoader.init(setState);
@@ -1336,7 +1339,7 @@ index d5facfa..d7e503a 100644
            setState(() {
              _idController.id = lastRemoteId;
            });
-@@ -236,8 +274,54 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -236,8 +277,54 @@ class _ConnectionPageState extends State<ConnectionPage>
      windowManager.addListener(this);
    }
  
@@ -1359,7 +1362,7 @@ index d5facfa..d7e503a 100644
 +    for (final p in gFFI.recentPeersModel.peers) {
 +      merged.putIfAbsent(p.id, () => p);
 +    }
-+    return merged.values.take(6).toList();
++    return merged.values.take(3).toList();
 +  }
 +
 +  void _onLocalPeersChanged() {
@@ -1391,7 +1394,19 @@ index d5facfa..d7e503a 100644
      _idController.dispose();
      windowManager.removeListener(this);
      _allPeersLoader.clear();
-@@ -303,6 +387,408 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -253,6 +340,11 @@ class _ConnectionPageState extends State<ConnectionPage>
+     super.dispose();
+   }
+
++  @override
++  void onWindowBlur() {
++    widget.onLeaveHome?.call();
++  }
++
+   @override
+   void onWindowEvent(String eventName) {
+     super.onWindowEvent(eventName);
+@@ -303,6 +395,414 @@ class _ConnectionPageState extends State<ConnectionPage>
  
    @override
    Widget build(BuildContext context) {
@@ -1410,6 +1425,7 @@ index d5facfa..d7e503a 100644
 +
 +  Widget buildDeviceCenter(BuildContext context, SettingsTabKey? section) {
 +    void navigate(String destination) {
++      widget.onLeaveHome?.call();
 +      DesktopTabPage.settingsSection.value = null;
 +      setState(() {
 +        panel = destination;
@@ -1494,6 +1510,7 @@ index d5facfa..d7e503a 100644
 +                        : Icons.desktop_windows_outlined,
 +                    section == null && panel == 'device' && selectedId == peer.id, () {
 +                  DesktopTabPage.settingsSection.value = null;
++                  widget.onLeaveHome?.call();
 +                  setState(() { selectedId = peer.id; panel = 'device'; });
 +                }),
 +              item(translate('All devices'), Icons.grid_view, section == null && panel == 'all',
@@ -1503,7 +1520,10 @@ index d5facfa..d7e503a 100644
 +            Padding(
 +              padding: const EdgeInsets.symmetric(vertical: 6),
 +              child: item(translate('Settings'), Icons.settings_outlined, section != null,
-+                  () => DesktopTabPage.onAddSetting(initialPage: section ?? SettingsTabKey.general)),
++                  () {
++                    widget.onLeaveHome?.call();
++                    DesktopTabPage.onAddSetting(initialPage: section ?? SettingsTabKey.general);
++                  }),
 +            ),
 +          ]),
 +        ),
@@ -1557,6 +1577,7 @@ index d5facfa..d7e503a 100644
 +        translateLabel: (key) => translate(key),
 +        readDevices: () => bind.mainGetCommon(key: 'reach-active-desktop-devices'),
 +        onSessionStart: () => windowOnTop(null),
++        onDisplayed: reachWindows.displaySessions,
 +        onDisconnect: (ids) => bind.mainSetCommon(key: 'reach-end-desktop', value: jsonEncode(ids)),
 +        home: home,
 +      );
@@ -1800,7 +1821,7 @@ index d5facfa..d7e503a 100644
      final isOutgoingOnly = bind.isOutgoingOnly();
      return Column(
        children: [
-@@ -340,54 +826,136 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -340,54 +840,136 @@ class _ConnectionPageState extends State<ConnectionPage>
          isTcpTunneling: isTcpTunneling);
    }
  
@@ -1976,7 +1997,7 @@ index d5facfa..d7e503a 100644
              Row(
                children: [
                  Expanded(
-@@ -456,8 +1024,8 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -456,8 +1038,8 @@ class _ConnectionPageState extends State<ConnectionPage>
                            focusNode: fieldFocusNode,
                            style: const TextStyle(
                              fontFamily: 'WorkSans',
@@ -1987,7 +2008,7 @@ index d5facfa..d7e503a 100644
                            ),
                            maxLines: 1,
                            cursorColor:
-@@ -469,10 +1037,11 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -469,10 +1051,11 @@ class _ConnectionPageState extends State<ConnectionPage>
                                    ? null
                                    : translate('Enter Remote ID'),
                                contentPadding: const EdgeInsets.symmetric(
@@ -2000,7 +2021,7 @@ index d5facfa..d7e503a 100644
                              _idController.id = v;
                            },
                            onSubmitted: (_) {
-@@ -482,6 +1051,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -482,6 +1065,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                    },
                    onSelected: (option) {
                      setState(() {
@@ -2008,7 +2029,7 @@ index d5facfa..d7e503a 100644
                        _idController.id = option.id;
                        FocusScope.of(context).unfocus();
                      });
-@@ -504,22 +1074,25 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -504,22 +1088,25 @@ class _ConnectionPageState extends State<ConnectionPage>
                        alignment: Alignment.topLeft,
                        child: Container(
                            decoration: BoxDecoration(
@@ -2040,7 +2061,7 @@ index d5facfa..d7e503a 100644
                                    ),
                                    child: _allPeersLoader.peers.isEmpty &&
                                            !_allPeersLoader.isPeersLoaded
-@@ -548,121 +1121,22 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -548,121 +1135,22 @@ class _ConnectionPageState extends State<ConnectionPage>
                      );
                    },
                  )),
@@ -2173,28 +2194,59 @@ index d5facfa..d7e503a 100644
    }
  }
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3ede..eb94c3e 100644
+index 71e3ede..0f6a2f4 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
-@@ -49,6 +49,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -1,4 +1,6 @@
+ import 'dart:async';
++import 'package:flutter_hbb/native/win32.dart'
++    if (dart.library.html) 'package:flutter_hbb/web/win32.dart' as reachWindows;
+ import 'dart:io';
+ import 'dart:convert';
+
+@@ -49,6 +51,31 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    var watchIsCanRecordAudio = false;
    Timer? _updateTimer;
    bool isCardClosed = false;
 +  bool _showHomePassword = false;
++  Timer? _hideTimer;
++  void _conceal() {
++    _hideTimer?.cancel();
++    if (mounted && _showHomePassword) setState(() => _showHomePassword = false);
++  }
++
++  void _togglePassword() {
++    if (_showHomePassword) return _conceal();
++    setState(() => _showHomePassword = true);
++    _hideTimer = Timer(const Duration(seconds: 10), _conceal);
++  }
++
++  Future<void> _copySecret(String value) async {
++    await Clipboard.setData(ClipboardData(text: value));
++    if (!isWindows) return;
++    final version = reachWindows.clipboardVersion();
++    Timer(const Duration(seconds: 60), () async {
++      try {
++        if (version == 0 || version != reachWindows.clipboardVersion()) return;
++        final data = await Clipboard.getData(Clipboard.kTextPlain);
++        if (data?.text == value) reachWindows.clearClipboardVersion(version);
++      } catch (_) { /* Clipboard may be in use by another application. */ }
++    });
++  }
  
    final RxBool _editHover = false.obs;
    final RxBool _block = false.obs;
-@@ -59,6 +60,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -59,6 +86,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    Widget build(BuildContext context) {
      super.build(context);
      final isIncomingOnly = bind.isIncomingOnly();
 +    if (isWindows && !isIncomingOnly) {
-+      return _buildBlock(child: ConnectionPage(localPane: buildAssistedDevice));
++      return _buildBlock(child: ConnectionPage(localPane: buildAssistedDevice, onLeaveHome: _conceal));
 +    }
      return _buildBlock(
          child: Row(
        crossAxisAlignment: CrossAxisAlignment.start,
-@@ -75,6 +79,166 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -75,6 +105,173 @@ class _DesktopHomePageState extends State<DesktopHomePage>
          block: _block, mask: true, use: canBeBlocked, child: child);
    }
  
@@ -2211,10 +2263,11 @@ index 71e3ede..eb94c3e 100644
 +        final showOneTime = model.approveMode != 'click' &&
 +            model.verificationMethod != kUsePermanentPassword;
 +        final passwd = model.serverPasswd.text.trim();
-+        final hasPasswd = showOneTime && passwd.isNotEmpty;
++        final hasPasswd = showOneTime && passwd.isNotEmpty && passwd != '-';
 +        final pillBg = dark ? const Color(0xFF2B2A40) : const Color(0xFFF4F5FB);
 +        final modeLabel = model.approveMode == 'click'
 +            ? translate('Approval required')
++            : model.approveMode != 'password' ? translate('Password or approval')
 +            : (model.verificationMethod == kUsePermanentPassword
 +                ? translate('Permanent password')
 +                : translate('One-time Password'));
@@ -2277,7 +2330,7 @@ index 71e3ede..eb94c3e 100644
 +                    style: const TextStyle(fontWeight: FontWeight.w600)),
 +                onPressed: ready ? () async {
 +                  final text = '${translate('This device ID')}: $idText\n${translate('One-time Password')}: $passwd';
-+                  await Clipboard.setData(ClipboardData(text: text));
++                  await _copySecret(text);
 +                  showToast(translate('Copied'));
 +                } : null,
 +              ),
@@ -2297,11 +2350,11 @@ index 71e3ede..eb94c3e 100644
 +                color: hasPasswd ? theme.colorScheme.primary : theme.colorScheme.secondary,
 +              ),
 +              const SizedBox(width: 8),
-+              Text(modeLabel,
++              Flexible(child: Text(modeLabel, maxLines: 2, overflow: TextOverflow.ellipsis,
 +                  style: theme.textTheme.bodySmall?.copyWith(
 +                    fontWeight: FontWeight.w600,
 +                    color: theme.colorScheme.onSurfaceVariant,
-+                  )),
++                  ))),
 +              if (hasPasswd) ...[
 +                const SizedBox(width: 12),
 +                Expanded(
@@ -2317,7 +2370,7 @@ index 71e3ede..eb94c3e 100644
 +                  tooltip: translate(_showHomePassword ? 'Hide password' : 'Show password'),
 +                  visualDensity: VisualDensity.compact,
 +                  iconSize: 17,
-+                  onPressed: () => setState(() => _showHomePassword = !_showHomePassword),
++                  onPressed: _togglePassword,
 +                  icon: Icon(_showHomePassword
 +                      ? Icons.visibility_off_outlined
 +                      : Icons.visibility_outlined),
@@ -2327,7 +2380,7 @@ index 71e3ede..eb94c3e 100644
 +                  visualDensity: VisualDensity.compact,
 +                  iconSize: 16,
 +                  onPressed: () async {
-+                    await Clipboard.setData(ClipboardData(text: passwd));
++                    await _copySecret(passwd);
 +                    showToast(translate('Copied'));
 +                  },
 +                  icon: const Icon(Icons.content_copy_rounded),
@@ -2336,14 +2389,20 @@ index 71e3ede..eb94c3e 100644
 +                  tooltip: translate('Refresh Password'),
 +                  visualDensity: VisualDensity.compact,
 +                  iconSize: 17,
-+                  onPressed: () => bind.mainUpdateTemporaryPassword(),
++                  onPressed: () { _conceal(); bind.mainUpdateTemporaryPassword(); },
 +                  icon: const Icon(Icons.refresh_rounded),
 +                ),
 +              ] else ...[
 +                const SizedBox(width: 10),
 +                Expanded(
 +                  child: Text(
-+                    translate('Share this ID, then approve the incoming request on this computer.'),
++                    translate(model.approveMode == 'click'
++                        ? 'Share this ID, then approve the incoming request on this computer.'
++                        : model.approveMode != 'password'
++                            ? 'Use a password or approve on this computer'
++                            : model.verificationMethod == kUsePermanentPassword
++                                ? 'Connect with the ID and permanent password'
++                                : 'Waiting for password'),
 +                    maxLines: 1,
 +                    overflow: TextOverflow.ellipsis,
 +                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5),
@@ -2361,7 +2420,16 @@ index 71e3ede..eb94c3e 100644
    Widget buildLeftPane(BuildContext context) {
      final isIncomingOnly = bind.isIncomingOnly();
      final isOutgoingOnly = bind.isOutgoingOnly();
-@@ -401,7 +565,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -342,7 +539,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+                       ),
+                       if (showOneTime)
+                         AnimatedRotationWidget(
+-                          onPressed: () => bind.mainUpdateTemporaryPassword(),
++                          onPressed: () { _conceal(); bind.mainUpdateTemporaryPassword(); },
+                           child: Tooltip(
+                             message: translate('Refresh Password'),
+                             child: Obx(() => RotatedBox(
+@@ -401,7 +598,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                  Align(
                    alignment: Alignment.centerLeft,
                    child: Text(
@@ -2370,7 +2438,7 @@ index 71e3ede..eb94c3e 100644
                      style: Theme.of(context).textTheme.titleLarge,
                    ),
                  ),
-@@ -625,12 +789,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -625,12 +822,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
            child: Container(
                decoration: BoxDecoration(
@@ -2387,11 +2455,43 @@ index 71e3ede..eb94c3e 100644
                  ],
                )),
                padding: EdgeInsets.all(20),
+@@ -716,6 +914,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+   @override
+   void initState() {
+     super.initState();
++    gFFI.serverModel.serverPasswd.addListener(_conceal);
+     _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
+       await gFFI.serverModel.fetchID();
+       final error = await bind.mainGetError();
+@@ -891,6 +1090,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+   void dispose() {
+     _uniLinksSubscription?.cancel();
+     Get.delete<RxBool>(tag: 'stop-service');
++    _hideTimer?.cancel();
++    gFFI.serverModel.serverPasswd.removeListener(_conceal);
+     _updateTimer?.cancel();
+     WidgetsBinding.instance.removeObserver(this);
+     super.dispose();
+@@ -899,6 +1100,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+   @override
+   void didChangeAppLifecycleState(AppLifecycleState state) {
+     super.didChangeAppLifecycleState(state);
++    if (state != AppLifecycleState.resumed) _conceal();
+     if (state == AppLifecycleState.resumed) {
+       shouldBeBlocked(_block, canBeBlocked);
+     }
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 77d445f..cac4b08 100644
+index 77d445f..5ffa029 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
-@@ -16,7 +16,6 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+@@ -1,5 +1,6 @@
+ import 'dart:async';
+ import 'dart:convert';
++import 'package:flutter_hbb/utils/multi_window_manager.dart';
+ import 'dart:io';
+
+ import 'package:file_picker/file_picker.dart';
+@@ -16,7 +17,6 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
  import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
  import 'package:flutter_hbb/mobile/widgets/dialog.dart';
  import 'package:flutter_hbb/models/platform_model.dart';
@@ -2399,7 +2499,7 @@ index 77d445f..cac4b08 100644
  import 'package:flutter_hbb/models/server_model.dart';
  import 'package:flutter_hbb/models/shortcut_model.dart';
  import 'package:flutter_hbb/models/state_model.dart';
-@@ -28,6 +27,9 @@ import 'package:url_launcher/url_launcher_string.dart';
+@@ -28,6 +28,9 @@ import 'package:url_launcher/url_launcher_string.dart';
  import '../../common/widgets/dialog.dart';
  import '../../common/widgets/login.dart';
  
@@ -2409,7 +2509,7 @@ index 77d445f..cac4b08 100644
  const double _kTabWidth = 200;
  const double _kTabHeight = 42;
  const double _kCardFixedWidth = 540;
-@@ -54,15 +56,17 @@ class _TabInfo {
+@@ -54,15 +57,17 @@ class _TabInfo {
  enum SettingsTabKey {
    general,
    safety,
@@ -2428,7 +2528,7 @@ index 77d445f..cac4b08 100644
    static final List<SettingsTabKey> tabKeys = [
      if (bind.mainGetBuildinOption(key: kOptionHideGeneralSetting) != 'Y')
        SettingsTabKey.general,
-@@ -71,25 +75,28 @@ class DesktopSettingPage extends StatefulWidget {
+@@ -71,25 +76,28 @@ class DesktopSettingPage extends StatefulWidget {
          !bind.isDisableSettings() &&
          bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) != 'Y')
        SettingsTabKey.safety,
@@ -2464,7 +2564,7 @@ index 77d445f..cac4b08 100644
      try {
        int index = tabKeys.indexOf(page);
        if (index == -1) {
-@@ -147,6 +154,15 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -147,6 +155,15 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
      });
    }
  
@@ -2480,7 +2580,7 @@ index 77d445f..cac4b08 100644
    @override
    void didChangeAppLifecycleState(AppLifecycleState state) {
      super.didChangeAppLifecycleState(state);
-@@ -195,22 +211,24 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -195,22 +212,24 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
            settingTabs.add(_TabInfo(tab, 'Security',
                Icons.enhanced_encryption_outlined, Icons.enhanced_encryption));
            break;
@@ -2510,7 +2610,7 @@ index 77d445f..cac4b08 100644
          case SettingsTabKey.about:
            settingTabs
                .add(_TabInfo(tab, 'About', Icons.info_outline, Icons.info));
-@@ -230,20 +248,25 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -230,20 +249,25 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
          case SettingsTabKey.safety:
            children.add(const _Safety());
            break;
@@ -2540,7 +2640,7 @@ index 77d445f..cac4b08 100644
            break;
        }
      }
-@@ -265,7 +288,9 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -265,7 +289,9 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
              block: videoConnBlock,
            ),
          ),
@@ -2551,7 +2651,7 @@ index 77d445f..cac4b08 100644
            Container(
              color: Colors.black.withOpacity(0.5),
            )
-@@ -276,6 +301,53 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -276,6 +302,53 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -2605,7 +2705,7 @@ index 77d445f..cac4b08 100644
      return Scaffold(
        backgroundColor: Theme.of(context).colorScheme.background,
        body: _buildBlock(
-@@ -396,14 +468,203 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -396,14 +469,202 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
  
  //#region pages
  
@@ -2639,7 +2739,11 @@ index 77d445f..cac4b08 100644
 +      await bind.mainSetLocalOption(key: retiredKey, value: '');
 +    }
 +    if (!isStartupCheckEnabled()) return;
-+    try { await launch(startup: true); } catch (_) {}
++    try {
++      final active = await bind.mainGetCommon(key: 'reach-active-desktop-devices');
++      if (active.trim() != '[]' || (await rustDeskWinManager.getAllSubWindowIds()).isNotEmpty) return;
++      await launch(startup: true);
++    } catch (_) {}
 +  }
 +
 +  static Future<String> exportDiagnosticLogs() async {
@@ -2650,48 +2754,43 @@ index 77d445f..cac4b08 100644
 +    final desktop = Directory('$profile\\Desktop');
 +    final outDir = desktop.existsSync() ? desktop : Directory.systemTemp;
 +    final report = File('${outDir.path}\\YoriDesk-Diagnostics-$stamp.txt');
-+    final appDir = File(Platform.resolvedExecutable).parent.path;
++    // Export a bounded summary. Raw lines can contain credentials, IDs and paths.
 +    final buf = StringBuffer()
-+      ..writeln('=== YoriDesk Diagnostic Report ===')
++      ..writeln('=== YoriDesk Diagnostic Summary ===')
 +      ..writeln('Generated: ${now.toIso8601String()}')
-+      ..writeln('OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}')
-+      ..writeln('Executable: ${Platform.resolvedExecutable}')
-+      ..writeln('Install folder: $appDir')
-+      ..writeln('Language: ${bind.mainGetLocalOption(key: 'lang')}')
-+      ..writeln('Startup update check: ${isStartupCheckEnabled()}')
-+      ..writeln();
-+
-+    final appData = Platform.environment['APPDATA'] ?? '';
-+    final localAppData = Platform.environment['LOCALAPPDATA'] ?? '';
-+    final logDirs = <Directory>[
-+      if (appData.isNotEmpty) Directory('$appData\\YoriDesk\\log'),
-+      if (appData.isNotEmpty) Directory('$appData\\RustDesk\\log'),
-+      if (localAppData.isNotEmpty) Directory('$localAppData\\YoriDesk\\log'),
-+    ];
-+    var filesIncluded = 0;
-+    for (final dir in logDirs) {
-+      if (!dir.existsSync()) continue;
-+      final entries = dir
-+          .listSync(recursive: true)
-+          .whereType<File>()
-+          .where((f) => f.path.toLowerCase().endsWith('.log') || f.path.toLowerCase().endsWith('.txt'))
-+          .toList()
-+        ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
-+      for (final file in entries.take(5)) {
++      ..writeln('OS: ${Platform.operatingSystem}')
++      ..writeln('Startup update check: ${isStartupCheckEnabled()}');
++    final counts = <String,int>{for (final key in ['10054','timeout','relay','error','disconnect']) key: 0};
++    var included = 0;
++    for (final root in ['APPDATA','LOCALAPPDATA']) {
++      final base = Platform.environment[root];
++      if (base == null || base.isEmpty) continue;
++      for (final app in ['YoriDesk','RustDesk']) {
++        final dir = Directory('$base\\$app\\log');
 +        try {
-+          final raw = await file.readAsString();
-+          final tail = raw.length > 24000 ? raw.substring(raw.length - 24000) : raw;
-+          buf
-+            ..writeln('--- ${file.path} (${file.lengthSync()} bytes) ---')
-+            ..writeln(tail)
-+            ..writeln();
-+          filesIncluded++;
-+        } catch (_) {}
++          final recent = <File, DateTime>{};
++          await for (final entry in dir.list(recursive: true, followLinks: false)) {
++            if (entry is! File || !RegExp(r'\.(log|txt)$',caseSensitive:false).hasMatch(entry.path)) continue;
++            recent[entry] = await entry.lastModified();
++            if (recent.length > 5) {
++              recent.remove(recent.keys.reduce((a,b) => recent[a]!.isBefore(recent[b]!) ? a : b));
++            }
++          }
++          for (final file in recent.keys) {
++            final length = await file.length();
++            final from = length > 24000 ? length - 24000 : 0;
++            final tail = await file.openRead(from, length)
++                .transform(const Utf8Decoder(allowMalformed:true)).join();
++            for (final key in counts.keys.toList()) {
++              counts[key] = counts[key]! + key.allMatches(tail.toLowerCase()).length;
++            }
++            included++;
++          }
++        } on FileSystemException { continue; }
 +      }
 +    }
-+    if (filesIncluded == 0) {
-+      buf.writeln('(No log files found in user AppData directories.)');
-+    }
++    buf.writeln('Log samples: $included');
++    counts.forEach((key, value) => buf.writeln('$key: $value'));
 +    await report.writeAsString(buf.toString(), flush: true);
 +    try {
 +      await Process.start('explorer.exe', ['/select,${report.path}']);
@@ -2767,14 +2866,14 @@ index 77d445f..cac4b08 100644
 +        ),
 +        ListTile(
 +          leading: Icon(Icons.bug_report_outlined, size: 20, color: iconColor),
-+          title: Text(translate('Export diagnostic logs')),
++          title: Text(translate('Export diagnostic summary')),
 +          subtitle: Text(translate('Save recent client logs to Desktop for troubleshooting')),
 +          trailing: TextButton(
 +            onPressed: exporting ? null : () async {
 +              setState(() => exporting = true);
 +              try {
-+                await ReachUpdateSettings.exportDiagnosticLogs();
-+                if (mounted) showToast(translate('Diagnostic logs exported to Desktop'));
++                final path = await ReachUpdateSettings.exportDiagnosticLogs();
++                if (mounted) showToast('${translate('Diagnostic summary saved')} · $path');
 +              } catch (_) {
 +                if (mounted) showToast(translate('Failed'));
 +              } finally {
@@ -5232,7 +5331,7 @@ index 15a6ce6..5d7d080 100644
    }
  
 diff --git a/flutter/lib/desktop/pages/remote_tab_page.dart b/flutter/lib/desktop/pages/remote_tab_page.dart
-index acd46db..7ccf9e6 100644
+index acd46db..ebefeec 100644
 --- a/flutter/lib/desktop/pages/remote_tab_page.dart
 +++ b/flutter/lib/desktop/pages/remote_tab_page.dart
 @@ -21,7 +21,9 @@ import 'package:get/get.dart';
@@ -5385,13 +5484,13 @@ index acd46db..7ccf9e6 100644
 +      builder: (context, _) {
 +        final q = widget.ffi.qualityMonitorModel.data;
 +        final isDirect = widget.ffi.ffiModel.direct == true;
-+        final pathLabel = isDirect ? translate('P2P') : translate('Relay');
++        final pathLabel = widget.ffi.ffiModel.direct == null ? translate('Measuring') : isDirect ? translate('P2P') : translate('Relay');
 +        return ReachLiveStatusPill(
 +          pathLabel: pathLabel,
 +          isDirect: isDirect,
 +          delay: q.delay,
 +          fps: q.fps,
-+          codec: MediaQuery.sizeOf(context).width >= 1020 ? q.codecFormat : null,
++          codec: q.codecFormat,
 +          elapsedText: elapsedText,
 +          tooltip: translate('Show quality monitor'),
 +          onTap: () async {
@@ -5407,7 +5506,7 @@ index acd46db..7ccf9e6 100644
 +  }
 +}
 diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
-index eeb51b6..737468a 100644
+index eeb51b6..736cec5 100644
 --- a/flutter/lib/desktop/pages/server_page.dart
 +++ b/flutter/lib/desktop/pages/server_page.dart
 @@ -1,7 +1,10 @@
@@ -5421,7 +5520,7 @@ index eeb51b6..737468a 100644
  
  import 'package:flutter/material.dart';
  import 'package:flutter_hbb/common/widgets/audio_input.dart';
-@@ -362,26 +365,40 @@ class ConnectionManagerState extends State<ConnectionManager>
+@@ -362,26 +365,20 @@ class ConnectionManagerState extends State<ConnectionManager>
  
  Widget buildConnectionCard(Client client) {
    return Consumer<ServerModel>(
@@ -5446,43 +5545,23 @@ index eeb51b6..737468a 100644
 -      ],
 -    ).paddingSymmetric(vertical: 4.0, horizontal: 8.0),
 +    builder: (context, value, child) {
-+      final theme = Theme.of(context);
-+      final dark = theme.brightness == Brightness.dark;
-+      return Container(
++      return ReachRequestFrame(
 +        key: ValueKey(client.id),
-+        color: dark ? const Color(0xFF1E1D2D) : Colors.white,
-+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-+        child: Column(
-+          mainAxisAlignment: MainAxisAlignment.start,
-+          crossAxisAlignment: CrossAxisAlignment.start,
-+          children: [
-+            Expanded(
-+              child: SingleChildScrollView(
-+                child: Column(
-+                  crossAxisAlignment: CrossAxisAlignment.start,
-+                  children: [
-+                    _CmHeader(client: client),
-+                    if (client.type_() != ClientType.file &&
-+                        client.type_() != ClientType.portForward &&
-+                        client.type_() != ClientType.terminal &&
-+                        !client.disconnected)
-+                      _PrivilegeBoard(client: client),
-+                  ],
-+                ),
-+              ),
-+            ),
-+            _CmControlPanel(
-+              key: ValueKey((client.id, client.peerId, client.reachPairKey, client.authorized)),
-+              client: client,
-+            ),
-+          ],
++        identity: _CmHeader(client: client),
++        permissions: client.type_() != ClientType.file &&
++                client.type_() != ClientType.portForward &&
++                client.type_() != ClientType.terminal && !client.disconnected
++            ? _PrivilegeBoard(client: client) : null,
++        actions: _CmControlPanel(
++          key: ValueKey((client.id, client.peerId, client.reachPairKey, client.authorized)),
++          client: client,
 +        ),
 +      );
 +    },
    );
  }
  
-@@ -455,164 +472,52 @@ class _CmHeaderState extends State<_CmHeader>
+@@ -455,164 +452,52 @@ class _CmHeaderState extends State<_CmHeader>
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -5630,7 +5709,7 @@ index eeb51b6..737468a 100644
 +      badge: (!client.authorized && !client.disconnected)
 +          ? translate('Confirm on this computer')
 +          : null,
-+      fingerprint: shortKey.isNotEmpty ? shortKey : null,
++      fingerprint: shortKey.isNotEmpty ? "${translate('Fingerprint')} $shortKey" : null,
 +      elapsed: client.authorized
 +          ? Obx(() => Text(formatDurationToTime(Duration(seconds: _time.value))))
 +          : null,
@@ -5686,7 +5765,7 @@ index eeb51b6..737468a 100644
  class _PrivilegeBoard extends StatefulWidget {
    final Client client;
  
-@@ -623,81 +528,32 @@ class _PrivilegeBoard extends StatefulWidget {
+@@ -623,81 +508,32 @@ class _PrivilegeBoard extends StatefulWidget {
  }
  
  class _PrivilegeBoardState extends State<_PrivilegeBoard> {
@@ -5786,7 +5865,7 @@ index eeb51b6..737468a 100644
                    ? [
                        buildPermissionIcon(
                          client.audio,
-@@ -711,22 +567,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -711,22 +547,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.audio = enabled;
                            });
                          },
@@ -5810,7 +5889,7 @@ index eeb51b6..737468a 100644
                          canModify: canModifyPermission,
                        ),
                      ]
-@@ -743,7 +584,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -743,7 +564,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.keyboard = enabled;
                            });
                          },
@@ -5819,7 +5898,7 @@ index eeb51b6..737468a 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -758,7 +599,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -758,7 +579,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.clipboard = enabled;
                            });
                          },
@@ -5828,7 +5907,7 @@ index eeb51b6..737468a 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -773,7 +614,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -773,7 +594,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.audio = enabled;
                            });
                          },
@@ -5837,7 +5916,7 @@ index eeb51b6..737468a 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -788,7 +629,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -788,7 +609,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.file = enabled;
                            });
                          },
@@ -5846,7 +5925,7 @@ index eeb51b6..737468a 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -803,22 +644,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -803,22 +624,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.restart = enabled;
                            });
                          },
@@ -5870,7 +5949,7 @@ index eeb51b6..737468a 100644
                          canModify: canModifyPermission,
                        ),
                        // only windows support block input
-@@ -835,7 +661,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -835,7 +641,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                                client.blockInput = enabled;
                              });
                            },
@@ -5879,7 +5958,7 @@ index eeb51b6..737468a 100644
                            canModify: canModifyPermission,
                          ),
                        if (bind.mainSupportedPrivacyModeImpls() != '[]')
-@@ -851,13 +677,10 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -851,13 +657,10 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                                client.privacyMode = enabled;
                              });
                            },
@@ -5894,7 +5973,7 @@ index eeb51b6..737468a 100644
        ),
      );
    }
-@@ -865,18 +688,53 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -865,18 +668,55 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
  
  const double buttonBottomMargin = 8;
  
@@ -5939,7 +6018,9 @@ index eeb51b6..737468a 100644
 +    }
 +    if (mounted) {
 +      handleAccept(context);
-+      windowManager.minimize();
++      if (!isWindows && !gFFI.serverModel.clients.any((c) => !c.authorized && !c.disconnected)) {
++        windowManager.minimize();
++      }
 +    }
 +  }
 +
@@ -5955,7 +6036,7 @@ index eeb51b6..737468a 100644
    }
  
    buildAuthorized(BuildContext context) {
-@@ -886,6 +744,7 @@ class _CmControlPanel extends StatelessWidget {
+@@ -886,6 +726,7 @@ class _CmControlPanel extends StatelessWidget {
          model.showElevation &&
          client.type_() == ClientType.remote;
      return Column(
@@ -5963,7 +6044,7 @@ index eeb51b6..737468a 100644
        mainAxisAlignment: MainAxisAlignment.end,
        children: [
          Offstage(
-@@ -1038,13 +897,13 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1038,13 +879,13 @@ class _CmControlPanel extends StatelessWidget {
            children: [
              Expanded(
                child: buildButton(context,
@@ -5979,7 +6060,7 @@ index eeb51b6..737468a 100644
                    ),
                    textColor: Colors.white),
              ),
-@@ -1069,68 +928,28 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1069,68 +910,29 @@ class _CmControlPanel extends StatelessWidget {
    }
  
    buildUnAuthorized(BuildContext context) {
@@ -6056,9 +6137,10 @@ index eeb51b6..737468a 100644
 +      });
 +    }
 +    return ReachApprovalActions(
-+      rejectLabel: translate('Reject'),
++      safetyNote: showAccept ? translate('Only allow requests from people you trust.') : null,
++      rejectLabel: translate('Reject request'),
 +      allowLabel: translate(remember && canRemember ? 'Allow and remember' : 'Allow this connection'),
-+      rememberLabel: translate('Always allow this computer'),
++      rememberLabel: translate('Always allow after administrator verification'),
 +      remember: remember,
 +      confirming: confirming,
 +      onRemember: canRemember ? (value) => localAction(() => setState(() => remember = value)) : null,
@@ -6068,7 +6150,7 @@ index eeb51b6..737468a 100644
    }
  
    Widget buildButton(BuildContext context,
-@@ -1147,21 +966,21 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1147,21 +949,21 @@ class _CmControlPanel extends StatelessWidget {
      if (icon != null) {
        textWidget = Text(
          translate(text),
@@ -6094,7 +6176,7 @@ index eeb51b6..737468a 100644
        decoration: BoxDecoration(
            color: color, borderRadius: borderRadius, border: border),
        child: InkWell(
-@@ -1179,7 +998,7 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1179,7 +981,7 @@ class _CmControlPanel extends StatelessWidget {
          child: Row(
            mainAxisAlignment: MainAxisAlignment.center,
            children: [
@@ -6927,10 +7009,18 @@ index 001887c..6064fac 100644
  
    reset() async {
 diff --git a/flutter/lib/models/model.dart b/flutter/lib/models/model.dart
-index f20127f..32dc934 100644
+index f20127f..2824995 100644
 --- a/flutter/lib/models/model.dart
 +++ b/flutter/lib/models/model.dart
-@@ -271,6 +271,7 @@ class FfiModel with ChangeNotifier {
+@@ -116,6 +116,7 @@ class FfiModel with ChangeNotifier {
+   final _permissions = <String, bool>{};
+   bool? _secure;
+   bool? _direct;
++  bool _retriedResetViaRelay = false;
+   bool _touchMode = false;
+   late VirtualMouseMode virtualMouseMode;
+   Timer? _timer;
+@@ -271,6 +272,7 @@ class FfiModel with ChangeNotifier {
      cachedPeerData.streamType = streamType;
      _secure = secure;
      _direct = direct;
@@ -6938,7 +7028,7 @@ index f20127f..32dc934 100644
      try {
        var connectionType = ConnectionTypeState.find(peerId);
        connectionType.setSecure(secure);
-@@ -432,15 +433,6 @@ class FfiModel with ChangeNotifier {
+@@ -432,15 +434,6 @@ class FfiModel with ChangeNotifier {
          parent.target?.serverModel.updateVoiceCallState(evt);
        } else if (name == 'fingerprint') {
          FingerprintState.find(peerId).value = evt['fingerprint'] ?? '';
@@ -6954,7 +7044,7 @@ index f20127f..32dc934 100644
        } else if (name == "cm_file_transfer_log") {
          if (isDesktop) {
            gFFI.cmFileModel.onFileTransferLog(evt);
-@@ -954,7 +946,7 @@ class FfiModel with ChangeNotifier {
+@@ -954,7 +947,7 @@ class FfiModel with ChangeNotifier {
        _restartReconnectDelayTimer = null;
        reconnect(dialogManager, sessionId, false);
      } else if (type == 'wait-remote-accept-nook') {
@@ -6963,7 +7053,7 @@ index f20127f..32dc934 100644
      } else if (type == 'on-uac' || type == 'on-foreground-elevated') {
        showOnBlockDialog(sessionId, type, title, text, dialogManager);
      } else if (type == 'wait-uac') {
-@@ -1125,7 +1117,7 @@ class FfiModel with ChangeNotifier {
+@@ -1125,7 +1118,7 @@ class FfiModel with ChangeNotifier {
      clearPermissions();
      dialogManager.dismissAll();
      dialogManager.showLoading(translate('Connecting...'),
@@ -6972,7 +7062,7 @@ index f20127f..32dc934 100644
    }
  
    Future<void> showRelayHintDialog(
-@@ -1139,6 +1131,10 @@ class FfiModel with ChangeNotifier {
+@@ -1139,6 +1132,10 @@ class FfiModel with ChangeNotifier {
      if (text.contains("10054") || text.contains("104")) {
        hint = "";
      }
@@ -6983,7 +7073,23 @@ index f20127f..32dc934 100644
      final text2 = "${translate(text)}$hint";
  
      if (parent.target != null &&
-@@ -1166,14 +1162,15 @@ class FfiModel with ChangeNotifier {
+@@ -1152,6 +1149,15 @@ class FfiModel with ChangeNotifier {
+       return;
+     }
+
++    // Retry a dropped desktop session once via normal login. Never retry
++    // denied, pending, file-transfer or already-relayed connections.
++    if (suggestRelay && !_retriedResetViaRelay && direct == true &&
++        pi.isSet.isTrue && parent.target?.closed == false &&
++        parent.target?.connType == ConnType.defaultConn) {
++      _retriedResetViaRelay = true;
++      reconnect(dialogManager, sessionId, true);
++      return;
++    }
+     dialogManager.show(tag: '$sessionId-$type', (setState, close, context) {
+       onClose() {
+         closeConnection();
+@@ -1166,14 +1172,15 @@ class FfiModel with ChangeNotifier {
          content: msgboxContent(type, title, text2),
          actions: [
            dialogButton('Close', onPressed: onClose, isOutline: true),
@@ -7002,7 +7108,7 @@ index f20127f..32dc934 100644
              dialogButton('Connect via relay',
                  onPressed: () => reconnect(dialogManager, sessionId, true),
                  buttonStyle: style),
-@@ -1193,7 +1190,10 @@ class FfiModel with ChangeNotifier {
+@@ -1193,7 +1200,10 @@ class FfiModel with ChangeNotifier {
      // A second show under the same tag would orphan the first overlay: no dismiss can reach it.
      clearWaitingForImage(dialogManager, sessionId);
      dialogManager.show(
@@ -7014,7 +7120,7 @@ index f20127f..32dc934 100644
            title: null,
            content: SelectionArea(child: msgboxContent(type, title, text)),
            actions: [
-@@ -3903,6 +3903,7 @@ class CursorModel with ChangeNotifier {
+@@ -3903,6 +3913,7 @@ class CursorModel with ChangeNotifier {
  }
  
  class QualityMonitorData {
@@ -7022,7 +7128,7 @@ index f20127f..32dc934 100644
    String? speed;
    String? fps;
    String? delay;
-@@ -3916,7 +3917,12 @@ class QualityMonitorModel with ChangeNotifier {
+@@ -3916,7 +3927,12 @@ class QualityMonitorModel with ChangeNotifier {
  
    QualityMonitorModel(this.parent);
    var _show = false;
@@ -7036,7 +7142,7 @@ index f20127f..32dc934 100644
  
    bool get show => _show;
    QualityMonitorData get data => _data;
-@@ -3969,6 +3975,10 @@ class QualityMonitorModel with ChangeNotifier {
+@@ -3969,6 +3985,10 @@ class QualityMonitorModel with ChangeNotifier {
            _data.fps = null;
          }
        }
@@ -7048,10 +7154,129 @@ index f20127f..32dc934 100644
          _data.delay = evt['delay'];
        }
 diff --git a/flutter/lib/models/server_model.dart b/flutter/lib/models/server_model.dart
-index 3e99be9..af129ce 100644
+index 3e99be9..c8f834f 100644
 --- a/flutter/lib/models/server_model.dart
 +++ b/flutter/lib/models/server_model.dart
-@@ -815,6 +815,7 @@ class Client {
+@@ -1,4 +1,6 @@
+ import 'dart:async';
++import 'package:flutter_hbb/native/win32.dart'
++    if (dart.library.html) 'package:flutter_hbb/web/win32.dart' as reachWindows;
+ import 'dart:convert';
+
+ import 'package:flutter/material.dart';
+@@ -11,6 +13,7 @@ import 'package:get/get.dart';
+ import 'package:window_manager/window_manager.dart';
+
+ import '../common.dart';
++import '../common/widgets/reach_session.dart' show canHandOffRequests;
+ import '../common/formatter/id_formatter.dart';
+ import '../desktop/pages/server_page.dart' as desktop;
+ import '../desktop/widgets/tabbar_widget.dart';
+@@ -51,6 +54,30 @@ class ServerModel with ChangeNotifier {
+   final List<Client> _clients = [];
+
+   Timer? cmHiddenTimer;
++  bool _handedOff = false;
++  bool _syncingCm = false;
++
++  Future<void> _syncCm() async {
++    if (_syncingCm || hideCm || desktopType != DesktopType.cm) return;
++    _syncingCm = true;
++    try {
++      final active = _clients.where((c) => !c.disconnected).toList();
++      final covered = isWindows && canHandOffRequests(
++        active.map((c) => c.authorized && c.type_() == ClientType.remote ? c.id : null),
++        reachWindows.sessionDisplayed,
++      );
++      if (active.isEmpty && _handedOff) return;
++      if (covered && !_handedOff) {
++        await hideCmWindow();
++        _handedOff = await windowManager.getOpacity() == 0;
++      } else if (!covered) {
++        _handedOff = false;
++        await showCmWindow();
++      }
++    } finally {
++      _syncingCm = false;
++    }
++  }
+
+   final _wakelockKey = UniqueKey();
+
+@@ -172,7 +199,7 @@ class ServerModel with ChangeNotifier {
+             }
+           } else {
+             _zeroClientLengthCounter = 0;
+-            if (!hideCm) showCmWindow();
++            _syncCm();
+           }
+         }
+       }
+@@ -523,7 +550,7 @@ class ServerModel with ChangeNotifier {
+       if (_clients.isEmpty) {
+         hideCmWindow();
+       } else if (!hideCm) {
+-        showCmWindow();
++        _syncCm();
+       }
+     }
+     if (_clients.length != oldClientLenght) {
+@@ -567,7 +594,7 @@ class ServerModel with ChangeNotifier {
+         tabController.remove(index_disconnected);
+       }
+       if (desktopType == DesktopType.cm && !hideCm) {
+-        showCmWindow();
++        _syncCm();
+       }
+       scrollToBottom();
+       notifyListeners();
+@@ -579,6 +606,9 @@ class ServerModel with ChangeNotifier {
+   }
+
+   void _addTab(Client client) {
++    _handedOff = false;
++    cmHiddenTimer?.cancel();
++    cmHiddenTimer = null;
+     tabController.add(TabInfo(
+         key: client.id.toString(),
+         label: client.name,
+@@ -588,10 +618,10 @@ class ServerModel with ChangeNotifier {
+     Future.delayed(Duration.zero, () async {
+       if (!hideCm) windowOnTop(null);
+     });
+-    // Only do the hidden task when on Desktop.
+-    if (client.authorized && isDesktop) {
++    // On Windows retain the disconnect control until the host window takes over.
++    if (client.authorized && isDesktop && !(isWindows && client.type_() == ClientType.remote)) {
+       cmHiddenTimer = Timer(const Duration(seconds: 3), () {
+-        if (!hideCm) windowManager.minimize();
++        if (!hideCm && !_clients.any((c) => !c.disconnected && !c.authorized)) windowManager.minimize();
+         cmHiddenTimer = null;
+       });
+     }
+@@ -692,6 +722,13 @@ class ServerModel with ChangeNotifier {
+       }
+       parent.target?.invokeMethod("cancel_notification", client.id);
+       client.authorized = true;
++      if (isWindows) {
++        if (client.type_() == ClientType.remote) {
++          _syncCm();
++        } else if (!_clients.any((c) => !c.authorized && !c.disconnected)) {
++          windowManager.minimize();
++        }
++      }
+       notifyListeners();
+     } else {
+       bind.cmLoginRes(connId: client.id, res: res);
+@@ -721,6 +758,7 @@ class ServerModel with ChangeNotifier {
+         parent.target?.invokeMethod("cancel_notification", id);
+       }
+       if (desktopType == DesktopType.cm && _clients.isEmpty) {
++        _handedOff = false;
+         hideCmWindow();
+       }
+       if (isAndroid) androidUpdatekeepScreenOn();
+@@ -815,6 +853,7 @@ class Client {
    String portForward = "";
    String name = "";
    String avatar = "";
@@ -7059,7 +7284,7 @@ index 3e99be9..af129ce 100644
    String peerId = ""; // peer user's id,show at app
    bool keyboard = false;
    bool clipboard = false;
-@@ -845,6 +846,7 @@ class Client {
+@@ -845,6 +884,7 @@ class Client {
      name = json['name'];
      avatar = json['avatar'] ?? '';
      peerId = json['peer_id'];
@@ -7067,7 +7292,7 @@ index 3e99be9..af129ce 100644
      keyboard = json['keyboard'];
      clipboard = json['clipboard'];
      audio = json['audio'];
-@@ -870,6 +872,7 @@ class Client {
+@@ -870,6 +910,7 @@ class Client {
      data['name'] = name;
      data['avatar'] = avatar;
      data['peer_id'] = peerId;
@@ -7246,3 +7471,59 @@ index b1a271e..d75a652 100644
 +    expect(IDTextInputFormatter().formatEditUpdate(input, committed).text, '1 234');
 +  });
  }
+diff --git a/flutter/lib/native/win32.dart b/flutter/lib/native/win32.dart
+index 29f3733..c3a1d9a 100644
+--- a/flutter/lib/native/win32.dart
++++ b/flutter/lib/native/win32.dart
+@@ -39,3 +39,38 @@ Pointer<win32.OSVERSIONINFOEX> _getOSVERSIONINFOEXPointer() {
+     ..wReserved = 0;
+   return pointer;
+ }
++
++// Presentation only. The kernel releases these markers if the main process exits.
++// Session authorization always comes from the server, never from a marker.
++final _displayed = <int,int>{};
++String _displayName(int id) => 'Local\\YoriDesk.HostStatus.$id';
++void displaySessions(Set<int> ids) {
++  for (final id in _displayed.keys.toSet().difference(ids)) {
++    win32.CloseHandle(_displayed.remove(id)!);
++  }
++  for (final id in ids.difference(_displayed.keys.toSet())) {
++    final name = _displayName(id).toNativeUtf16();
++    try {
++      final handle = win32.CreateEvent(nullptr, 1, 1, name);
++      if (handle != 0) _displayed[id] = handle;
++    } finally { malloc.free(name); }
++  }
++}
++bool sessionDisplayed(int id) {
++  if (_displayed.containsKey(id)) return true;
++  final name = _displayName(id).toNativeUtf16();
++  try {
++    final handle = win32.OpenEvent(0x00100000, 0, name); // SYNCHRONIZE
++    if (handle == 0) return false;
++    win32.CloseHandle(handle);
++    return true;
++  } finally { malloc.free(name); }
++}
++int clipboardVersion() => win32.GetClipboardSequenceNumber();
++
++void clearClipboardVersion(int version) {
++  if (win32.OpenClipboard(0) == 0) return;
++  try {
++    if (clipboardVersion() == version) win32.EmptyClipboard();
++  } finally { win32.CloseClipboard(); }
++}
+diff --git a/flutter/lib/web/win32.dart b/flutter/lib/web/win32.dart
+index 358cb5e..0e62ddf 100644
+--- a/flutter/lib/web/win32.dart
++++ b/flutter/lib/web/win32.dart
+@@ -3,3 +3,8 @@
+ int getWindowsTargetBuildNumber_() {
+   return 0;
+ }
++
++void displaySessions(Set<int> ids) {}
++bool sessionDisplayed(int id) => false;
++int clipboardVersion() => 0;
++void clearClipboardVersion(int version) {}

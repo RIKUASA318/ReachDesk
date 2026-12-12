@@ -321,6 +321,7 @@ internal static class ReachUpdate {
             return 0;
         }
         string baseUrl = "https://github.com/" + Repo + "/releases/download/" + tagName + "/";
+        if (quiet && !probe && Execute(Path.Combine(Root, "YoriDesk.exe"), "--reach-update-idle", false) != 0) return 0;
         string nextVersion = probe ? null : TryFetchDisplayVersion(baseUrl);
         string versionPill = nextVersion != null ? ("v" + ClientVersion + "  →  v" + nextVersion) : null;
         string update = nextVersion != null ? ClientVersion + " → " + nextVersion : Language.Text("有新版本可用", "An update is available", "更新があります");
@@ -358,7 +359,7 @@ internal static class ReachUpdate {
                 if (!Confirm(
                     Language.Text("安装包已验证。请保存工作并结束远程会话，然后点击确定升级。", "Installer verified. Save your work and end remote sessions, then select OK to update.", "検証が完了しました。作業を保存し、遠隔セッションを終了してから OK で更新してください。"),
                     versionPill,
-                    Language.Text("签名已验证", "Verified", "検証済み"),
+                    Language.Text("安装包已验证", "Installer verified", "インストーラーを検証済み"),
                     true)) return 0;
                 if (Execute(Path.Combine(Root, "YoriDesk.exe"), "--reach-update-idle", false) != 0)
                     throw new Exception(Language.Text("有正在使用的远程连接，或当前无法确认连接状态。请稍后再试。", "A remote session is active or its status could not be checked. Try again later.", "使用中のセッションがあるか、状態を確認できません。後でもう一度お試しください。"));
@@ -407,7 +408,7 @@ internal static class ReachUpdate {
             };
 
             var root = new StackPanel();
-            root.Children.Add(MakeHeader(icon, Language.Text("签名已验证", "Signed", "署名済み"), true));
+            root.Children.Add(MakeHeader(icon, Language.Text("更新清单已验证", "Manifest verified", "更新情報を検証済み"), true));
 
             var content = new StackPanel { Margin = new Thickness(22, 18, 22, 20) };
             var statusLabel = new TextBlock {
