@@ -7,8 +7,9 @@ import win32event
 import win32process
 import time
 
-from test_settings_ui import dismiss_version_result, install_dir, open_update
+from test_settings_ui import dismiss_version_result, install_dir, open_update, uia
 from pywinauto import Desktop
+from pywinauto.uia_defines import NoPatternInterfaceError
 
 helper = install_dir / ("YoriUpdate.exe" if (install_dir / "YoriUpdate.exe").exists() else "ReachUpdate.exe")
 digest = lambda p: hashlib.sha256(p.read_bytes()).digest()
@@ -32,14 +33,22 @@ def accept_prompt(expected):
     while time.monotonic() < deadline and running():
         for title in UPDATER_TITLES:
             for window in desktop.windows(process=pid, title=title):
-                labels = " ".join(w.window_text() for w in window.descendants())
+                uia_win = uia.window(handle=window.handle)
+                descendants = uia_win.descendants()
+                labels = " ".join(w.window_text() for w in descendants if w.window_text())
                 if any(target in labels for target in targets):
-                    buttons = [b for b in window.descendants() if b.friendly_class_name() == "Button"]
-                    # A one-button Windows information box can expose IDCANCEL.
+                    buttons = [b for b in descendants if b.element_info.control_type == "Button"]
                     if len(buttons) == 1:
-                        buttons[0].click()
+                        target_btn = buttons[0]
                     else:
-                        next(b for b in buttons if b.control_id() == 1 or b.window_text() == "确定").click()
+                        target_btn = next(
+                            (b for b in buttons if b.element_info.automation_id == "PrimaryButton" or b.window_text().strip() in ("确定", "OK")),
+                            buttons[-1],
+                        )
+                    try:
+                        target_btn.invoke()
+                    except (AttributeError, NotImplementedError, NoPatternInterfaceError):
+                        target_btn.click_input()
                     return
                 if labels and "更新未完成" in labels:
                     raise RuntimeError(labels)
@@ -73,7 +82,8 @@ while time.monotonic() < deadline and running():
             w.children(class_name="Button")[0].click()
     for title in UPDATER_TITLES:
         for window in desktop.windows(process=pid, title=title):
-            labels = " ".join(w.window_text() for w in window.descendants())
+            uia_win = uia.window(handle=window.handle)
+            labels = " ".join(w.window_text() for w in uia_win.descendants() if w.window_text())
             if "更新未完成" in labels:
                 raise RuntimeError(labels)
     time.sleep(.5)

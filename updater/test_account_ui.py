@@ -43,17 +43,22 @@ else:
         window = open_general()
         find_label(expected, embedded=True)
 
-press(window, "账户登录")
-def login_visible():
-    labels = [node.window_text().strip().lower() for node in window.descendants()]
-    return (any("github" in label or "google" in label or "microsoft" in label for label in labels)
-            or (any("username" in label or "用户名" in label for label in labels)
-                and any("password" in label or "密码" in label for label in labels)))
+if int(os.environ["SOURCE_BUILD"]) >= 72:
+    labels = [node.window_text().strip() for node in window.descendants() if node.window_text()]
+    assert not any("账户登录" in text or "Sign in to YoriDesk" in text for text in labels), labels
+    print("Verified dead account sign-in button is hidden on the public relay server.")
+else:
+    press(window, "账户登录")
+    def login_visible():
+        labels = [node.window_text().strip().lower() for node in window.descendants()]
+        return (any("github" in label or "google" in label or "microsoft" in label for label in labels)
+                or (any("username" in label or "用户名" in label for label in labels)
+                    and any("password" in label or "密码" in label for label in labels)))
 
-try:
-    wait_until(20, .25, login_visible)
-except Exception:
-    print("Visible account controls", ascii([(c.element_info.control_type, c.window_text())
-          for c in window.descendants() if c.window_text()][:80]), flush=True)
-    raise
-print("Opened the account sign-in dialog from the header and paused and resumed incoming connections.")
+    try:
+        wait_until(20, .25, login_visible)
+    except Exception:
+        print("Visible account controls", ascii([(c.element_info.control_type, c.window_text())
+              for c in window.descendants() if c.window_text()][:80]), flush=True)
+        raise
+    print("Opened the account sign-in dialog from the header and paused and resumed incoming connections.")

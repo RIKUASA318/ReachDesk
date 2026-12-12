@@ -481,6 +481,104 @@ class ReachMenuIcon extends StatelessWidget {
       SizedBox.square(dimension: 20, child: Center(child: icon));
 }
 
+/// Compact live telemetry pill shown in the active remote session title bar.
+class ReachLiveStatusPill extends StatelessWidget {
+  const ReachLiveStatusPill({
+    super.key,
+    required this.pathLabel,
+    required this.isDirect,
+    required this.elapsedText,
+    this.delay,
+    this.fps,
+    this.codec,
+    this.tooltip,
+    this.onTap,
+  });
+
+  final String pathLabel;
+  final bool isDirect;
+  final String elapsedText;
+  final String? delay;
+  final String? fps;
+  final String? codec;
+  final String? tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final dotColor = isDirect
+        ? (dark ? _mintBright : _mint)
+        : const Color(0xFFF59E0B);
+    final bg = dark ? const Color(0xFF28273B) : const Color(0xFFF2F3FA);
+    final fg = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final cleanDelay = (delay ?? '').trim();
+    final cleanFps = (fps ?? '').trim();
+    final cleanCodec = (codec ?? '').trim();
+    final parts = <String>[
+      if (cleanDelay.isNotEmpty)
+        cleanDelay.toLowerCase().contains('ms') ? cleanDelay : '${cleanDelay}ms',
+      if (cleanFps.isNotEmpty)
+        cleanFps.toLowerCase().contains('fps') ? cleanFps : '$cleanFps FPS',
+      if (cleanCodec.isNotEmpty) cleanCodec,
+      elapsedText,
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Tooltip(
+        message: tooltip ?? '',
+        child: Material(
+          color: bg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+            side: BorderSide(color: theme.dividerColor),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  pathLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11.5,
+                  ),
+                ),
+                for (final part in parts) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: Text('·', style: TextStyle(color: muted, fontSize: 11.5)),
+                  ),
+                  Text(
+                    part,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: muted,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11.5,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Fixed title-bar actions for the active controller session.
 class ReachSessionBar extends StatelessWidget {
   const ReachSessionBar({super.key, required this.label, required this.disconnectLabel,

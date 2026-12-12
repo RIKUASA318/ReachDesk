@@ -136,7 +136,7 @@ Widget _settingChoice(String title, String current, Map<String, String> choices,
                             ])))),
             ],
             child: Container(
-                width: 196,
+                width: 244,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(

@@ -14,13 +14,35 @@ index 0f03b26..244ebf9 100644
          "fr" => fr::T.deref(),
          "zh-cn" => cn::T.deref(),
 diff --git a/src/lang/cn.rs b/src/lang/cn.rs
-index 1357a40..9d1b3b0 100644
+index 1357a40..485fd9c 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -1,6 +1,149 @@
+@@ -1,6 +1,171 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
++        ("Security settings", "安全设置"),
++        ("Copy ID & password", "复制设备码和密码"),
++        ("Approval required", "手动确认连接"),
++        ("Permanent password", "固定访问密码"),
++        ("Recent & favorite devices", "最近与收藏设备"),
++        ("View all", "查看全部"),
++        ("Open desktop", "打开远程桌面"),
++        ("Resources and diagnostics", "支持与诊断"),
++        ("Official website", "官方网站"),
++        ("Release notes", "更新日志"),
++        ("View version history and changelog", "查看版本历史与更新说明"),
++        ("Open install folder", "打开安装目录"),
++        ("Export diagnostic logs", "导出诊断日志"),
++        ("Save recent client logs to Desktop for troubleshooting", "将近期运行日志导出到桌面以便排查问题"),
++        ("Diagnostic logs exported to Desktop", "诊断日志已导出到桌面"),
++        ("Exporting…", "导出中…"),
++        ("GNU AGPL v3 License", "GNU AGPL v3 协议"),
++        ("Free and open-source software", "自由开源软件许可协议"),
++        ("P2P", "P2P 直连"),
++        ("Relay", "中继"),
++        ("Ultra HD", "超清原画"),
++        ("Smooth", "流畅"),
 +        ("Open startup settings", "打开启动设置"),
 +        ("This startup entry is disabled in Windows.", "Windows 已禁用 YoriDesk 的启动项。"),
 +        ("Proxy settings", "代理设置"),
@@ -167,7 +189,7 @@ index 1357a40..9d1b3b0 100644
          ("Status", "状态"),
          ("Your Desktop", "你的桌面"),
          ("desk_tip", "你的桌面可以通过下面的 ID 和密码访问。"),
-@@ -258,10 +401,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -258,10 +423,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Three-Finger vertically", "三指垂直滑动"),
          ("Mouse Wheel", "鼠标滚轮"),
          ("Two-Finger Move", "双指移动"),
@@ -181,7 +203,7 @@ index 1357a40..9d1b3b0 100644
          ("No permission of file transfer", "没有文件传输权限"),
          ("Note", "备注"),
          ("Connection", "连接"),
-@@ -441,6 +584,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -441,6 +606,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Voice call", "语音通话"),
          ("Text chat", "文字聊天"),
          ("Stop voice call", "停止语音通话"),
@@ -189,7 +211,7 @@ index 1357a40..9d1b3b0 100644
          ("relay_hint_tip", "可能无法直连，可以尝试中继连接。\n另外，如果想直接使用中继连接，可以在 ID 后面添加/r，如果最近访问里存在该卡片，也可以在卡片选项里选择强制走中继连接。"),
          ("Reconnect", "重连"),
          ("Codec", "编解码"),
-@@ -759,7 +903,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -759,7 +925,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("whitelist_cidr_tip", "支持 CIDR 写法，例如 192.168.1.0/24"),
          ("Continue", "继续"),
          ("Browser didn't open? Use the url below to sign in.", "浏览器未打开？请使用下方网址登录。"),
@@ -199,13 +221,35 @@ index 1357a40..9d1b3b0 100644
          ("sync-clipboard-between-sessions-tip", "在一个远程会话中复制的文本或图片也会发送到其他已连接会话的剪贴板。"),
          ("terminal-clipboard-write-tip", "终端中的一个应用希望将文本复制到此设备的剪贴板。如果授权，此权限将适用于所有连接中的终端应用，直到您在设置中关闭为止。手动复制和粘贴不受影响。"),
 diff --git a/src/lang/ja.rs b/src/lang/ja.rs
-index cb63f9d..ef515ab 100644
+index cb63f9d..38a71c7 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -1,6 +1,150 @@
+@@ -1,6 +1,172 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
++        ("Security settings", "セキュリティ設定"),
++        ("Copy ID & password", "ID とパスワードをコピー"),
++        ("Approval required", "承認が必要"),
++        ("Permanent password", "固定パスワード"),
++        ("Recent & favorite devices", "最近・お気に入りデバイス"),
++        ("View all", "すべて表示"),
++        ("Open desktop", "デスクトップを開く"),
++        ("Resources and diagnostics", "サポートと診断"),
++        ("Official website", "公式サイト"),
++        ("Release notes", "リリースノート"),
++        ("View version history and changelog", "バージョン履歴と変更内容を表示"),
++        ("Open install folder", "インストール先を開く"),
++        ("Export diagnostic logs", "診断ログを書き出す"),
++        ("Save recent client logs to Desktop for troubleshooting", "問題解析のため最近のログをデスクトップに保存します"),
++        ("Diagnostic logs exported to Desktop", "診断ログをデスクトップに書き出しました"),
++        ("Exporting…", "書き出し中…"),
++        ("GNU AGPL v3 License", "GNU AGPL v3 ライセンス"),
++        ("Free and open-source software", "フリー・オープンソースソフトウェア"),
++        ("P2P", "P2P 直結"),
++        ("Relay", "中継"),
++        ("Ultra HD", "超高画質"),
++        ("Smooth", "スムーズ"),
 +        ("Open startup settings", "スタートアップ設定を開く"),
 +        ("Start YoriDesk in the tray when you sign in.", "現在の Windows アカウントでサインインしたときにトレイで起動します。"),
 +        ("This startup entry is disabled in Windows.", "Windows で YoriDesk のスタートアップが無効になっています。"),
@@ -353,7 +397,7 @@ index cb63f9d..ef515ab 100644
          ("Status", "状態"),
          ("Your Desktop", "あなたのコンピューター"),
          ("desk_tip", "下記の ID とパスワードでこのコンピューターにアクセスできます。"),
-@@ -441,6 +585,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -441,6 +607,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Voice call", "音声通話"),
          ("Text chat", "テキストチャット"),
          ("Stop voice call", "音声通話を終了"),

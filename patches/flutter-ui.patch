@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
-index ec7ab98..0df34ee 100644
+index ec7ab98..e29c2dd 100644
 --- a/flutter/lib/common.dart
 +++ b/flutter/lib/common.dart
 @@ -1,4 +1,6 @@
@@ -1236,7 +1236,7 @@ index 3064a91..830e822 100644
  const Duration kTabTransitionDuration = Duration.zero;
  const double kEmptyMarginTop = 50;
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index d5facfa..12c5783 100644
+index d5facfa..d7e503a 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
 @@ -1,10 +1,19 @@
@@ -1302,12 +1302,14 @@ index d5facfa..12c5783 100644
  
    final AllPeersLoader _allPeersLoader = AllPeersLoader();
  
-@@ -220,11 +238,27 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -220,11 +238,31 @@ class _ConnectionPageState extends State<ConnectionPage>
    void initState() {
      super.initState();
      _allPeersLoader.init(setState);
 +    if (widget.localPane != null) {
 +      _directory.addListener(_onDirectoryChanged);
++      gFFI.favoritePeersModel.addListener(_onLocalPeersChanged);
++      gFFI.recentPeersModel.addListener(_onLocalPeersChanged);
 +      _directory.start();
 +      final layout = int.tryParse(bind.getLocalFlutterOption(k: kOptionPeerCardUiType));
 +      if (layout != null && layout >= 0 && layout < PeerUiType.values.length) {
@@ -1318,6 +1320,8 @@ index d5facfa..12c5783 100644
 +      WidgetsBinding.instance.addPostFrameCallback((_) {
 +        if (mounted) {
 +          _allPeersLoader.getAllPeers();
++          bind.mainLoadFavPeers();
++          bind.mainLoadRecentPeers();
 +          ReachUpdateSettings.checkOnStartup();
 +        }
 +      });
@@ -1332,14 +1336,46 @@ index d5facfa..12c5783 100644
            setState(() {
              _idController.id = lastRemoteId;
            });
-@@ -236,8 +270,20 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -236,8 +274,54 @@ class _ConnectionPageState extends State<ConnectionPage>
      windowManager.addListener(this);
    }
  
++  List<Peer> get _sidebarPeers {
++    final merged = <String, Peer>{};
++    for (final p in _directory.devices) {
++      merged[p.id] = p;
++    }
++    for (final p in gFFI.favoritePeersModel.peers) {
++      merged.putIfAbsent(p.id, () => p);
++    }
++    return merged.values.toList();
++  }
++
++  List<Peer> get _quickHomePeers {
++    final merged = <String, Peer>{};
++    for (final p in gFFI.favoritePeersModel.peers) {
++      merged[p.id] = p;
++    }
++    for (final p in gFFI.recentPeersModel.peers) {
++      merged.putIfAbsent(p.id, () => p);
++    }
++    return merged.values.take(6).toList();
++  }
++
++  void _onLocalPeersChanged() {
++    if (!mounted) return;
++    setState(() {
++      if (selectedId.isNotEmpty && !_sidebarPeers.any((p) => p.id == selectedId)) {
++        selectedId = '';
++        if (panel == 'device') panel = 'assist';
++      }
++    });
++  }
++
 +  void _onDirectoryChanged() {
 +    if (!mounted) return;
 +    setState(() {
-+      if (selectedId.isNotEmpty && !_directory.devices.any((p) => p.id == selectedId)) {
++      if (selectedId.isNotEmpty && !_sidebarPeers.any((p) => p.id == selectedId)) {
 +        selectedId = '';
 +        if (panel == 'device') panel = 'assist';
 +      }
@@ -1349,11 +1385,13 @@ index d5facfa..12c5783 100644
    @override
    void dispose() {
 +    _directory.removeListener(_onDirectoryChanged);
++    gFFI.favoritePeersModel.removeListener(_onLocalPeersChanged);
++    gFFI.recentPeersModel.removeListener(_onLocalPeersChanged);
 +    _directory.dispose();
      _idController.dispose();
      windowManager.removeListener(this);
      _allPeersLoader.clear();
-@@ -303,6 +349,303 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -303,6 +387,408 @@ class _ConnectionPageState extends State<ConnectionPage>
  
    @override
    Widget build(BuildContext context) {
@@ -1383,7 +1421,8 @@ index d5facfa..12c5783 100644
 +      });
 +    }
 +    final theme = Theme.of(context);
-+    final peers = _directory.devices;
++    final peers = _sidebarPeers;
++    final favIds = gFFI.favoritePeersModel.peers.map((p) => p.id).toSet();
 +    Peer? selected;
 +    for (final peer in peers) {
 +      if (peer.id == selectedId) selected = peer;
@@ -1448,11 +1487,14 @@ index d5facfa..12c5783 100644
 +                  () => navigate('assist')),
 +              group(translate('My devices')),
 +              for (final peer in peers)
-+                item(deviceName(peer), Icons.desktop_windows_outlined,
++                item(
++                    deviceName(peer),
++                    favIds.contains(peer.id)
++                        ? Icons.star_rounded
++                        : Icons.desktop_windows_outlined,
 +                    section == null && panel == 'device' && selectedId == peer.id, () {
 +                  DesktopTabPage.settingsSection.value = null;
 +                  setState(() { selectedId = peer.id; panel = 'device'; });
-+
 +                }),
 +              item(translate('All devices'), Icons.grid_view, section == null && panel == 'all',
 +                  () => navigate('all')),
@@ -1508,7 +1550,7 @@ index d5facfa..12c5783 100644
 +                  ]);
 +                })
 +            : panel == 'device' && selected != null ? devicePanel(selected)
-+            : buildReachAssistance(context, compact))),
++            : buildReachAssistance(context, compact, () => navigate('all')))),
 +      ]);
 +      if (!isWindows || bind.isOutgoingOnly()) return home;
 +      return ReachHostStatus(
@@ -1521,9 +1563,11 @@ index d5facfa..12c5783 100644
 +    });
 +  }
 +
-+  Widget buildReachAssistance(BuildContext context, bool compact) {
++  Widget buildReachAssistance(BuildContext context, bool compact, VoidCallback openAllDevices) {
 +    final theme = Theme.of(context);
 +    final dark = theme.brightness == Brightness.dark;
++    final quickPeers = _quickHomePeers;
++    final favIds = gFFI.favoritePeersModel.peers.map((p) => p.id).toSet();
 +    Widget card(Widget child) => Container(
 +      padding: EdgeInsets.all(compact ? 18 : 24),
 +      decoration: BoxDecoration(
@@ -1555,6 +1599,88 @@ index d5facfa..12c5783 100644
 +          const SizedBox(height: 14),
 +          _buildRemoteIDTextField(context),
 +        ])),
++        if (quickPeers.isNotEmpty) ...[
++          const SizedBox(height: 16),
++          card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
++            Row(children: [
++              Icon(Icons.history_rounded, size: 18, color: theme.colorScheme.secondary),
++              const SizedBox(width: 8),
++              Text(translate('Recent & favorite devices'),
++                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
++              const Spacer(),
++              TextButton(
++                onPressed: openAllDevices,
++                child: Text(translate('View all')),
++              ),
++            ]),
++            const SizedBox(height: 10),
++            Wrap(
++              spacing: 10,
++              runSpacing: 10,
++              children: [
++                for (final peer in quickPeers)
++                  Container(
++                    width: compact ? double.infinity : 268,
++                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
++                    decoration: BoxDecoration(
++                      color: dark ? const Color(0xFF2B2A40) : const Color(0xFFF6F7FC),
++                      borderRadius: BorderRadius.circular(12),
++                      border: Border.all(color: theme.dividerColor),
++                    ),
++                    child: Row(children: [
++                      Icon(
++                        favIds.contains(peer.id)
++                            ? Icons.star_rounded
++                            : Icons.desktop_windows_outlined,
++                        size: 18,
++                        color: favIds.contains(peer.id)
++                            ? const Color(0xFFF59E0B)
++                            : theme.colorScheme.primary,
++                      ),
++                      const SizedBox(width: 10),
++                      Expanded(
++                        child: Column(
++                          crossAxisAlignment: CrossAxisAlignment.start,
++                          mainAxisSize: MainAxisSize.min,
++                          children: [
++                            Text(
++                              deviceName(peer),
++                              maxLines: 1,
++                              overflow: TextOverflow.ellipsis,
++                              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
++                            ),
++                            Text(
++                              formatID(peer.id),
++                              maxLines: 1,
++                              overflow: TextOverflow.ellipsis,
++                              style: theme.textTheme.bodySmall?.copyWith(
++                                color: theme.colorScheme.onSurfaceVariant,
++                              ),
++                            ),
++                          ],
++                        ),
++                      ),
++                      IconButton(
++                        tooltip: translate('File transfer'),
++                        visualDensity: VisualDensity.compact,
++                        iconSize: 18,
++                        onPressed: () => connect(context, peer.id, isFileTransfer: true),
++                        icon: const Icon(Icons.folder_open_rounded),
++                      ),
++                      IconButton(
++                        tooltip: translate('Open desktop'),
++                        visualDensity: VisualDensity.compact,
++                        iconSize: 19,
++                        color: theme.colorScheme.primary,
++                        onPressed: () => connect(context, peer.id),
++                        icon: const Icon(Icons.play_circle_fill_rounded),
++                      ),
++                    ]),
++                  ),
++              ],
++            ),
++          ])),
++        ],
 +      ])),
 +      if (!bind.isOutgoingOnly()) OnlineStatusWidget(),
 +    ]);
@@ -1564,9 +1690,10 @@ index d5facfa..12c5783 100644
 +    final theme = Theme.of(context);
 +    final dark = theme.brightness == Brightness.dark;
 +    final id = peer.id;
++    final isCloudOwned = _directory.devices.any((p) => p.id == id);
++    final isFav = gFFI.favoritePeersModel.peers.any((p) => p.id == id);
 +    Future<void> open({bool? watch, bool files = false, bool terminal = false,
 +        bool tunnel = false}) async {
-+      if (!_directory.devices.any((p) => p.id == id)) return;
 +      await connect(context, id, viewOnly: watch, isFileTransfer: files,
 +          isTerminal: terminal, isTcpTunneling: tunnel);
 +    }
@@ -1630,6 +1757,17 @@ index d5facfa..12c5783 100644
 +              onSelected: (action) async {
 +                if (action == 'copy') {
 +                  await Clipboard.setData(ClipboardData(text: id));
++                  showToast(translate('Copied'));
++                } else if (action == 'fav') {
++                  final favs = (await bind.mainGetFav()).toList();
++                  if (isFav) {
++                    favs.remove(id);
++                  } else if (!favs.contains(id)) {
++                    favs.add(id);
++                  }
++                  await bind.mainStoreFav(favs: favs);
++                  bind.mainLoadFavPeers();
++                  if (mounted) setState(() {});
 +                } else if (action == 'forget') {
 +                  await bind.mainForgetPassword(id: id);
 +                  final remains = await bind.mainPeerHasPassword(id: id);
@@ -1640,6 +1778,10 @@ index d5facfa..12c5783 100644
 +              },
 +              itemBuilder: (_) => [
 +                PopupMenuItem(value: 'copy', child: Text(translate('Copy ID'))),
++                PopupMenuItem(
++                  value: 'fav',
++                  child: Text(translate(isFav ? 'Unfavorite device' : 'Favorite device')),
++                ),
 +                if (password.data == true)
 +                  PopupMenuItem(value: 'forget', child: Text(translate('Forget Password'))),
 +              ],
@@ -1647,9 +1789,10 @@ index d5facfa..12c5783 100644
 +          ),
 +        ])),
 +      ])),
-+      ReachQuickApps(key: ValueKey([_directory.pinScope, id].join('/')), peer: id,
-+          scope: _directory.pinScope,
-+          stillOwned: () => _directory.devices.any((p) => p.id == id)),
++      if (isCloudOwned)
++        ReachQuickApps(key: ValueKey([_directory.pinScope, id].join('/')), peer: id,
++            scope: _directory.pinScope,
++            stillOwned: () => _directory.devices.any((p) => p.id == id)),
 +    ]);
 +  }
 +
@@ -1657,7 +1800,7 @@ index d5facfa..12c5783 100644
      final isOutgoingOnly = bind.isOutgoingOnly();
      return Column(
        children: [
-@@ -340,54 +683,19 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -340,54 +826,136 @@ class _ConnectionPageState extends State<ConnectionPage>
          isTcpTunneling: isTcpTunneling);
    }
  
@@ -1699,23 +1842,157 @@ index d5facfa..12c5783 100644
    /// UI for the remote ID TextField.
    /// Search for a peer.
    Widget _buildRemoteIDTextField(BuildContext context) {
++    final inline = widget.localPane != null;
++    final buttonHeight = inline ? 48.0 : 40.0;
++    final actionControls = <Widget>[
++      SizedBox(
++        height: buttonHeight,
++        child: ValueListenableBuilder<TextEditingValue>(
++          valueListenable: _idController,
++          builder: (_, value, __) => ElevatedButton(
++            style: ElevatedButton.styleFrom(
++              padding: const EdgeInsets.symmetric(horizontal: 24),
++              shape: RoundedRectangleBorder(
++                  borderRadius: BorderRadius.circular(10)),
++            ),
++            onPressed: trimID(value.text).isEmpty ? null : () => onConnect(),
++            child: Text(translate("Connect"),
++                style: const TextStyle(fontWeight: FontWeight.w600)),
++          ),
++        ),
++      ),
++      const SizedBox(width: 8),
++      Container(
++        height: buttonHeight,
++        width: buttonHeight,
++        decoration: BoxDecoration(
++          color: Theme.of(context).brightness == Brightness.dark
++              ? const Color(0xFF2B2A40)
++              : const Color(0xFFF5F6FB),
++          border: Border.all(color: Theme.of(context).dividerColor),
++          borderRadius: BorderRadius.circular(10),
++        ),
++        child: Center(
++          child: StatefulBuilder(
++            builder: (context, setState) {
++              var offset = Offset(0, 0);
++              return Obx(() => InkWell(
++                    borderRadius: BorderRadius.circular(10),
++                    child: SizedBox(
++                      width: buttonHeight,
++                      height: buttonHeight,
++                      child: Center(
++                        child: _menuOpen.value
++                            ? Transform.rotate(
++                                angle: pi,
++                                child: const Icon(Icons.more_horiz_rounded, size: 18),
++                              )
++                            : const Icon(Icons.more_horiz_rounded, size: 18),
++                      ),
++                    ),
++                    onTapDown: (e) {
++                      offset = e.globalPosition;
++                    },
++                    onTap: () async {
++                      _menuOpen.value = true;
++                      final x = offset.dx;
++                      final y = offset.dy;
++                      await mod_menu
++                          .showMenu(
++                        context: context,
++                        position: RelativeRect.fromLTRB(x, y, x, y),
++                        items: [
++                          (
++                            'Transfer file',
++                            () => onConnect(isFileTransfer: true)
++                          ),
++                          if (!isViewCameraMenuHidden())
++                            (
++                              'View camera',
++                              () => onConnect(isViewCamera: true)
++                            ),
++                          if (!isTerminalMenuHidden())
++                            (
++                              '${translate('Terminal')} (beta)',
++                              () => onConnect(isTerminal: true)
++                            ),
++                          if (isDesktop && !isTcpTunnelingMenuHidden())
++                            (
++                              'TCP tunneling',
++                              () => onConnect(isTcpTunneling: true)
++                            ),
++                        ]
++                            .map<MenuEntryBase<String>>(
++                                (e) => MenuEntryButton<String>(
++                                  childBuilder: (TextStyle? style) =>
++                                      Text(
++                                    translate(e.$1),
++                                    style: style,
++                                  ),
++                                  proc: () => e.$2(),
++                                  padding: EdgeInsets.symmetric(
++                                      horizontal:
++                                          kDesktopMenuPadding.left),
++                                  dismissOnClicked: true,
++                                ))
++                            .map((e) => e.build(
++                                context,
++                                const MenuConfig(
++                                    commonColor: CustomPopupMenuTheme
++                                        .commonColor,
++                                    height:
++                                        CustomPopupMenuTheme.height,
++                                    dividerHeight:
++                                        CustomPopupMenuTheme
++                                            .dividerHeight)))
++                            .expand((i) => i)
++                            .toList(),
++                        elevation: 8,
++                      )
++                          .then((_) {
++                        _menuOpen.value = false;
++                      });
++                    },
++                  ));
++            },
++          ),
++        ),
++      ),
++    ];
      var w = Container(
-       width: 320 + 20 * 2,
+-      width: 320 + 20 * 2,
 -      padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
 -      decoration: BoxDecoration(
-+      padding: widget.localPane != null ? EdgeInsets.zero : const EdgeInsets.fromLTRB(20, 24, 20, 22),
-+      decoration: widget.localPane != null ? null : BoxDecoration(
++      width: inline ? double.infinity : 320 + 20 * 2,
++      padding: inline ? EdgeInsets.zero : const EdgeInsets.fromLTRB(20, 24, 20, 22),
++      decoration: inline ? null : BoxDecoration(
            borderRadius: const BorderRadius.all(Radius.circular(13)),
            border: Border.all(color: Theme.of(context).colorScheme.background)),
        child: Ink(
          child: Column(
            children: [
 -            getConnectionPageTitle(context, false).marginOnly(bottom: 15),
-+            if (widget.localPane == null) getConnectionPageTitle(context, false).marginOnly(bottom: 15),
++            if (!inline) getConnectionPageTitle(context, false).marginOnly(bottom: 15),
              Row(
                children: [
                  Expanded(
-@@ -473,6 +781,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -456,8 +1024,8 @@ class _ConnectionPageState extends State<ConnectionPage>
+                           focusNode: fieldFocusNode,
+                           style: const TextStyle(
+                             fontFamily: 'WorkSans',
+-                            fontSize: 22,
+-                            height: 1.4,
++                            fontSize: 20,
++                            height: 1.35,
+                           ),
+                           maxLines: 1,
+                           cursorColor:
+@@ -469,10 +1037,11 @@ class _ConnectionPageState extends State<ConnectionPage>
+                                   ? null
+                                   : translate('Enter Remote ID'),
+                               contentPadding: const EdgeInsets.symmetric(
+-                                  horizontal: 15, vertical: 13)),
++                                  horizontal: 15, vertical: 12)),
                            controller: fieldTextEditingController,
                            inputFormatters: [IDTextInputFormatter()],
                            onChanged: (v) {
@@ -1723,7 +2000,7 @@ index d5facfa..12c5783 100644
                              _idController.id = v;
                            },
                            onSubmitted: (_) {
-@@ -482,6 +791,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -482,6 +1051,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                    },
                    onSelected: (option) {
                      setState(() {
@@ -1731,7 +2008,7 @@ index d5facfa..12c5783 100644
                        _idController.id = option.id;
                        FocusScope.of(context).unfocus();
                      });
-@@ -504,18 +814,21 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -504,22 +1074,25 @@ class _ConnectionPageState extends State<ConnectionPage>
                        alignment: Alignment.topLeft,
                        child: Container(
                            decoration: BoxDecoration(
@@ -1758,92 +2035,156 @@ index d5facfa..12c5783 100644
                                  child: ConstrainedBox(
                                    constraints: BoxConstraints(
                                      maxHeight: maxHeight,
-@@ -551,36 +864,53 @@ class _ConnectionPageState extends State<ConnectionPage>
+-                                    maxWidth: 319,
++                                    maxWidth: 360,
+                                   ),
+                                   child: _allPeersLoader.peers.isEmpty &&
+                                           !_allPeersLoader.isPeersLoaded
+@@ -548,121 +1121,22 @@ class _ConnectionPageState extends State<ConnectionPage>
+                     );
+                   },
+                 )),
++                if (inline) ...[
++                  const SizedBox(width: 10),
++                  ...actionControls,
++                ],
                ],
              ),
-             Padding(
+-            Padding(
 -              padding: const EdgeInsets.only(top: 13.0),
-+              padding: const EdgeInsets.only(top: 14.0),
-               child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                 SizedBox(
+-              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+-                SizedBox(
 -                  height: 28.0,
 -                  child: ElevatedButton(
 -                    onPressed: () {
 -                      onConnect();
 -                    },
 -                    child: Text(translate("Connect")),
-+                  height: 40.0,
-+                  child: ValueListenableBuilder<TextEditingValue>(
-+                    valueListenable: _idController,
-+                    builder: (_, value, __) => ElevatedButton(
-+                      style: ElevatedButton.styleFrom(
-+                        padding: const EdgeInsets.symmetric(horizontal: 24),
-+                        shape: RoundedRectangleBorder(
-+                            borderRadius: BorderRadius.circular(10)),
-+                      ),
-+                      onPressed: trimID(value.text).isEmpty ? null : () => onConnect(),
-+                      child: Text(translate("Connect"),
-+                          style: const TextStyle(fontWeight: FontWeight.w600)),
-+                    ),
-                   ),
-                 ),
-                 const SizedBox(width: 8),
-                 Container(
+-                  ),
+-                ),
+-                const SizedBox(width: 8),
+-                Container(
 -                  height: 28.0,
 -                  width: 28.0,
-+                  height: 40.0,
-+                  width: 40.0,
-                   decoration: BoxDecoration(
-+                    color: Theme.of(context).brightness == Brightness.dark
-+                        ? const Color(0xFF2B2A40)
-+                        : const Color(0xFFF5F6FB),
-                     border: Border.all(color: Theme.of(context).dividerColor),
+-                  decoration: BoxDecoration(
+-                    border: Border.all(color: Theme.of(context).dividerColor),
 -                    borderRadius: BorderRadius.circular(8),
-+                    borderRadius: BorderRadius.circular(10),
-                   ),
-                   child: Center(
-                     child: StatefulBuilder(
-                       builder: (context, setState) {
-                         var offset = Offset(0, 0);
-                         return Obx(() => InkWell(
+-                  ),
+-                  child: Center(
+-                    child: StatefulBuilder(
+-                      builder: (context, setState) {
+-                        var offset = Offset(0, 0);
+-                        return Obx(() => InkWell(
 -                              child: _menuOpen.value
 -                                  ? Transform.rotate(
 -                                      angle: pi,
 -                                      child: Icon(IconFont.more, size: 14),
 -                                    )
 -                                  : Icon(IconFont.more, size: 14),
-+                              borderRadius: BorderRadius.circular(10),
-+                              child: SizedBox(
-+                                width: 40,
-+                                height: 40,
-+                                child: Center(
-+                                  child: _menuOpen.value
-+                                      ? Transform.rotate(
-+                                          angle: pi,
-+                                          child: const Icon(Icons.more_horiz_rounded, size: 18),
-+                                        )
-+                                      : const Icon(Icons.more_horiz_rounded, size: 18),
-+                                ),
-+                              ),
-                               onTapDown: (e) {
-                                 offset = e.globalPosition;
-                               },
-@@ -629,10 +959,6 @@ class _ConnectionPageState extends State<ConnectionPage>
-                                                     kDesktopMenuPadding.left),
-                                             dismissOnClicked: true,
-                                           ))
+-                              onTapDown: (e) {
+-                                offset = e.globalPosition;
+-                              },
+-                              onTap: () async {
+-                                _menuOpen.value = true;
+-                                final x = offset.dx;
+-                                final y = offset.dy;
+-                                await mod_menu
+-                                    .showMenu(
+-                                  context: context,
+-                                  position: RelativeRect.fromLTRB(x, y, x, y),
+-                                  items: [
+-                                    (
+-                                      'Transfer file',
+-                                      () => onConnect(isFileTransfer: true)
+-                                    ),
+-                                    if (!isViewCameraMenuHidden())
+-                                      (
+-                                        'View camera',
+-                                        () => onConnect(isViewCamera: true)
+-                                      ),
+-                                    if (!isTerminalMenuHidden())
+-                                      (
+-                                        '${translate('Terminal')} (beta)',
+-                                        () => onConnect(isTerminal: true)
+-                                      ),
+-                                    // `connect` routes this through the
+-                                    // desktop path only; the peer card gates
+-                                    // it the same way.
+-                                    if (isDesktop && !isTcpTunnelingMenuHidden())
+-                                      (
+-                                        'TCP tunneling',
+-                                        () => onConnect(isTcpTunneling: true)
+-                                      ),
+-                                  ]
+-                                      .map<MenuEntryBase<String>>(
+-                                          (e) => MenuEntryButton<String>(
+-                                            childBuilder: (TextStyle? style) =>
+-                                                Text(
+-                                              translate(e.$1),
+-                                              style: style,
+-                                            ),
+-                                            proc: () => e.$2(),
+-                                            padding: EdgeInsets.symmetric(
+-                                                horizontal:
+-                                                    kDesktopMenuPadding.left),
+-                                            dismissOnClicked: true,
+-                                          ))
 -                                      .followedBy([
 -                                        MenuEntryDivider<String>(),
 -                                        _requestApprovalMenu(context),
 -                                      ])
-                                       .map((e) => e.build(
-                                           context,
-                                           const MenuConfig(
+-                                      .map((e) => e.build(
+-                                          context,
+-                                          const MenuConfig(
+-                                              commonColor: CustomPopupMenuTheme
+-                                                  .commonColor,
+-                                              height:
+-                                                  CustomPopupMenuTheme.height,
+-                                              dividerHeight:
+-                                                  CustomPopupMenuTheme
+-                                                      .dividerHeight)))
+-                                      .expand((i) => i)
+-                                      .toList(),
+-                                  elevation: 8,
+-                                )
+-                                    .then((_) {
+-                                  _menuOpen.value = false;
+-                                });
+-                              },
+-                            ));
+-                      },
+-                    ),
+-                  ),
+-                ),
+-              ]),
+-            ),
++            if (!inline)
++              Padding(
++                padding: const EdgeInsets.only(top: 14.0),
++                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: actionControls),
++              ),
+           ],
+         ),
+       ),
+     );
+     return Container(
+-        constraints: const BoxConstraints(maxWidth: 600), child: w);
++        constraints: BoxConstraints(maxWidth: inline ? 680 : 600), child: w);
+   }
+ }
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3ede..a70ee7b 100644
+index 71e3ede..eb94c3e 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
-@@ -59,6 +59,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -49,6 +49,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+   var watchIsCanRecordAudio = false;
+   Timer? _updateTimer;
+   bool isCardClosed = false;
++  bool _showHomePassword = false;
+ 
+   final RxBool _editHover = false.obs;
+   final RxBool _block = false.obs;
+@@ -59,6 +60,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    Widget build(BuildContext context) {
      super.build(context);
      final isIncomingOnly = bind.isIncomingOnly();
@@ -1853,29 +2194,54 @@ index 71e3ede..a70ee7b 100644
      return _buildBlock(
          child: Row(
        crossAxisAlignment: CrossAxisAlignment.start,
-@@ -75,6 +78,56 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -75,6 +79,166 @@ class _DesktopHomePageState extends State<DesktopHomePage>
          block: _block, mask: true, use: canBeBlocked, child: child);
    }
  
 +  Widget buildAssistedDevice(BuildContext context) {
 +    final theme = Theme.of(context);
 +    final dark = theme.brightness == Brightness.dark;
-+    return ValueListenableBuilder<TextEditingValue>(
-+      valueListenable: gFFI.serverModel.serverId,
-+      builder: (context, value, _) {
-+        final id = value.text.replaceAll(RegExp(r'\s'), '');
-+        final ready = id.isNotEmpty && value.text != translate('Generating ...');
++    final model = gFFI.serverModel;
++    return AnimatedBuilder(
++      animation: Listenable.merge([model, model.serverId, model.serverPasswd]),
++      builder: (context, _) {
++        final idText = model.serverId.text;
++        final id = idText.replaceAll(RegExp(r'\s'), '');
++        final ready = id.isNotEmpty && idText != translate('Generating ...');
++        final showOneTime = model.approveMode != 'click' &&
++            model.verificationMethod != kUsePermanentPassword;
++        final passwd = model.serverPasswd.text.trim();
++        final hasPasswd = showOneTime && passwd.isNotEmpty;
++        final pillBg = dark ? const Color(0xFF2B2A40) : const Color(0xFFF4F5FB);
++        final modeLabel = model.approveMode == 'click'
++            ? translate('Approval required')
++            : (model.verificationMethod == kUsePermanentPassword
++                ? translate('Permanent password')
++                : translate('One-time Password'));
 +        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 +          Row(children: [
 +            Icon(Icons.shield_outlined, size: 18, color: theme.colorScheme.secondary),
 +            const SizedBox(width: 8),
 +            Text(translate('This device ID'),
 +                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
++            const Spacer(),
++            if (!bind.isDisableSettings())
++              TextButton.icon(
++                style: TextButton.styleFrom(
++                  foregroundColor: theme.colorScheme.onSurfaceVariant,
++                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
++                  visualDensity: VisualDensity.compact,
++                ),
++                onPressed: () => DesktopSettingPage.switch2page(SettingsTabKey.safety),
++                icon: const Icon(Icons.verified_user_outlined, size: 15),
++                label: Text(translate('Security settings'),
++                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
++              ),
 +          ]),
 +          const SizedBox(height: 12),
-+          Wrap(spacing: 16, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center,
++          Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center,
 +              children: [
-+            SelectableText(ready ? value.text : translate('Generating ...'),
++            SelectableText(ready ? idText : translate('Generating ...'),
 +                style: theme.textTheme.headlineMedium?.copyWith(
 +                  fontWeight: FontWeight.w700,
 +                  letterSpacing: 1.8,
@@ -1897,10 +2263,95 @@ index 71e3ede..a70ee7b 100644
 +                showToast(translate('Copied'));
 +              } : null,
 +            ),
++            if (hasPasswd)
++              OutlinedButton.icon(
++                style: OutlinedButton.styleFrom(
++                  backgroundColor: pillBg,
++                  foregroundColor: theme.colorScheme.onSurface,
++                  side: BorderSide(color: theme.dividerColor),
++                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
++                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
++                ),
++                icon: const Icon(Icons.share_outlined, size: 15),
++                label: Text(translate('Copy ID & password'),
++                    style: const TextStyle(fontWeight: FontWeight.w600)),
++                onPressed: ready ? () async {
++                  final text = '${translate('This device ID')}: $idText\n${translate('One-time Password')}: $passwd';
++                  await Clipboard.setData(ClipboardData(text: text));
++                  showToast(translate('Copied'));
++                } : null,
++              ),
 +          ]),
-+          const SizedBox(height: 10),
-+          Text(translate('Share this ID, then approve the incoming request on this computer.'),
-+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 13)),
++          const SizedBox(height: 12),
++          Container(
++            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
++            decoration: BoxDecoration(
++              color: pillBg,
++              borderRadius: BorderRadius.circular(12),
++              border: Border.all(color: theme.dividerColor),
++            ),
++            child: Row(children: [
++              Icon(
++                hasPasswd ? Icons.key_rounded : Icons.lock_outline_rounded,
++                size: 16,
++                color: hasPasswd ? theme.colorScheme.primary : theme.colorScheme.secondary,
++              ),
++              const SizedBox(width: 8),
++              Text(modeLabel,
++                  style: theme.textTheme.bodySmall?.copyWith(
++                    fontWeight: FontWeight.w600,
++                    color: theme.colorScheme.onSurfaceVariant,
++                  )),
++              if (hasPasswd) ...[
++                const SizedBox(width: 12),
++                Expanded(
++                  child: SelectableText(
++                    _showHomePassword ? passwd : '•' * passwd.length.clamp(6, 12),
++                    style: theme.textTheme.titleSmall?.copyWith(
++                      fontWeight: FontWeight.w700,
++                      letterSpacing: _showHomePassword ? 1.2 : 2.2,
++                    ),
++                  ),
++                ),
++                IconButton(
++                  tooltip: translate(_showHomePassword ? 'Hide password' : 'Show password'),
++                  visualDensity: VisualDensity.compact,
++                  iconSize: 17,
++                  onPressed: () => setState(() => _showHomePassword = !_showHomePassword),
++                  icon: Icon(_showHomePassword
++                      ? Icons.visibility_off_outlined
++                      : Icons.visibility_outlined),
++                ),
++                IconButton(
++                  tooltip: translate('Copy Password'),
++                  visualDensity: VisualDensity.compact,
++                  iconSize: 16,
++                  onPressed: () async {
++                    await Clipboard.setData(ClipboardData(text: passwd));
++                    showToast(translate('Copied'));
++                  },
++                  icon: const Icon(Icons.content_copy_rounded),
++                ),
++                IconButton(
++                  tooltip: translate('Refresh Password'),
++                  visualDensity: VisualDensity.compact,
++                  iconSize: 17,
++                  onPressed: () => bind.mainUpdateTemporaryPassword(),
++                  icon: const Icon(Icons.refresh_rounded),
++                ),
++              ] else ...[
++                const SizedBox(width: 10),
++                Expanded(
++                  child: Text(
++                    translate('Share this ID, then approve the incoming request on this computer.'),
++                    maxLines: 1,
++                    overflow: TextOverflow.ellipsis,
++                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5),
++                  ),
++                ),
++              ],
++            ]),
++          ),
 +          buildHelpCards(''),
 +        ]);
 +      },
@@ -1910,7 +2361,7 @@ index 71e3ede..a70ee7b 100644
    Widget buildLeftPane(BuildContext context) {
      final isIncomingOnly = bind.isIncomingOnly();
      final isOutgoingOnly = bind.isOutgoingOnly();
-@@ -401,7 +454,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -401,7 +565,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                  Align(
                    alignment: Alignment.centerLeft,
                    child: Text(
@@ -1919,7 +2370,7 @@ index 71e3ede..a70ee7b 100644
                      style: Theme.of(context).textTheme.titleLarge,
                    ),
                  ),
-@@ -625,12 +678,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -625,12 +789,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
            child: Container(
                decoration: BoxDecoration(
@@ -1937,7 +2388,7 @@ index 71e3ede..a70ee7b 100644
                )),
                padding: EdgeInsets.all(20),
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 77d445f..b3219a5 100644
+index 77d445f..cac4b08 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -16,7 +16,6 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
@@ -2154,7 +2605,7 @@ index 77d445f..b3219a5 100644
      return Scaffold(
        backgroundColor: Theme.of(context).colorScheme.background,
        body: _buildBlock(
-@@ -396,14 +468,76 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -396,14 +468,203 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
  
  //#region pages
  
@@ -2176,6 +2627,9 @@ index 77d445f..b3219a5 100644
 +    }
 +  }
 +
++  static bool isStartupCheckEnabled() =>
++      bind.mainGetLocalOption(key: keyName) != 'N';
++
 +  static Future<void> checkOnStartup() async {
 +    if (!isWindows || _checkedAtStartup) return;
 +    _checkedAtStartup = true;
@@ -2184,8 +2638,65 @@ index 77d445f..b3219a5 100644
 +      await bind.mainSetLocalOption(key: keyName, value: 'Y');
 +      await bind.mainSetLocalOption(key: retiredKey, value: '');
 +    }
-+    if (bind.mainGetLocalOption(key: keyName) != 'Y') return;
++    if (!isStartupCheckEnabled()) return;
 +    try { await launch(startup: true); } catch (_) {}
++  }
++
++  static Future<String> exportDiagnosticLogs() async {
++    final now = DateTime.now();
++    String p2(int n) => n.toString().padLeft(2, '0');
++    final stamp = '${now.year}${p2(now.month)}${p2(now.day)}-${p2(now.hour)}${p2(now.minute)}${p2(now.second)}';
++    final profile = Platform.environment['USERPROFILE'] ?? Directory.systemTemp.path;
++    final desktop = Directory('$profile\\Desktop');
++    final outDir = desktop.existsSync() ? desktop : Directory.systemTemp;
++    final report = File('${outDir.path}\\YoriDesk-Diagnostics-$stamp.txt');
++    final appDir = File(Platform.resolvedExecutable).parent.path;
++    final buf = StringBuffer()
++      ..writeln('=== YoriDesk Diagnostic Report ===')
++      ..writeln('Generated: ${now.toIso8601String()}')
++      ..writeln('OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}')
++      ..writeln('Executable: ${Platform.resolvedExecutable}')
++      ..writeln('Install folder: $appDir')
++      ..writeln('Language: ${bind.mainGetLocalOption(key: 'lang')}')
++      ..writeln('Startup update check: ${isStartupCheckEnabled()}')
++      ..writeln();
++
++    final appData = Platform.environment['APPDATA'] ?? '';
++    final localAppData = Platform.environment['LOCALAPPDATA'] ?? '';
++    final logDirs = <Directory>[
++      if (appData.isNotEmpty) Directory('$appData\\YoriDesk\\log'),
++      if (appData.isNotEmpty) Directory('$appData\\RustDesk\\log'),
++      if (localAppData.isNotEmpty) Directory('$localAppData\\YoriDesk\\log'),
++    ];
++    var filesIncluded = 0;
++    for (final dir in logDirs) {
++      if (!dir.existsSync()) continue;
++      final entries = dir
++          .listSync(recursive: true)
++          .whereType<File>()
++          .where((f) => f.path.toLowerCase().endsWith('.log') || f.path.toLowerCase().endsWith('.txt'))
++          .toList()
++        ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
++      for (final file in entries.take(5)) {
++        try {
++          final raw = await file.readAsString();
++          final tail = raw.length > 24000 ? raw.substring(raw.length - 24000) : raw;
++          buf
++            ..writeln('--- ${file.path} (${file.lengthSync()} bytes) ---')
++            ..writeln(tail)
++            ..writeln();
++          filesIncluded++;
++        } catch (_) {}
++      }
++    }
++    if (filesIncluded == 0) {
++      buf.writeln('(No log files found in user AppData directories.)');
++    }
++    await report.writeAsString(buf.toString(), flush: true);
++    try {
++      await Process.start('explorer.exe', ['/select,${report.path}']);
++    } catch (_) {}
++    return report.path;
 +  }
 +
 +  @override
@@ -2194,28 +2705,95 @@ index 77d445f..b3219a5 100644
 +
 +class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
 +  bool busy = false;
++  bool exporting = false;
 +  String error = '';
++  static const _site = 'https://rikuasa318.github.io/YoriDesk';
++
 +  @override
-+  Widget build(BuildContext context) => _Card(title: 'YoriDesk', children: [
-+    ListTile(leading: ReachSettingIcon.version.build(context), title: Text(translate('Client version')),
-+      subtitle: const SelectableText('REACH_VERSION'),
-+      trailing: TextButton(onPressed: busy ? null : () async {
-+        setState(() { busy = true; error = ''; });
-+        try {
-+          await ReachUpdateSettings.launch();
-+        } catch (_) {
-+          if (mounted) setState(() => error = translate('Could not open the updater. Reinstall YoriDesk.'));
-+        } finally { if (mounted) setState(() => busy = false); }
-+      }, child: Text(busy ? translate('Checking for updates…') : translate('Check for updates')))),
-+    if (error.isNotEmpty) Text(error),
-+    SwitchListTile(secondary: ReachSettingIcon.update.build(context), title: Text(translate('Check for updates at startup')),
-+      subtitle: Text(translate('Notify me when an update is available and ask before installing.')),
-+      value: bind.mainGetLocalOption(key: ReachUpdateSettings.keyName) == 'Y',
-+      onChanged: (v) async {
-+        await bind.mainSetLocalOption(key: ReachUpdateSettings.keyName, value: v ? 'Y' : 'N');
-+        if (mounted) setState(() {});
-+      }),
-+  ]);
++  Widget build(BuildContext context) {
++    final theme = Theme.of(context);
++    final iconColor = theme.colorScheme.primary;
++    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
++      _Card(title: 'YoriDesk', children: [
++        ListTile(leading: ReachSettingIcon.version.build(context), title: Text(translate('Client version')),
++          subtitle: const SelectableText('REACH_VERSION'),
++          trailing: TextButton(onPressed: busy ? null : () async {
++            setState(() { busy = true; error = ''; });
++            try {
++              await ReachUpdateSettings.launch();
++            } catch (_) {
++              if (mounted) setState(() => error = translate('Could not open the updater. Reinstall YoriDesk.'));
++            } finally { if (mounted) setState(() => busy = false); }
++          }, child: Text(busy ? translate('Checking for updates…') : translate('Check for updates')))),
++        if (error.isNotEmpty)
++          Padding(
++            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
++            child: Text(error, style: TextStyle(color: theme.colorScheme.error, fontSize: 13)),
++          ),
++        SwitchListTile(secondary: ReachSettingIcon.update.build(context), title: Text(translate('Check for updates at startup')),
++          subtitle: Text(translate('Notify me when an update is available and ask before installing.')),
++          value: ReachUpdateSettings.isStartupCheckEnabled(),
++          onChanged: (v) async {
++            await bind.mainSetLocalOption(key: ReachUpdateSettings.keyName, value: v ? 'Y' : 'N');
++            if (mounted) setState(() {});
++          }),
++      ]),
++      const SizedBox(height: 12),
++      _Card(title: 'Resources and diagnostics', children: [
++        ListTile(
++          leading: Icon(Icons.public_rounded, size: 20, color: iconColor),
++          title: Text(translate('Official website')),
++          subtitle: const Text(_site),
++          trailing: const Icon(Icons.open_in_new_rounded, size: 16),
++          onTap: () => launchUrlString('$_site/'),
++        ),
++        ListTile(
++          leading: Icon(Icons.history_rounded, size: 20, color: iconColor),
++          title: Text(translate('Release notes')),
++          subtitle: Text(translate('View version history and changelog')),
++          trailing: const Icon(Icons.open_in_new_rounded, size: 16),
++          onTap: () => launchUrlString('$_site/releases.html'),
++        ),
++        ListTile(
++          leading: Icon(Icons.folder_open_rounded, size: 20, color: iconColor),
++          title: Text(translate('Open install folder')),
++          subtitle: Text(File(Platform.resolvedExecutable).parent.path,
++              maxLines: 1, overflow: TextOverflow.ellipsis),
++          trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
++          onTap: () async {
++            final dir = File(Platform.resolvedExecutable).parent.path;
++            try { await Process.start('explorer.exe', [dir]); } catch (_) {}
++          },
++        ),
++        ListTile(
++          leading: Icon(Icons.bug_report_outlined, size: 20, color: iconColor),
++          title: Text(translate('Export diagnostic logs')),
++          subtitle: Text(translate('Save recent client logs to Desktop for troubleshooting')),
++          trailing: TextButton(
++            onPressed: exporting ? null : () async {
++              setState(() => exporting = true);
++              try {
++                await ReachUpdateSettings.exportDiagnosticLogs();
++                if (mounted) showToast(translate('Diagnostic logs exported to Desktop'));
++              } catch (_) {
++                if (mounted) showToast(translate('Failed'));
++              } finally {
++                if (mounted) setState(() => exporting = false);
++              }
++            },
++            child: Text(exporting ? translate('Exporting…') : translate('Export')),
++          ),
++        ),
++        ListTile(
++          leading: Icon(Icons.gavel_rounded, size: 20, color: iconColor),
++          title: Text(translate('GNU AGPL v3 License')),
++          subtitle: Text(translate('Free and open-source software')),
++          trailing: const Icon(Icons.open_in_new_rounded, size: 16),
++          onTap: () => launchUrlString('https://github.com/RIKUASA318/YoriDesk/blob/main/LICENCE'),
++        ),
++      ]),
++    ]);
++  }
 +}
 +
  class _General extends StatefulWidget {
@@ -2233,7 +2811,7 @@ index 77d445f..b3219a5 100644
    final RxBool serviceStop =
        isWeb ? RxBool(false) : Get.find<RxBool>(tag: 'stop-service');
    RxBool serviceBtnEnabled = true.obs;
-@@ -411,21 +545,55 @@ class _GeneralState extends State<_General> {
+@@ -411,21 +672,55 @@ class _GeneralState extends State<_General> {
  
    @override
    Widget build(BuildContext context) {
@@ -2297,7 +2875,7 @@ index 77d445f..b3219a5 100644
    }
  
    Widget keyboardShortcuts() {
-@@ -474,6 +642,12 @@ class _GeneralState extends State<_General> {
+@@ -474,6 +769,12 @@ class _GeneralState extends State<_General> {
      }
  
      final isOptFixed = isOptionFixed(kCommConfKeyTheme);
@@ -2310,7 +2888,7 @@ index 77d445f..b3219a5 100644
      return _Card(title: 'Theme', children: [
        _Radio<String>(context,
            value: 'light',
-@@ -506,16 +680,17 @@ class _GeneralState extends State<_General> {
+@@ -506,16 +807,17 @@ class _GeneralState extends State<_General> {
          return const Offstage();
        }
  
@@ -2337,7 +2915,7 @@ index 77d445f..b3219a5 100644
          }, enabled: serviceBtnEnabled.value)
        ]);
      });
-@@ -559,7 +734,7 @@ class _GeneralState extends State<_General> {
+@@ -559,7 +861,7 @@ class _GeneralState extends State<_General> {
            kOptionOpenNewConnInTabs,
            isServer: false,
          ),
@@ -2346,7 +2924,7 @@ index 77d445f..b3219a5 100644
            message: translate('port-forward-mux-tip'),
            child: _OptionCheckBox(
              context,
-@@ -601,14 +776,14 @@ class _GeneralState extends State<_General> {
+@@ -601,14 +903,14 @@ class _GeneralState extends State<_General> {
              ),
            ),
        ],
@@ -2363,7 +2941,7 @@ index 77d445f..b3219a5 100644
          _OptionCheckBox(
            context,
            'Auto update',
-@@ -664,7 +839,7 @@ class _GeneralState extends State<_General> {
+@@ -664,7 +966,7 @@ class _GeneralState extends State<_General> {
        ));
      }
  
@@ -2372,7 +2950,7 @@ index 77d445f..b3219a5 100644
        children.add(_OptionCheckBox(
          context,
          'note-at-conn-end-tip',
-@@ -720,7 +895,7 @@ class _GeneralState extends State<_General> {
+@@ -720,7 +1022,7 @@ class _GeneralState extends State<_General> {
          ).marginOnly(left: _kCheckBoxLeftMargin * 3),
        ));
      }
@@ -2381,7 +2959,7 @@ index 77d445f..b3219a5 100644
    }
  
    Widget wallpaper() {
-@@ -762,26 +937,6 @@ class _GeneralState extends State<_General> {
+@@ -762,26 +1064,6 @@ class _GeneralState extends State<_General> {
      });
    }
  
@@ -2408,7 +2986,7 @@ index 77d445f..b3219a5 100644
    Widget audio(BuildContext context) {
      if (bind.isOutgoingOnly()) {
        return const Offstage();
-@@ -797,139 +952,49 @@ class _GeneralState extends State<_General> {
+@@ -797,139 +1079,49 @@ class _GeneralState extends State<_General> {
            setState(() {});
          },
        ).marginOnly(left: _kContentHMargin);
@@ -2585,7 +3163,7 @@ index 77d445f..b3219a5 100644
    }
  
    // How long an already-connected relay is held back to give the direct WebRTC
-@@ -1012,6 +1077,26 @@ class _GeneralState extends State<_General> {
+@@ -1012,6 +1204,26 @@ class _GeneralState extends State<_General> {
    }
  }
  
@@ -2612,7 +3190,7 @@ index 77d445f..b3219a5 100644
  enum _AccessMode {
    custom,
    full,
-@@ -1031,30 +1116,140 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1031,30 +1243,140 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
    bool locked = bind.mainIsInstalled();
    final scrollController = ScrollController();
  
@@ -2774,7 +3352,7 @@ index 77d445f..b3219a5 100644
    }
  
    Widget tfa() {
-@@ -1178,7 +1373,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1178,7 +1500,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
        return Column(
          children: [
            tfa,
@@ -2783,7 +3361,7 @@ index 77d445f..b3219a5 100644
            trust,
            if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
              trustedDeviceExpiration(
-@@ -1259,10 +1454,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1259,10 +1581,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable keyboard/mouse', kOptionEnableKeyboard,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2794,7 +3372,7 @@ index 77d445f..b3219a5 100644
              _OptionCheckBox(context, 'Enable clipboard', kOptionEnableClipboard,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(
-@@ -1270,6 +1461,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1270,6 +1588,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable audio', kOptionEnableAudio,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2802,7 +3380,7 @@ index 77d445f..b3219a5 100644
              _OptionCheckBox(context, 'Enable camera', kOptionEnableCamera,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable terminal', kOptionEnableTerminal,
-@@ -1280,9 +1472,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1280,9 +1599,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable remote restart', kOptionEnableRemoteRestart,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2812,7 +3390,7 @@ index 77d445f..b3219a5 100644
              if (isWindows)
                _OptionCheckBox(context, 'Enable blocking user input',
                    kOptionEnableBlockInput,
-@@ -1294,6 +1483,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1294,6 +1610,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(context, 'Enable remote configuration modification',
                  kOptionAllowRemoteConfigModification,
                  enabled: enabled, fakeValue: fakeValue),
@@ -2820,7 +3398,7 @@ index 77d445f..b3219a5 100644
            ],
          ),
        ]);
-@@ -1476,7 +1666,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1476,7 +1793,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
          _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
              'allow-only-conn-window-open',
              reverse: false, enabled: enabled),
@@ -2829,7 +3407,7 @@ index 77d445f..b3219a5 100644
      ]);
    }
  
-@@ -1823,6 +2013,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1823,6 +2140,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -2849,7 +3427,7 @@ index 77d445f..b3219a5 100644
      return ListView(controller: scrollController, children: [
        _lock(locked, 'Unlock Network Settings', () {
          locked = false;
-@@ -1933,19 +2136,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1933,19 +2263,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
            child: Column(
              crossAxisAlignment: CrossAxisAlignment.start,
              children: [
@@ -2872,7 +3450,7 @@ index 77d445f..b3219a5 100644
                if (!hideWebSocket && (!hideServer || !hideProxy)) divider,
                if (!hideWebSocket)
                  switchWidget(
-@@ -1997,6 +2196,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1997,6 +2323,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
                      }
                    },
                  ),
@@ -2880,7 +3458,7 @@ index 77d445f..b3219a5 100644
              ],
            ),
          ),
-@@ -2022,6 +2222,49 @@ bool shouldShowKeyboardModeSetting() {
+@@ -2022,6 +2349,49 @@ bool shouldShowKeyboardModeSetting() {
    }
  }
  
@@ -2930,7 +3508,7 @@ index 77d445f..b3219a5 100644
  class _Display extends StatefulWidget {
    const _Display({Key? key}) : super(key: key);
  
-@@ -2029,11 +2272,19 @@ class _Display extends StatefulWidget {
+@@ -2029,11 +2399,19 @@ class _Display extends StatefulWidget {
    State<_Display> createState() => _DisplayState();
  }
  
@@ -2953,7 +3531,7 @@ index 77d445f..b3219a5 100644
        viewStyle(context),
        scrollStyle(context),
        imageQuality(context),
-@@ -2042,7 +2293,7 @@ class _DisplayState extends State<_Display> {
+@@ -2042,7 +2420,7 @@ class _DisplayState extends State<_Display> {
        if (shouldShowKeyboardModeSetting()) keyboardMode(),
        if (!isWeb) privacyModeImpl(context),
        other(context),
@@ -2962,7 +3540,7 @@ index 77d445f..b3219a5 100644
    }
  
    Widget viewStyle(BuildContext context) {
-@@ -2053,6 +2304,12 @@ class _DisplayState extends State<_Display> {
+@@ -2053,6 +2431,12 @@ class _DisplayState extends State<_Display> {
      }
  
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
@@ -2975,7 +3553,7 @@ index 77d445f..b3219a5 100644
      return _Card(title: 'Default View Style', children: [
        _Radio(context,
            value: kRemoteViewStyleOriginal,
-@@ -2123,6 +2380,16 @@ class _DisplayState extends State<_Display> {
+@@ -2123,6 +2507,16 @@ class _DisplayState extends State<_Display> {
  
      final isOptFixed = isOptionFixed(kOptionImageQuality);
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
@@ -2992,7 +3570,7 @@ index 77d445f..b3219a5 100644
      return _Card(title: 'Default Image Quality', children: [
        _Radio(context,
            value: kRemoteImageQualityBest,
-@@ -2151,46 +2418,6 @@ class _DisplayState extends State<_Display> {
+@@ -2151,46 +2545,6 @@ class _DisplayState extends State<_Display> {
      ]);
    }
  
@@ -3039,7 +3617,7 @@ index 77d445f..b3219a5 100644
    Widget codec(BuildContext context) {
      onChanged(String value) async {
        await bind.mainSetUserDefaultOption(
-@@ -2461,153 +2688,6 @@ class _CheckboxState extends State<_Checkbox> {
+@@ -2461,153 +2815,6 @@ class _CheckboxState extends State<_Checkbox> {
    }
  }
  
@@ -3193,7 +3771,7 @@ index 77d445f..b3219a5 100644
  class _About extends StatefulWidget {
    const _About({Key? key}) : super(key: key);
  
-@@ -2720,17 +2800,24 @@ class _AboutState extends State<_About> {
+@@ -2720,17 +2927,24 @@ class _AboutState extends State<_About> {
  Widget _Card(
      {required String title,
      required List<Widget> children,
@@ -3220,7 +3798,7 @@ index 77d445f..b3219a5 100644
                      Expanded(
                          child: Text(
                        translate(title),
-@@ -2746,7 +2833,7 @@ Widget _Card(
+@@ -2746,7 +2960,7 @@ Widget _Card(
                      .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
                ],
              ).marginOnly(bottom: 10),
@@ -3229,7 +3807,7 @@ index 77d445f..b3219a5 100644
          ),
        ),
      ],
-@@ -2799,6 +2886,21 @@ Widget _OptionCheckBox(
+@@ -2799,6 +3013,21 @@ Widget _OptionCheckBox(
      enabled = false;
    }
  
@@ -3251,7 +3829,7 @@ index 77d445f..b3219a5 100644
    return GestureDetector(
      child: Obx(
        () => Row(
-@@ -3095,6 +3197,15 @@ Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
+@@ -3095,6 +3324,15 @@ Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
    ).marginOnly(left: _kContentHSubMargin);
  }
  
@@ -3267,7 +3845,7 @@ index 77d445f..b3219a5 100644
  Widget _lock(
    bool locked,
    String label,
-@@ -3106,7 +3217,7 @@ Widget _lock(
+@@ -3106,7 +3344,7 @@ Widget _lock(
          children: [
            Flexible(
              child: SizedBox(
@@ -3276,7 +3854,7 @@ index 77d445f..b3219a5 100644
                child: Card(
                  child: ElevatedButton(
                    child: SizedBox(
-@@ -3121,15 +3232,7 @@ Widget _lock(
+@@ -3121,15 +3359,7 @@ Widget _lock(
                              Text(translate(label)).marginOnly(left: 5),
                            ]).marginSymmetric(vertical: 2)),
                    onPressed: () async {
@@ -3293,7 +3871,7 @@ index 77d445f..b3219a5 100644
                    },
                  ).marginSymmetric(horizontal: 2, vertical: 4),
                ).marginOnly(left: _kCardLeftMargin),
-@@ -3282,7 +3385,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
+@@ -3282,7 +3512,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
  
  //#region dialogs
  
@@ -3302,7 +3880,7 @@ index 77d445f..b3219a5 100644
    var socks = await bind.mainGetSocks();
  
    String proxy = '';
-@@ -3305,7 +3408,7 @@ void changeSocks5Proxy() async {
+@@ -3305,7 +3535,7 @@ void changeSocks5Proxy() async {
    final isOptFixed = isOptionFixed(optionProxyUrl);
  
    var isInProgress = false;
@@ -3312,7 +3890,7 @@ index 77d445f..b3219a5 100644
        setState(() {
          proxyMsg = '';
 diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
-index 6440e55..3ebd91c 100644
+index 6440e55..487f616 100644
 --- a/flutter/lib/desktop/pages/desktop_tab_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
 @@ -1,4 +1,6 @@
@@ -3351,7 +3929,7 @@ index 6440e55..3ebd91c 100644
      try {
        DesktopTabController tabController = Get.find<DesktopTabController>();
        tabController.add(TabInfo(
-@@ -89,22 +104,108 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+@@ -89,22 +104,116 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
      super.dispose();
    }
  
@@ -3442,26 +4020,34 @@ index 6440e55..3ebd91c 100644
 +                    final user = gFFI.userModel;
 +                    final signedIn = user.userName.value.isNotEmpty;
 +                    final label = signedIn ? "${translate('Account')} · ${user.accountLabelWithHandle}" : translate('Sign in to YoriDesk');
-+                    return Semantics(button: true, label: label, child: ActionIcon(
-+                      message: label, icon: Icons.person_outline_rounded, iconSize: 17, boxSize: 38,
-+                      onTap: () {
-+                        if (!signedIn) {
-+                          loginDialog();
-+                          return;
++                    return FutureBuilder<bool>(
++                      future: signedIn ? Future.value(false) : bind.mainIsUsingPublicServer(),
++                      builder: (context, snapshot) {
++                        if (!signedIn && snapshot.data != false) {
++                          return const SizedBox.shrink();
 +                        }
-+                        showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
-+                          title: Text(translate('Current account')),
-+                          content: SelectableText(user.accountLabelWithHandle),
-+                          actions: [
-+                            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(translate('Close'))),
-+                            TextButton(onPressed: () {
-+                              Navigator.pop(dialogContext);
-+                              logOutConfirmDialog();
-+                            }, child: Text(translate('Log out'))),
-+                          ],
++                        return Semantics(button: true, label: label, child: ActionIcon(
++                          message: label, icon: Icons.person_outline_rounded, iconSize: 17, boxSize: 38,
++                          onTap: () {
++                            if (!signedIn) {
++                              loginDialog();
++                              return;
++                            }
++                            showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
++                              title: Text(translate('Current account')),
++                              content: SelectableText(user.accountLabelWithHandle),
++                              actions: [
++                                TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(translate('Close'))),
++                                TextButton(onPressed: () {
++                                  Navigator.pop(dialogContext);
++                                  logOutConfirmDialog();
++                                }, child: Text(translate('Log out'))),
++                              ],
++                            ));
++                          },
 +                        ));
 +                      },
-+                    ));
++                    );
 +                  }),
 +                if (!bind.isIncomingOnly() && !bind.isDisableSettings())
 +                  if (isWindows) reachMenu() else ActionIcon(message: 'Settings', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
@@ -4646,18 +5232,20 @@ index 15a6ce6..5d7d080 100644
    }
  
 diff --git a/flutter/lib/desktop/pages/remote_tab_page.dart b/flutter/lib/desktop/pages/remote_tab_page.dart
-index acd46db..0bf2260 100644
+index acd46db..7ccf9e6 100644
 --- a/flutter/lib/desktop/pages/remote_tab_page.dart
 +++ b/flutter/lib/desktop/pages/remote_tab_page.dart
-@@ -22,6 +22,7 @@ import 'package:bot_toast/bot_toast.dart';
+@@ -21,7 +21,9 @@ import 'package:get/get.dart';
+ import 'package:bot_toast/bot_toast.dart';
  
  import '../../common/widgets/dialog.dart';
++import '../../common/widgets/reach_session.dart';
  import '../../models/platform_model.dart';
 +import '../../models/model.dart';
  
  class _MenuTheme {
    static const Color blueColor = MyTheme.button;
-@@ -141,6 +142,26 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -141,6 +143,26 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
            children: [
              _RelativeMouseModeHint(tabController: tabController),
              const AddButton(),
@@ -4674,8 +5262,8 @@ index acd46db..0bf2260 100644
 +                return const SizedBox.shrink();
 +              }
 +              return Row(mainAxisSize: MainAxisSize.min, children: [
-+                if (MediaQuery.sizeOf(context).width >= 850)
-+                  _SessionCaption(key: ValueKey(tab.key), id: tab.key, elapsed: page.elapsed),
++                if (MediaQuery.sizeOf(context).width >= 780)
++                  _SessionCaption(key: ValueKey(tab.key), id: tab.key, ffi: ffi, elapsed: page.elapsed),
 +                ReachControlCenter(key: ValueKey('controls-${tab.key}'), id: tab.key,
 +                    ffi: ffi, state: page.toolbarState),
 +              ]);
@@ -4684,7 +5272,7 @@ index acd46db..0bf2260 100644
            ],
          ),
          selectedBorderColor: MyTheme.accent,
-@@ -254,7 +275,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -254,7 +276,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
      final perms = ffi.ffiModel.permissions;
      final sessionId = ffi.sessionId;
      final toolbarState = remotePage.toolbarState;
@@ -4693,7 +5281,7 @@ index acd46db..0bf2260 100644
        MenuEntryButton<String>(
          childBuilder: (TextStyle? style) => Obx(() => Text(
                translate(
-@@ -418,6 +439,15 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -418,6 +440,15 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
      }
    }
  
@@ -4709,7 +5297,7 @@ index acd46db..0bf2260 100644
    _update_remote_count() =>
        RemoteCountState.find().value = tabController.length;
  
-@@ -425,6 +455,25 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -425,6 +456,25 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
      debugPrint(
          "[Remote Page] call ${call.method} with args ${call.arguments} from window $fromWindowId");
  
@@ -4735,7 +5323,7 @@ index acd46db..0bf2260 100644
      dynamic returnValue;
      // for simplify, just replace connectionId
      if (call.method == kWindowEventNewRemoteDesktop) {
-@@ -436,6 +485,9 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -436,6 +486,9 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
        final display = args['display'];
        final displays = args['displays'];
        final screenRect = parseParamScreenRect(args);
@@ -4745,7 +5333,7 @@ index acd46db..0bf2260 100644
        final prePeerCount = tabController.length;
        Future.delayed(Duration.zero, () async {
          if (stateGlobal.fullscreen.isTrue) {
-@@ -486,7 +538,12 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -486,7 +539,12 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
      } else if (call.method == kWindowActionRebuild) {
        reloadCurrentWindow();
      } else if (call.method == kWindowEventActiveSession) {
@@ -4759,15 +5347,16 @@ index acd46db..0bf2260 100644
        if (jumpOk) {
          windowOnTop(windowId());
        }
-@@ -626,3 +683,36 @@ class _RelativeMouseModeHint extends StatelessWidget {
+@@ -626,3 +684,58 @@ class _RelativeMouseModeHint extends StatelessWidget {
      });
    }
  }
 +
 +class _SessionCaption extends StatefulWidget {
 +  final String id;
++  final FFI ffi;
 +  final Stopwatch elapsed;
-+  const _SessionCaption({required super.key, required this.id, required this.elapsed});
++  const _SessionCaption({required super.key, required this.id, required this.ffi, required this.elapsed});
 +  @override
 +  State<_SessionCaption> createState() => _SessionCaptionState();
 +}
@@ -4777,7 +5366,9 @@ index acd46db..0bf2260 100644
 +  @override
 +  void initState() {
 +    super.initState();
-+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
++    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
++      if (mounted) setState(() {});
++    });
 +  }
 +  @override
 +  void dispose() {
@@ -4788,16 +5379,35 @@ index acd46db..0bf2260 100644
 +  Widget build(BuildContext context) {
 +    final duration = widget.elapsed.elapsed;
 +    final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
-+    return Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Obx(() {
-+      final display = CurrentDisplayState.find(widget.id).value;
-+      final screen = display < 0 ? translate('All displays') : "${translate('Display')} ${display + 1}";
-+      return Text('$screen   ${duration.inMinutes}:$seconds',
-+          style: Theme.of(context).textTheme.labelSmall);
-+    }));
++    final elapsedText = '${duration.inMinutes}:$seconds';
++    return AnimatedBuilder(
++      animation: Listenable.merge([widget.ffi.qualityMonitorModel, widget.ffi.ffiModel]),
++      builder: (context, _) {
++        final q = widget.ffi.qualityMonitorModel.data;
++        final isDirect = widget.ffi.ffiModel.direct == true;
++        final pathLabel = isDirect ? translate('P2P') : translate('Relay');
++        return ReachLiveStatusPill(
++          pathLabel: pathLabel,
++          isDirect: isDirect,
++          delay: q.delay,
++          fps: q.fps,
++          codec: MediaQuery.sizeOf(context).width >= 1020 ? q.codecFormat : null,
++          elapsedText: elapsedText,
++          tooltip: translate('Show quality monitor'),
++          onTap: () async {
++            widget.ffi.inputModel.enterOrLeave(false);
++            await bind.sessionToggleOption(
++                sessionId: widget.ffi.sessionId, value: 'show-quality-monitor');
++            await widget.ffi.qualityMonitorModel
++                .checkShowQualityMonitor(widget.ffi.sessionId);
++          },
++        );
++      },
++    );
 +  }
 +}
 diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
-index eeb51b6..e778de6 100644
+index eeb51b6..737468a 100644
 --- a/flutter/lib/desktop/pages/server_page.dart
 +++ b/flutter/lib/desktop/pages/server_page.dart
 @@ -1,7 +1,10 @@
@@ -5494,7 +6104,7 @@ index eeb51b6..e778de6 100644
            ],
          ),
 diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
-index 725be58..f834e95 100644
+index 725be58..3d64c94 100644
 --- a/flutter/lib/desktop/widgets/remote_toolbar.dart
 +++ b/flutter/lib/desktop/widgets/remote_toolbar.dart
 @@ -18,6 +18,7 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
@@ -5733,7 +6343,7 @@ index 725be58..f834e95 100644
    }
  }
  
-@@ -3016,18 +3039,91 @@ class _CloseMenu extends StatelessWidget {
+@@ -3016,18 +3039,272 @@ class _CloseMenu extends StatelessWidget {
      return _IconMenuButton(
        assetName: 'assets/close.svg',
        tooltip: 'Close',
@@ -5768,7 +6378,12 @@ index 725be58..f834e95 100644
 +    final allowDisplaySettings = bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) != 'Y';
 +    Widget display(_DisplaySection section) => entry(_DisplayMenu(id: id, ffi: ffi, state: state,
 +        section: section, setFullscreen: (v) => stateGlobal.setFullscreen(v)));
-+    return ReachSessionBar(
++    return Row(mainAxisSize: MainAxisSize.min, children: [
++      if (allowDisplaySettings && MediaQuery.sizeOf(context).width >= 940)
++        _ReachQuickQualityButton(id: id, ffi: ffi),
++      if (ffi.connType == ConnType.defaultConn)
++        _ReachQuickPrivacyButton(id: id, ffi: ffi),
++      ReachSessionBar(
 +      label: translate('Control center'),
 +      disconnectLabel: translate('End remote control'),
 +      onOpen: () => ffi.inputModel.enterOrLeave(false),
@@ -5816,7 +6431,183 @@ index 725be58..f834e95 100644
 +            onPressed: () => stateGlobal.setFullscreen(!stateGlobal.fullscreen.value),
 +            child: Text(translate('Fullscreen'))),
 +      ],
++    ),
++    ]);
++  }
++}
++
++class _ReachQuickQualityButton extends StatefulWidget {
++  final String id;
++  final FFI ffi;
++  const _ReachQuickQualityButton({required this.id, required this.ffi});
++
++  @override
++  State<_ReachQuickQualityButton> createState() => _ReachQuickQualityButtonState();
++}
++
++class _ReachQuickQualityButtonState extends State<_ReachQuickQualityButton> {
++  String _quality = kRemoteImageQualityBalanced;
++
++  @override
++  void initState() {
++    super.initState();
++    _load();
++  }
++
++  Future<void> _load() async {
++    final q = await bind.sessionGetImageQuality(sessionId: widget.ffi.sessionId);
++    if (mounted && q != null && q.isNotEmpty) {
++      setState(() => _quality = q);
++    }
++  }
++
++  String _shortLabel(String q) => switch (q) {
++        kRemoteImageQualityBest => translate('Ultra HD'),
++        kRemoteImageQualityLow => translate('Smooth'),
++        _ => translate('Balanced'),
++      };
++
++  @override
++  Widget build(BuildContext context) {
++    final theme = Theme.of(context);
++    final colors = theme.colorScheme;
++    return PopupMenuButton<String>(
++      tooltip: translate('Picture quality'),
++      position: PopupMenuPosition.under,
++      onOpened: () {
++        widget.ffi.inputModel.enterOrLeave(false);
++        _load();
++      },
++      onSelected: (value) async {
++        await bind.sessionSetImageQuality(sessionId: widget.ffi.sessionId, value: value);
++        if (mounted) setState(() => _quality = value);
++      },
++      itemBuilder: (_) => [
++        for (final entry in [
++          (kRemoteImageQualityBest, 'Ultra HD', 'Good image quality'),
++          (kRemoteImageQualityBalanced, 'Balanced', 'Balanced'),
++          (kRemoteImageQualityLow, 'Smooth', 'Optimize reaction time'),
++        ])
++          PopupMenuItem<String>(
++            value: entry.$1,
++            height: 36,
++            child: Row(children: [
++              Icon(
++                _quality == entry.$1 ? Icons.check_rounded : Icons.hd_outlined,
++                size: 16,
++                color: _quality == entry.$1 ? colors.primary : colors.onSurfaceVariant,
++              ),
++              const SizedBox(width: 8),
++              Text(translate(entry.$2),
++                  style: TextStyle(
++                    fontWeight: _quality == entry.$1 ? FontWeight.w700 : FontWeight.w500,
++                    color: _quality == entry.$1 ? colors.primary : colors.onSurface,
++                  )),
++            ]),
++          ),
++      ],
++      child: Padding(
++        padding: const EdgeInsets.symmetric(horizontal: 4),
++        child: Container(
++          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
++          decoration: BoxDecoration(
++            color: theme.brightness == Brightness.dark
++                ? const Color(0xFF28273B)
++                : const Color(0xFFF2F3FA),
++            borderRadius: BorderRadius.circular(7),
++            border: Border.all(color: theme.dividerColor),
++          ),
++          child: Row(mainAxisSize: MainAxisSize.min, children: [
++            Icon(Icons.hd_outlined, size: 15, color: colors.primary),
++            const SizedBox(width: 4),
++            Text(_shortLabel(_quality),
++                style: theme.textTheme.labelSmall?.copyWith(
++                  color: colors.onSurface,
++                  fontWeight: FontWeight.w600,
++                  fontSize: 12,
++                )),
++            const SizedBox(width: 2),
++            Icon(Icons.arrow_drop_down_rounded, size: 16, color: colors.onSurfaceVariant),
++          ]),
++        ),
++      ),
 +    );
++  }
++}
++
++class _ReachQuickPrivacyButton extends StatelessWidget {
++  final String id;
++  final FFI ffi;
++  const _ReachQuickPrivacyButton({required this.id, required this.ffi});
++
++  @override
++  Widget build(BuildContext context) {
++    final pi = ffi.ffiModel.pi;
++    final privacyState = PrivacyModeState.find(id);
++    return Obx(() {
++      final active = privacyState.isNotEmpty;
++      final supported = (pi.features.privacyMode || active) &&
++          (ffi.ffiModel.keyboard || active);
++      if (!supported) return const SizedBox.shrink();
++      final items = toolbarPrivacyMode(privacyState, context, id, ffi);
++      if (items.isEmpty) return const SizedBox.shrink();
++      final theme = Theme.of(context);
++      final colors = theme.colorScheme;
++      final label = translate(active ? 'Exit privacy mode' : 'Privacy mode');
++      return Padding(
++        padding: const EdgeInsets.only(right: 4),
++        child: Tooltip(
++          message: label,
++          child: InkWell(
++            borderRadius: BorderRadius.circular(7),
++            onTap: () {
++              ffi.inputModel.enterOrLeave(false);
++              if (active) {
++                for (final item in items) {
++                  if (item.value) {
++                    item.onChanged(false);
++                    return;
++                  }
++                }
++                items.first.onChanged(false);
++              } else {
++                items.first.onChanged(true);
++              }
++            },
++            child: Container(
++              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
++              decoration: BoxDecoration(
++                color: active
++                    ? colors.primary.withOpacity(0.16)
++                    : Colors.transparent,
++                borderRadius: BorderRadius.circular(7),
++                border: Border.all(
++                  color: active ? colors.primary.withOpacity(0.45) : Colors.transparent,
++                ),
++              ),
++              child: Row(mainAxisSize: MainAxisSize.min, children: [
++                Icon(
++                  active ? Icons.visibility_off_rounded : Icons.visibility_off_outlined,
++                  size: 16,
++                  color: active ? colors.primary : colors.onSurfaceVariant,
++                ),
++                if (MediaQuery.sizeOf(context).width >= 1080) ...[
++                  const SizedBox(width: 4),
++                  Text(
++                    translate('Privacy mode'),
++                    style: theme.textTheme.labelSmall?.copyWith(
++                      color: active ? colors.primary : colors.onSurface,
++                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
++                      fontSize: 12,
++                    ),
++                  ),
++                ],
++              ]),
++            ),
++          ),
++        ),
++      );
++    });
 +  }
 +}
 +
@@ -5831,7 +6622,7 @@ index 725be58..f834e95 100644
  class _IconMenuButton extends StatefulWidget {
    final String? assetName;
    final Widget? icon;
-@@ -3070,6 +3166,11 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
+@@ -3070,6 +3347,11 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
            width: _ToolbarTheme.buttonSize,
            height: _ToolbarTheme.buttonSize,
          );
@@ -5843,7 +6634,7 @@ index 725be58..f834e95 100644
      var button = SizedBox(
        width: widget.width ?? _ToolbarTheme.buttonSize,
        height: _ToolbarTheme.buttonSize,
-@@ -3155,6 +3256,23 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
+@@ -3155,6 +3437,23 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
            width: _ToolbarTheme.buttonSize,
            height: _ToolbarTheme.buttonSize,
          );
