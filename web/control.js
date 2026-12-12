@@ -90,7 +90,12 @@ const I18N = {
     footerLicense: '开源许可',
     capHttpsOk: 'HTTPS 安全上下文已就绪',
     capHttpsWarn: '非 HTTPS 环境（仅 localhost 可用）',
-    capVideoOk: 'WebCodecs 硬件视频解码已就绪',
+    capVideoOk: '浏览器支持 WebCodecs 视频解码',
+    relay: '中继',
+    requestedRate: '请求帧率',
+    decodeQueue: '解码队列峰值',
+    decodeTime: '平均解码耗时',
+    roundTrip: '网络往返时间',
     capVideoWarn: '浏览器不支持 WebCodecs 视频解码',
     capEncryption: '端到端加密',
     errInvalidId: '请输入完整的数字设备码（6–16 位）。',
@@ -190,6 +195,11 @@ const I18N = {
     capHttpsOk: 'HTTPS セキュア環境 OK',
     capHttpsWarn: '非 HTTPS 環境（localhost のみ動作）',
     capVideoOk: 'WebCodecs 動画デコード対応',
+    relay: 'リレー',
+    requestedRate: '要求フレームレート',
+    decodeQueue: 'デコード待ち時間の最大値',
+    decodeTime: '平均デコード時間',
+    roundTrip: 'ネットワーク往復時間',
     capVideoWarn: 'WebCodecs 非対応ブラウザ',
     capEncryption: 'エンドツーエンド暗号化',
     errInvalidId: '6〜16 桁の数字デバイス ID を入力してください。',
@@ -288,7 +298,12 @@ const I18N = {
     footerLicense: 'License',
     capHttpsOk: 'HTTPS secure context ready',
     capHttpsWarn: 'Non-HTTPS context (localhost only)',
-    capVideoOk: 'WebCodecs hardware video ready',
+    capVideoOk: 'WebCodecs video decoding supported',
+    relay: 'Relay',
+    requestedRate: 'Requested rate',
+    decodeQueue: 'Peak decode queue wait',
+    decodeTime: 'Average decode time',
+    roundTrip: 'Network round trip',
     capVideoWarn: 'WebCodecs VideoDecoder unsupported',
     capEncryption: 'End-to-end encryption',
     errInvalidId: 'Please enter a valid 6–16 digit Device ID.',
@@ -726,8 +741,11 @@ function updateFullscreenButton() {
 function updateStatsText(run) {
   const el = get('session-stats');
   if (!el || current !== run) return;
-  const parts = [];
+  const parts = [t('relay')];
+  const details = [`${t('requestedRate')}  ${run.rate.fps} fps`];
   if (run.videoStats) {
+    details.push(`${t('decodeQueue')}  ${Math.round(run.queuePeakMs)} ms`);
+    details.push(`${t('decodeTime')}  ${Math.round(run.videoStats.decodeMs)} ms`);
     if (run.videoStats.width && run.videoStats.height) {
       parts.push(`${run.videoStats.width}×${run.videoStats.height}`);
     }
@@ -738,10 +756,12 @@ function updateStatsText(run) {
       parts.push(String(run.videoStats.codec).toUpperCase());
     }
   }
-  if (typeof run.rttMs === 'number' && run.rttMs >= 0) {
-    parts.push(`${run.rttMs} ms`);
+  if (run.rttMs > 0) {
+    parts.push(`RTT ${run.rttMs} ms`);
+    details.push(`${t('roundTrip')}  ${run.rttMs} ms`);
   }
-  el.textContent = parts.length ? parts.join(' · ') : t('statusApproved');
+  el.textContent = parts.join(' · ');
+  el.title = details.join('\n');
 }
 
 function populateDisplays(run) {
@@ -1125,7 +1145,9 @@ form.onsubmit = async event => {
       onStats(stats) {
         if (current !== run || !run.session) return;
         run.videoStats = stats;
-        const fps = run.rate.sample(run.live.takePressure(), stats.fps, run.freshDelay);
+        const pressure = run.live.takePressure();
+        run.queuePeakMs = pressure.peakMs;
+        const fps = run.rate.sample(pressure, stats.fps, run.freshDelay);
         run.freshDelay = undefined;
         if (fps !== undefined) {
           try { run.session.send(qualityMessage({ fps })); } catch { /* session ended */ }
