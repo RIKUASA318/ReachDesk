@@ -68,6 +68,8 @@ jobs:
           diskpart /s diskpart.txt
           if (!(Test-Path V:\)) { throw 'Could not mount fresh test disk' }
           $path = 'V:\My Apps\远程 Client'
+          icacls V:\ /grant '*S-1-5-11:(OI)(CI)(M)'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           icacls V:\
           python -m pip install pywinauto==0.6.9 Pillow
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
