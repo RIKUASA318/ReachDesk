@@ -70,10 +70,19 @@ window = open_general()
 assert not any(node.window_text().strip() in ("Account", "账户") for node in window.descendants())
 if source >= 86:
     # Only navigate. Never accept a PIN/UAC dialog or change a security option.
+    # The sidebar 'Settings' label exists before Flutter replaces the home page.
+    # Wait for a control from the General page before querying the tab strip.
+    window = find_label("开机自启动", embedded=True).top_level_parent()
+
     def verify_settings_tab(tab, *expected):
-        press(window, tab)
-        for label in expected:
-            find_label(label, embedded=True)
+        try:
+            press(window, tab)
+            for label in expected:
+                find_label(label, embedded=True)
+        except Exception:
+            print("Settings controls", ascii([node.window_text() for node in window.descendants()
+                                              if node.window_text()][:48]), flush=True)
+            raise
         labels = [node.window_text() for node in window.descendants()]
         for removed in ("高级安全设置", "高级设置", "音频输入设备"):
             assert not any(removed in text for text in labels), removed
