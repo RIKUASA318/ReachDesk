@@ -33,13 +33,15 @@ def open_general():
 source = int(os.environ["SOURCE_BUILD"])
 if source > 80:
     activate("开始协助")
-    device = find_label("本机设备码", embedded=True)
-    method = find_label("验证方式", embedded=True)
+    # Flutter merges static text into the card's semantics node.
+    # Action buttons each expose a distinct screen rectangle.
+    device = find_label("复制设备码", embedded=True)
+    method = find_label("立即刷新", embedded=True)
     share = find_label("复制并分享", embedded=True)
     left, middle, right = [control.rectangle() for control in (device, method, share)]
     assert left.left < middle.left < right.left, (left, middle, right)
-    assert left.top <= middle.bottom and middle.top <= left.bottom, (left, middle)
-    print("Verified horizontal device ID, verification method and sharing controls.")
+    assert max(r.top for r in (left, middle, right)) < min(r.bottom for r in (left, middle, right)), (left, middle, right)
+    print("Verified horizontal device ID, verification method and sharing controls.", left, middle, right)
 
 window = open_general()
 assert not any(node.window_text().strip() in ("Account", "账户") for node in window.descendants())
