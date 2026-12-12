@@ -171,6 +171,16 @@ internal sealed class SetupStrings {
     internal string Finish;
     internal string ErrorTitle;
     internal string ErrorGeneric;
+
+    internal string FailureDetail(Exception ex, string lang) {
+        Exception cause = ex.GetBaseException();
+        string hint = "";
+        if (cause is UnauthorizedAccessException)
+            hint = lang == "zh-cn" ? "请检查安装目录的写入权限。" : lang == "ja" ? "インストール先の書き込み権限を確認してください。" : "Check write access to the installation folder.";
+        else if (cause is IOException)
+            hint = lang == "zh-cn" ? "请检查磁盘空间并关闭占用安装文件的程序。" : lang == "ja" ? "空き容量を確認し、ファイルを使用中のアプリを閉じてください。" : "Check free disk space and close apps using the installation files.";
+        return hint.Length == 0 ? ex.Message : hint + Environment.NewLine + cause.Message;
+    }
     internal string Retry;
     internal string Close;
 
@@ -1373,7 +1383,7 @@ internal sealed class SetupWindow : Window {
                     langCombo.IsEnabled = true;
                     closeButton.IsEnabled = true;
                     progressPanel.Visibility = Visibility.Collapsed;
-                    errorDetailText.Text = ex.Message;
+                    errorDetailText.Text = s.FailureDetail(ex, lang);
                     errorPanel.Visibility = Visibility.Visible;
                 }));
             }
@@ -1440,7 +1450,7 @@ internal sealed class SetupWindow : Window {
                     langCombo.IsEnabled = true;
                     closeButton.IsEnabled = true;
                     progressPanel.Visibility = Visibility.Collapsed;
-                    errorDetailText.Text = ex.Message;
+                    errorDetailText.Text = s.FailureDetail(ex, lang);
                     errorPanel.Visibility = Visibility.Visible;
                 }));
             }

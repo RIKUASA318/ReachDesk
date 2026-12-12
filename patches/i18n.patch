@@ -14,10 +14,10 @@ index 0f03b26..244ebf9 100644
          "fr" => fr::T.deref(),
          "zh-cn" => cn::T.deref(),
 diff --git a/src/lang/cn.rs b/src/lang/cn.rs
-index 1357a40..a9069de 100644
+index 1357a40..24e2687 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -1,6 +1,182 @@
+@@ -1,6 +1,191 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
@@ -131,6 +131,15 @@ index 1357a40..a9069de 100644
 +        ("Always allow after administrator verification", "以后始终允许这台电脑（需管理员核对指纹）"),
 +        ("Export diagnostic summary", "导出诊断摘要"),
 +        ("Only allow requests from people you trust.", "请先核对对方身份，只允许你信任的人连接。"),
++        ("Clear history", "清空连接历史"),
++        ("Clear recent connections?", "清空连接历史？"),
++        ("Hide current history without deleting favorites, saved passwords or device preferences.", "隐藏现有记录，保留收藏、已保存的密码和设备偏好。"),
++        ("Show main window", "显示主界面"),
++        ("Lock this computer", "锁定本机"),
++        ("Quit YoriDesk and disconnect this computer?", "退出 YoriDesk 并断开这台电脑的远程连接？"),
++        ("Could not stop YoriDesk. The tray is still open.", "未能停止 YoriDesk，托盘菜单仍可使用。"),
++        ("Could not open help and feedback.", "无法打开帮助与反馈。"),
++        ("Could not start the update checker.", "无法启动更新程序。"),
 +        ("Incoming request", "新的协助请求"),
 +        ("Session ended", "协助已结束"),
 +        ("Assistance in progress", "正在远程协助"),
@@ -200,7 +209,7 @@ index 1357a40..a9069de 100644
          ("Status", "状态"),
          ("Your Desktop", "你的桌面"),
          ("desk_tip", "你的桌面可以通过下面的 ID 和密码访问。"),
-@@ -258,10 +434,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -258,10 +443,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Three-Finger vertically", "三指垂直滑动"),
          ("Mouse Wheel", "鼠标滚轮"),
          ("Two-Finger Move", "双指移动"),
@@ -214,7 +223,7 @@ index 1357a40..a9069de 100644
          ("No permission of file transfer", "没有文件传输权限"),
          ("Note", "备注"),
          ("Connection", "连接"),
-@@ -441,6 +617,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -441,6 +626,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Voice call", "语音通话"),
          ("Text chat", "文字聊天"),
          ("Stop voice call", "停止语音通话"),
@@ -222,7 +231,7 @@ index 1357a40..a9069de 100644
          ("relay_hint_tip", "可能无法直连，可以尝试中继连接。\n另外，如果想直接使用中继连接，可以在 ID 后面添加/r，如果最近访问里存在该卡片，也可以在卡片选项里选择强制走中继连接。"),
          ("Reconnect", "重连"),
          ("Codec", "编解码"),
-@@ -759,7 +936,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -759,7 +945,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("whitelist_cidr_tip", "支持 CIDR 写法，例如 192.168.1.0/24"),
          ("Continue", "继续"),
          ("Browser didn't open? Use the url below to sign in.", "浏览器未打开？请使用下方网址登录。"),
@@ -232,10 +241,10 @@ index 1357a40..a9069de 100644
          ("sync-clipboard-between-sessions-tip", "在一个远程会话中复制的文本或图片也会发送到其他已连接会话的剪贴板。"),
          ("terminal-clipboard-write-tip", "终端中的一个应用希望将文本复制到此设备的剪贴板。如果授权，此权限将适用于所有连接中的终端应用，直到您在设置中关闭为止。手动复制和粘贴不受影响。"),
 diff --git a/src/lang/ja.rs b/src/lang/ja.rs
-index cb63f9d..63b63ec 100644
+index cb63f9d..15b33e1 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -1,6 +1,183 @@
+@@ -1,6 +1,192 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
@@ -350,6 +359,15 @@ index cb63f9d..63b63ec 100644
 +        ("Always allow after administrator verification", "管理者が指紋を確認した後、常に許可"),
 +        ("Export diagnostic summary", "診断概要を書き出す"),
 +        ("Only allow requests from people you trust.", "相手を確認し、信頼できる人だけに接続を許可してください。"),
++        ("Clear history", "履歴をクリア"),
++        ("Clear recent connections?", "接続履歴をクリアしますか？"),
++        ("Hide current history without deleting favorites, saved passwords or device preferences.", "現在の履歴を非表示にします。お気に入り、保存したパスワード、端末設定は保持されます。"),
++        ("Show main window", "メイン画面を表示"),
++        ("Lock this computer", "この PC をロック"),
++        ("Quit YoriDesk and disconnect this computer?", "YoriDesk を終了し、この PC のリモート接続を切断しますか？"),
++        ("Could not stop YoriDesk. The tray is still open.", "YoriDesk を停止できませんでした。トレイは引き続き使用できます。"),
++        ("Could not open help and feedback.", "ヘルプとフィードバックを開けませんでした。"),
++        ("Could not start the update checker.", "更新プログラムを起動できませんでした。"),
 +        ("Incoming request", "接続リクエスト"),
 +        ("Session ended", "セッション終了"),
 +        ("Assistance in progress", "リモート操作中"),
@@ -419,7 +437,7 @@ index cb63f9d..63b63ec 100644
          ("Status", "状態"),
          ("Your Desktop", "あなたのコンピューター"),
          ("desk_tip", "下記の ID とパスワードでこのコンピューターにアクセスできます。"),
-@@ -441,6 +618,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -441,6 +627,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Voice call", "音声通話"),
          ("Text chat", "テキストチャット"),
          ("Stop voice call", "音声通話を終了"),

@@ -77,7 +77,7 @@ index 5f920bc..43a2111 100644
  }
  
 diff --git a/src/client.rs b/src/client.rs
-index f66099d..b490c52 100644
+index f66099d..090a074 100644
 --- a/src/client.rs
 +++ b/src/client.rs
 @@ -79,7 +79,6 @@ use base::{
@@ -149,7 +149,16 @@ index f66099d..b490c52 100644
  }
  
  // The source of sent password
-@@ -2883,8 +2849,6 @@ pub struct LoginConfigHandler {
+@@ -2867,6 +2833,8 @@ pub struct LoginConfigHandler {
+     pub policy_relay: bool,
+     // The peer-scoped part of it, and the only part that may be written back to the peer.
+     pub peer_relay: bool,
++    pub(crate) route_probe: crate::reach_stream::RouteProbe,
++    pub(crate) direct_reset: bool,
+     pub direct: Option<bool>,
+     pub received: bool,
+     switch_uuid: Option<String>,
+@@ -2883,8 +2851,6 @@ pub struct LoginConfigHandler {
      password_source: PasswordSource, // where the sent password comes from
      shared_password: Option<String>, // Store the shared password
      pub enable_trusted_devices: bool,
@@ -158,7 +167,16 @@ index f66099d..b490c52 100644
  }
  
  impl Deref for LoginConfigHandler {
-@@ -3009,8 +2973,6 @@ impl LoginConfigHandler {
+@@ -2986,6 +2952,8 @@ impl LoginConfigHandler {
+         // Three scopes: what was decided about this PEER, what this CLIENT is set up as (proxy),
+         // and what its TRANSPORT forces (ws). Only the first may be written back to the peer's
+         // config — persisting the others would make a local setup a permanent peer property.
++        self.route_probe = Default::default();
++        self.direct_reset = false;
+         self.peer_relay =
+             config::option2bool("force-always-relay", &self.get_option("force-always-relay"))
+                 || force_relay;
+@@ -3009,8 +2977,6 @@ impl LoginConfigHandler {
          self.adapter_luid = adapter_luid;
          self.selected_windows_session_id = None;
          self.shared_password = shared_password;
@@ -167,7 +185,7 @@ index f66099d..b490c52 100644
  
          // `std::env::remove_var("IS_TERMINAL_ADMIN");` is called in `session_add_sync()` - `flutter_ffi.rs`.
          let is_terminal_admin = conn_type == ConnType::TERMINAL
-@@ -3717,24 +3679,6 @@ impl LoginConfigHandler {
+@@ -3717,24 +3683,6 @@ impl LoginConfigHandler {
                  .options
                  .insert("force-always-relay".to_owned(), "Y".to_owned());
          }
@@ -192,7 +210,32 @@ index f66099d..b490c52 100644
          if config.keyboard_mode.is_empty() {
              if is_keyboard_mode_supported(
                  &KeyboardMode::Map,
-@@ -3983,7 +3927,6 @@ pub enum MediaData {
+@@ -3963,6 +3911,24 @@ impl LoginConfigHandler {
+         .ok()
+     }
+
++    // Temporary route selection is never written to the explicit relay preference.
++    pub(crate) fn retry_route(&mut self, explicit: bool) {
++        if explicit {
++            self.peer_relay = true;
++        }
++        let reset = std::mem::take(&mut self.direct_reset);
++        if !cfg!(windows) || self.conn_type != ConnType::DEFAULT_CONN || crate::common::is_direct_ip_access(&self.id) {
++            if explicit {
++                self.policy_relay = true;
++                self.force_relay = true;
++            }
++            return;
++        }
++        let trial = self.route_probe.next_attempt(reset, std::time::Instant::now());
++        self.policy_relay = self.peer_relay || Config::is_proxy() || trial;
++        self.force_relay = self.policy_relay || use_ws();
++    }
++
+     pub fn get_id(&self) -> &str {
+         &self.id
+     }
+@@ -3983,7 +3949,6 @@ pub enum MediaData {
      AudioFrame(Box<AudioFrame>),
      AudioFormat(AudioFormat),
      Reset,
@@ -200,7 +243,7 @@ index f66099d..b490c52 100644
  }
  
  pub type MediaSender = mpsc::Sender<MediaData>;
-@@ -4008,7 +3951,7 @@ pub fn start_video_thread<F, T>(
+@@ -4008,7 +3973,7 @@ pub fn start_video_thread<F, T>(
  {
      let mut video_callback = video_callback;
      let mut last_chroma = None;
@@ -209,7 +252,7 @@ index f66099d..b490c52 100644
  
      std::thread::spawn(move || {
          #[cfg(windows)]
-@@ -4046,14 +3989,7 @@ pub fn start_video_thread<F, T>(
+@@ -4046,14 +4011,7 @@ pub fn start_video_thread<F, T>(
                          let start = std::time::Instant::now();
                          let format = CodecFormat::from(&vf);
                          if video_handler.is_none() {
@@ -225,7 +268,7 @@ index f66099d..b490c52 100644
                          }
                          if let Some(handler) = video_handler.as_mut() {
                              let mut pixelbuffer = true;
-@@ -4061,12 +3997,18 @@ pub fn start_video_thread<F, T>(
+@@ -4061,12 +4019,18 @@ pub fn start_video_thread<F, T>(
                              let format_changed = handler.decoder.format() != format;
                              match handler.handle_frame(vf, &mut pixelbuffer, &mut tmp_chroma) {
                                  Ok(true) => {
@@ -250,7 +293,7 @@ index f66099d..b490c52 100644
  
                                      // chroma
                                      if tmp_chroma.is_some() && last_chroma != tmp_chroma {
-@@ -4125,16 +4067,11 @@ pub fn start_video_thread<F, T>(
+@@ -4125,16 +4089,11 @@ pub fn start_video_thread<F, T>(
                          }
                      }
                      MediaData::Reset => {
@@ -268,7 +311,7 @@ index f66099d..b490c52 100644
                      _ => {}
                  }
              } else {
-@@ -4730,11 +4667,6 @@ pub async fn handle_hash(
+@@ -4730,11 +4689,6 @@ pub async fn handle_hash(
              lc.write().unwrap().password_source = Default::default();
          }
      }
@@ -280,7 +323,7 @@ index f66099d..b490c52 100644
      if password.is_empty() {
          let p = crate::ui_interface::get_builtin_option(keys::OPTION_DEFAULT_CONNECT_PASSWORD);
          if !p.is_empty() {
-@@ -4804,31 +4736,6 @@ pub async fn handle_hash(
+@@ -4804,31 +4758,6 @@ pub async fn handle_hash(
      true
  }
  
@@ -312,7 +355,17 @@ index f66099d..b490c52 100644
  /// Send login message to peer.
  ///
  /// # Arguments
-@@ -5059,7 +4966,6 @@ pub enum Data {
+@@ -5019,6 +4948,9 @@ pub trait Interface: Send + Clone + 'static + Sized {
+                 || (!err.contains("Failed") && err.contains("deadline")))
+         // deadline: https://github.com/rustdesk/rustdesk-server-pro/discussions/325, most likely comes from secure tcp timeout
+         {
++            if cfg!(windows) && received && err.contains("10054") {
++                lch.write().unwrap().direct_reset = true;
++            }
+             relay_hint = true;
+             if !received {
+                 relay_hint_type = "relay-hint2"
+@@ -5059,7 +4991,6 @@ pub enum Data {
      SetConfirmOverrideFile((i32, i32, bool, bool, bool)),
      AddJob((i32, JobType, String, String, i32, bool, bool)),
      ResumeJob((i32, bool)),
@@ -657,7 +710,7 @@ index 2f4efad..213d2b0 100644
                  (
                      "fps",
 diff --git a/src/flutter_ffi.rs b/src/flutter_ffi.rs
-index 6969ace..61e6604 100644
+index 6969ace..6ac68e2 100644
 --- a/src/flutter_ffi.rs
 +++ b/src/flutter_ffi.rs
 @@ -711,11 +711,9 @@ pub fn session_input_string(session_id: SessionID, value: String) {
@@ -674,7 +727,26 @@ index 6969ace..61e6604 100644
  }
 
  // Terminal functions
-@@ -2261,8 +2259,7 @@ pub fn main_create_shortcut(_id: String) {
+@@ -1520,9 +1518,16 @@ pub fn main_load_recent_peers() {
+     };
+
+     if peer_config_path_ready() {
+-        let vec_id_modified_time_path = PeerConfig::get_vec_id_modified_time_path(&None);
++        let mut vec_id_modified_time_path = PeerConfig::get_vec_id_modified_time_path(&None);
++        // Clearing history must never erase favorites, passwords or per-device settings.
++        if let Ok(cutoff) = crate::common::get_local_option("yori-history-before-ms").parse::<u128>() {
++            vec_id_modified_time_path.retain(|(_, modified, _)| {
++                modified.duration_since(SystemTime::UNIX_EPOCH)
++                    .map(|value| value.as_millis() > cutoff).unwrap_or(true)
++            });
++        }
+         if vec_id_modified_time_path.is_empty() {
+-            push_to_flutter("".to_owned(), None);
++            push_to_flutter("[]".to_owned(), None);
+             return;
+         }
+
+@@ -2261,8 +2266,7 @@ pub fn main_create_shortcut(_id: String) {
  }
 
  pub fn cm_send_chat(conn_id: i32, msg: String) {
@@ -684,7 +756,7 @@ index 6969ace..61e6604 100644
  }
 
  pub fn cm_login_res(conn_id: i32, res: bool) {
-@@ -2572,7 +2569,7 @@ pub fn is_disable_settings() -> SyncReturn<bool> {
+@@ -2572,7 +2576,7 @@ pub fn is_disable_settings() -> SyncReturn<bool> {
  }
  
  pub fn is_disable_ab() -> SyncReturn<bool> {
@@ -693,7 +765,7 @@ index 6969ace..61e6604 100644
  }
  
  pub fn is_disable_account() -> SyncReturn<bool> {
-@@ -2580,7 +2577,7 @@ pub fn is_disable_account() -> SyncReturn<bool> {
+@@ -2580,7 +2584,7 @@ pub fn is_disable_account() -> SyncReturn<bool> {
  }
  
  pub fn is_disable_group_panel() -> SyncReturn<bool> {
@@ -702,7 +774,7 @@ index 6969ace..61e6604 100644
  }
  
  // windows only
-@@ -2755,6 +2752,10 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
+@@ -2755,6 +2759,10 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
  }
  
  pub fn main_get_common(key: String) -> String {
@@ -713,7 +785,7 @@ index 6969ace..61e6604 100644
      if key == "is-printer-installed" {
          #[cfg(target_os = "windows")]
          {
-@@ -2870,6 +2871,15 @@ fn verified_update_artifact_for_release_page_url(
+@@ -2870,6 +2878,15 @@ fn verified_update_artifact_for_release_page_url(
  }
  
  pub fn main_set_common(_key: String, _value: String) {
@@ -1273,10 +1345,23 @@ index d095d01..df7d805 100644
              conn_type,
              session_key,
 diff --git a/src/server/video_qos.rs b/src/server/video_qos.rs
-index 96ffa63..0aa57c7 100644
+index 96ffa63..a553d1d 100644
 --- a/src/server/video_qos.rs
 +++ b/src/server/video_qos.rs
-@@ -188,7 +188,7 @@ impl UserDelay {
+@@ -162,6 +162,12 @@ impl UserDelay {
+             .filter(|level| *level > current_fps);
+         match (self.good_samples, level) {
+             (2 | 3, Some(level)) => {
++                if self.rtt_calculator.get_rtt().unwrap_or_default() >= 100 || level > 30 {
++                    let next = crate::reach_stream::recovery_step(current_fps, level);
++                    if next < level {
++                        return next;
++                    }
++                }
+                 self.fps_before_congestion = None;
+                 self.samples_since_restore = Some(0);
+                 fps.max(level)
+@@ -188,7 +194,7 @@ impl UserDelay {
          let excess = delay.saturating_sub(self.rtt_calculator.get_rtt().unwrap_or_default());
          // A low-load sample does not establish capacity: require two clean replies
          // per step and abandon startup probing on the first sign of queue growth.
@@ -1285,7 +1370,7 @@ index 96ffa63..0aa57c7 100644
              self.startup_good_samples = u8::MAX;
              return fps;
          }
-@@ -228,6 +228,15 @@ impl UserDelay {
+@@ -228,6 +234,15 @@ impl UserDelay {
          if !self.needs_bitrate_reduction() {
              return None;
          }
@@ -1301,7 +1386,7 @@ index 96ffa63..0aa57c7 100644
          let excess = self.avg_delay();
          let confirmed = self.consecutive_bad_samples >= 3;
          Some(if excess < 200 {
-@@ -598,6 +607,29 @@ impl VideoQoS {
+@@ -598,6 +613,29 @@ impl VideoQoS {
      }
  
      pub fn user_delay_response_elapsed(&mut self, id: i32, elapsed: u128) {
@@ -1331,7 +1416,7 @@ index 96ffa63..0aa57c7 100644
          let Some(user) = self.users.get_mut(&id) else {
              return;
          };
-@@ -685,7 +717,7 @@ impl VideoQoS {
+@@ -685,7 +723,7 @@ impl VideoQoS {
              .1
      }
  
@@ -1340,7 +1425,7 @@ index 96ffa63..0aa57c7 100644
      fn min_ratio(&self) -> f32 {
          let current_bitrate = self.bitrate();
          let ratio_1mbps = if current_bitrate > 0 {
-@@ -704,13 +736,12 @@ impl VideoQoS {
+@@ -704,13 +742,12 @@ impl VideoQoS {
                  min.max(BR_MIN)
              }
              Quality::Balanced => {
@@ -1359,7 +1444,7 @@ index 96ffa63..0aa57c7 100644
              }
              Quality::Low | Quality::Custom(_) => BR_MIN_HIGH_RESOLUTION,
          }
-@@ -969,6 +1000,29 @@ mod tests {
+@@ -969,6 +1006,29 @@ mod tests {
          assert_eq!(qos.fps(), FPS, "ordinary recovery can still reach the cap");
      }
  
@@ -2198,7 +2283,7 @@ index 4f3a5ef..411e6a1 100644
          c.options.remove(&name);
      } else {
 diff --git a/src/ui_session_interface.rs b/src/ui_session_interface.rs
-index d9146f2..15ea623 100644
+index d9146f2..d9075b0 100644
 --- a/src/ui_session_interface.rs
 +++ b/src/ui_session_interface.rs
 @@ -467,9 +467,8 @@ impl<T: InvokeUiSession> Session<T> {
@@ -2239,6 +2324,37 @@ index d9146f2..15ea623 100644
          let mut lc = self.lc.write().unwrap();
          if k.eq("remote_dir") {
              v = lc.get_all_remote_dir(v);
+@@ -1326,16 +1335,7 @@ impl<T: InvokeUiSession> Session<T> {
+
+         let cloned = self.clone();
+
+-        // override only if true
+-        if true == force_relay {
+-            let mut lc = self.lc.write().unwrap();
+-            lc.force_relay = true;
+-            // An explicit retry-via-relay is a decision about this peer, not transport
+-            // necessity: Relay-only ICE for this round like any force-always-relay session,
+-            // and it is the one kind of relay that belongs in the peer's saved config.
+-            lc.policy_relay = true;
+-            lc.peer_relay = true;
+-        }
++        self.lc.write().unwrap().retry_route(force_relay);
+         self.lc.write().unwrap().peer_info = None;
+         self.reconnect_count.fetch_add(1, Ordering::SeqCst);
+         let mut lock = self.thread.lock().unwrap();
+@@ -1928,6 +1928,12 @@ impl<T: InvokeUiSession> Interface for Session<T> {
+
+     async fn handle_test_delay(&self, t: TestDelay, peer: &mut Stream) {
+         if !t.from_client {
++            if cfg!(windows) && t.last_delay > 0 {
++                let mut lc = self.lc.write().unwrap();
++                if lc.conn_type == ConnType::DEFAULT_CONN && lc.direct == Some(true) {
++                    lc.route_probe.sample(t.last_delay as u32, std::time::Instant::now());
++                }
++            }
+             self.update_quality_status(QualityStatus {
+                 delay: Some(t.last_delay as _),
+                 target_bitrate: Some(t.target_bitrate as _),
 diff --git a/src/keyboard/shortcuts.rs b/src/keyboard/shortcuts.rs
 index e015e6e..1231d4e 100644
 --- a/src/keyboard/shortcuts.rs
@@ -2251,3 +2367,111 @@ index e015e6e..1231d4e 100644
          action_id::TOGGLE_RELATIVE_MOUSE_MODE => !mobile && !is_wayland,
          action_id::TOGGLE_FULLSCREEN | action_id::SCREENSHOT | action_id::SWITCH_TAB_NEXT
          | action_id::SWITCH_TAB_PREV | action_id::CLOSE_TAB | action_id::SWITCH_SIDES
+diff --git a/src/tray.rs b/src/tray.rs
+--- a/src/tray.rs
++++ b/src/tray.rs
+@@ -1,3 +1,6 @@
++#[cfg(windows)]
++mod windows_menu;
++
+ use crate::client::translate;
+ #[cfg(windows)]
+ use crate::ipc::Data;
+@@ -28,7 +31,7 @@
+     use hbb_common::anyhow::Context;
+     use tao::event_loop::{ControlFlow, EventLoopBuilder};
+     use tray_icon::{
+-        menu::{Menu, MenuEvent, MenuItem},
++        menu::{Menu, MenuEvent},
+         TrayIcon, TrayIconBuilder, TrayIconEvent as TrayEvent,
+     };
+
+@@ -67,20 +70,34 @@
+     let hide_stop_service = crate::ui_interface::get_builtin_option(
+         keys::OPTION_HIDE_STOP_SERVICE,
+     ) == "Y";
+-    // The tray icon is only shown when the service is running, so we don't need to check
+-    // the `stop-service` option here.
+-    let quit_i = if !hide_stop_service {
+-        Some(MenuItem::new(translate("Stop service".to_owned()), true, None))
+-    } else {
+-        None
+-    };
+-    let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
+-    if let Some(quit_i) = &quit_i {
+-        tray_menu.append_items(&[&open_i, quit_i]).ok();
+-    } else {
+-        tray_menu.append_items(&[&open_i]).ok();
+-    }
++    #[cfg(windows)]
++    let (open_i, quit_i, actions) = windows_menu::populate(&tray_menu, hide_stop_service)?;
++    #[cfg(not(windows))]
++    let (open_i, quit_i) = {
++        use tray_icon::menu::MenuItem;
++        let quit_i = if !hide_stop_service {
++            Some(MenuItem::new(translate("Stop service".to_owned()), true, None))
++        } else {
++            None
++        };
++        let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
++        if let Some(quit_i) = &quit_i {
++            tray_menu.append_items(&[&open_i, quit_i]).ok();
++        } else {
++            tray_menu.append_items(&[&open_i]).ok();
++        }
++        (open_i, quit_i)
++    };
+     let tooltip = |count: usize| {
++        #[cfg(windows)]
++        {
++            let name = crate::platform::REACH_WINDOW_TITLE;
++            if count == 0 {
++                return name.to_owned();
++            }
++            return format!("{} · {}", name, translate(format!("{{{count}}} sessions")));
++        }
++        #[cfg(not(windows))]
+         if count == 0 {
+             format!(
+                 "{} {}",
+@@ -188,34 +205,18 @@
+         }
+
+         if let Ok(event) = menu_channel.try_recv() {
++            #[cfg(windows)]
++            actions.handle(&event.id);
+             if let Some(quit_i) = &quit_i {
+                 if event.id == quit_i.id() {
+-                    /* failed in windows, seems no permission to check system process
+-                    if !crate::check_process("--server", false) {
++                    #[cfg(windows)]
++                    if windows_menu::quit() {
+                         *control_flow = ControlFlow::Exit;
+-                        return;
+-                    }
+-                    */
+-                    // Remove the icon first: on success `uninstall_service()` ends
+-                    // this process with `std::process::exit`, which skips the
+-                    // destructor that would remove it, leaving a ghost icon behind.
+-                    #[cfg(windows)]
+-                    let _ = _tray_icon
+-                        .lock()
+-                        .unwrap()
+-                        .as_mut()
+-                        .map(|t| t.set_visible(false));
++                    }
++                    #[cfg(not(windows))]
+                     if !crate::platform::uninstall_service(false, false) {
+                         *control_flow = ControlFlow::Exit;
+                     }
+-                    // Still alive, so stopping the service failed or was cancelled
+-                    // in the UAC prompt. Show the icon again.
+-                    #[cfg(windows)]
+-                    let _ = _tray_icon
+-                        .lock()
+-                        .unwrap()
+-                        .as_mut()
+-                        .map(|t| t.set_visible(true));
+                 } else if event.id == open_i.id() {
+                     open_func();
+                 }

@@ -151,3 +151,72 @@ mod tests {
         assert_eq!(backlog_limit(10, 5, 2, &mut pressure), Some(2));
     }
 }
+
+// Measure only a live desktop stream. Consecutive samples keep a short spike
+// from sending a healthy direct link through the relay on the next reconnect.
+#[derive(Default)]
+pub(crate) struct RouteProbe {
+    slow: u8,
+    last: Option<Instant>,
+    pub(crate) trial: bool,
+}
+
+impl RouteProbe {
+    pub(crate) fn sample(&mut self, ms: u32, now: Instant) {
+        if self.last.is_some_and(|last| now.saturating_duration_since(last) > Duration::from_secs(8)) {
+            self.slow = 0;
+        }
+        self.last = Some(now);
+        self.slow = if ms >= 450 { self.slow.saturating_add(1) } else { 0 };
+    }
+
+    pub(crate) fn next_attempt(&mut self, reset: bool, now: Instant) -> bool {
+        let recent = self.last.is_some_and(|last| now.saturating_duration_since(last) < Duration::from_secs(30));
+        self.trial = !self.trial && (reset || (recent && self.slow >= 5));
+        self.slow = 0;
+        self.last = None;
+        self.trial
+    }
+}
+
+// Restore gradually after a deep reduction. Don't jump from, for example,
+// 5 FPS straight back to 60 on a pair of good replies.
+pub(crate) fn recovery_step(current: u32, target: u32) -> u32 {
+    current.saturating_add((current / 3).max(3)).min(target)
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::*;
+    #[test]
+    fn transient_and_stale_samples_do_not_change_routes() {
+        let t = Instant::now();
+        let mut p = RouteProbe::default();
+        for ms in [600, 700, 30, 999, 900, 1100, 1300] { p.sample(ms, t); }
+        assert!(!p.next_attempt(false, t));
+        for _ in 0..5 { p.sample(900, t); }
+        assert!(!p.next_attempt(false, t + Duration::from_secs(31)));
+    }
+
+    #[test]
+    fn relay_trial_is_bounded_and_reversible() {
+        let t = Instant::now();
+        let mut p = RouteProbe::default();
+        for _ in 0..5 { p.sample(500, t); }
+        assert!(p.next_attempt(false, t));
+        assert!(!p.next_attempt(false, t));
+        assert!(p.next_attempt(true, t));
+        assert!(!p.next_attempt(true, t));
+    }
+
+    #[test]
+    fn restoration_reaches_the_cap_in_steps() {
+        let mut fps = 5;
+        for _ in 0..12 {
+            let next = recovery_step(fps, 60);
+            assert!(next >= fps && next <= 60 && next - fps <= (fps / 3).max(3));
+            fps = next;
+        }
+        assert_eq!(fps, 60);
+    }
+}

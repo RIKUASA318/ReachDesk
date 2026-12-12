@@ -50,11 +50,11 @@ internal static class ReachUpdate {
             RedirectClient.DefaultRequestHeaders.UserAgent.ParseAdd("YoriDesk-Updater/" + ClientVersion);
             try { return Run(quiet, probe); }
             catch (OperationCanceledException) {
-                if (!quiet && !probe) Show(Language.Text("检查或下载更新超时。请确认网络能够访问 GitHub，然后重新检查更新。", "The update request timed out. Check your connection to GitHub and try again.", "更新がタイムアウトしました。GitHub への接続を確認して再試行してください。"), null, null);
+                if ((!quiet || downloadApproved) && !probe) Show(Language.Text("检查或下载更新超时。请确认网络能够访问 GitHub，然后重新检查更新。", "The update request timed out. Check your connection to GitHub and try again.", "更新がタイムアウトしました。GitHub への接続を確認して再試行してください。"), null, null);
                 return 1;
             }
             catch (Exception ex) {
-                if (!quiet && !probe) Show(Language.Text("更新未完成。\n", "Update incomplete.\n", "更新が完了しませんでした。\n") + ex.GetBaseException().Message, null, null);
+                if ((!quiet || downloadApproved) && !probe) Show(Language.Text("更新未完成。\n", "Update incomplete.\n", "更新が完了しませんでした。\n") + ex.GetBaseException().Message, null, null);
                 return 1;
             }
         }
@@ -182,6 +182,32 @@ internal static class ReachUpdate {
     }
 
     static void Show(string message, string versionPill, string badgeText) { Prompt(message, false, versionPill, badgeText, false); }
+    static bool downloadApproved;
+
+    static string ReminderFile(int build) {
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "YoriDesk", "remind-" + build + ".txt");
+    }
+
+    static bool Deferred(int build) {
+        try {
+            long until;
+            long now = DateTime.UtcNow.Ticks;
+            return long.TryParse(File.ReadAllText(ReminderFile(build)), out until)
+                && until > now && until - now <= TimeSpan.TicksPerDay;
+        } catch (IOException) { return false; }
+          catch (UnauthorizedAccessException) { return false; }
+    }
+
+    static void Defer(int build) {
+        try {
+            string path = ReminderFile(build);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, DateTime.UtcNow.AddDays(1).Ticks.ToString());
+        } catch (IOException) { }
+          catch (UnauthorizedAccessException) { }
+    }
+
     static bool Confirm(string message, string versionPill, string badgeText, bool mintBadge) { return Prompt(message, true, versionPill, badgeText, mintBadge); }
 
     static bool Prompt(string message, bool confirm, string versionPill, string badgeText, bool mintBadge) {
@@ -244,13 +270,15 @@ internal static class ReachUpdate {
             HorizontalAlignment = HorizontalAlignment.Right
         };
         if (confirm) {
-            var cancelBtn = MakeButton(Language.Text("取消", "Cancel", "キャンセル"), false, "CancelButton");
+            var cancelBtn = MakeButton(Language.Text("稍后提醒", "Later", "後で通知"), false, "CancelButton");
             cancelBtn.IsCancel = true;
             cancelBtn.Margin = new Thickness(0, 0, 10, 0);
             cancelBtn.Click += (s, e) => { accepted = false; win.Close(); };
             actions.Children.Add(cancelBtn);
         }
-        var okBtn = MakeButton(Language.Text("确定", "OK", "OK"), true, "PrimaryButton");
+        var okBtn = MakeButton(!confirm ? Language.Text("确定", "OK", "OK")
+            : mintBadge ? Language.Text("立即安装", "Install now", "今すぐインストール")
+                        : Language.Text("下载更新", "Download", "ダウンロード"), true, "PrimaryButton");
         okBtn.IsDefault = !confirm;
         if (!confirm) okBtn.IsCancel = true;
         okBtn.Click += (s, e) => { accepted = true; win.Close(); };
@@ -321,6 +349,7 @@ internal static class ReachUpdate {
             return 0;
         }
         string baseUrl = "https://github.com/" + Repo + "/releases/download/" + tagName + "/";
+        if (quiet && !probe && Deferred(next)) return 0;
         if (quiet && !probe && Execute(Path.Combine(Root, "YoriDesk.exe"), "--reach-update-idle", false) != 0) return 0;
         string nextVersion = probe ? null : TryFetchDisplayVersion(baseUrl);
         string versionPill = nextVersion != null ? ("v" + ClientVersion + "  →  v" + nextVersion) : null;
@@ -329,7 +358,8 @@ internal static class ReachUpdate {
             Language.Text("发现 Yori 远程更新：", "YoriDesk update: ", "YoriDeskの更新：") + update + Language.Text("。\n现在下载安装包并验证 Sigstore 发布签名？", ".\nDownload the installer and verify its Sigstore release signature?", "。\nインストーラーをダウンロードし、Sigstore 署名を検証しますか？"),
             versionPill,
             Language.Text("发现新版本", "Update available", "新バージョン"),
-            false)) return 0;
+            false)) { Defer(next); return 0; }
+        downloadApproved = !probe;
 
         string dir = Path.Combine(Path.GetTempPath(), "YoriUpdate-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -357,10 +387,10 @@ internal static class ReachUpdate {
                 if (stream.Length != size || digest != match.Groups[3].Value) throw new Exception(Language.Text("安装包校验失败。", "Installer verification failed.", "インストーラーの検証に失敗しました。"));
                 if (probe) return 0;
                 if (!Confirm(
-                    Language.Text("安装包已验证。请保存工作并结束远程会话，然后点击确定升级。", "Installer verified. Save your work and end remote sessions, then select OK to update.", "検証が完了しました。作業を保存し、遠隔セッションを終了してから OK で更新してください。"),
+                    Language.Text("安装包已验证。请保存工作并结束远程会话，再点击“立即安装”。", "Installer verified. Save your work and end remote sessions, then select Install now.", "検証が完了しました。作業を保存し、遠隔セッションを終了してから「今すぐインストール」で更新してください。"),
                     versionPill,
                     Language.Text("安装包已验证", "Installer verified", "インストーラーを検証済み"),
-                    true)) return 0;
+                    true)) { Defer(next); return 0; }
                 if (Execute(Path.Combine(Root, "YoriDesk.exe"), "--reach-update-idle", false) != 0)
                     throw new Exception(Language.Text("有正在使用的远程连接，或当前无法确认连接状态。请稍后再试。", "A remote session is active or its status could not be checked. Try again later.", "使用中のセッションがあるか、状態を確認できません。後でもう一度お試しください。"));
                 int result;

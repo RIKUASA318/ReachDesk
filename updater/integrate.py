@@ -62,6 +62,11 @@ for target in (
 for target in ("flutter/assets/icon.png", "flutter/assets/logo.png"):
     copyfile(branding / "ReachLink.png", root / target)
 
+# Windows tray menu resources are compiled into the client, not loaded from disk.
+(root / "src/tray").mkdir(exist_ok=True)
+for asset in ("windows_menu.rs", "symbols.png"):
+    copyfile(branding / "tray" / asset, root / "src/tray" / asset)
+
 # 4. Copy standalone YoriDesk Rust & Dart modules and unit tests.
 MODULE_COPIES = (
     ("pairing/proof.rs", "src/reach_pairing_proof.rs"),
@@ -74,6 +79,7 @@ MODULE_COPIES = (
     ("devices/reach_device_toolbar.dart", "flutter/lib/desktop/widgets/reach_device_toolbar.dart"),
     ("devices/reach_quick_apps.dart", "flutter/lib/desktop/widgets/reach_quick_apps.dart"),
     ("devices/reach_device_ownership_test.dart", "flutter/test/reach_device_ownership_test.dart"),
+    ("devices/reach_device_toolbar_test.dart", "flutter/test/reach_device_toolbar_test.dart"),
     ("settings/reach_setting_icon.dart", "flutter/lib/common/widgets/reach_setting_icon.dart"),
     ("settings/reach_settings.dart", "flutter/lib/desktop/pages/reach_settings.dart"),
     (

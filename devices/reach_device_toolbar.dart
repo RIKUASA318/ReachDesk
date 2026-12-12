@@ -10,6 +10,7 @@ class ReachDeviceToolbar extends StatelessWidget {
     required this.onSectionChanged,
     required this.isGrid,
     required this.onLayoutChanged,
+    this.onClearHistory,
     required this.translateLabel,
   });
 
@@ -19,6 +20,7 @@ class ReachDeviceToolbar extends StatelessWidget {
   // Older clients also saved a small-tile layout, with neither button selected.
   final bool? isGrid;
   final ValueChanged<bool>? onLayoutChanged;
+  final VoidCallback? onClearHistory;
   final String Function(String) translateLabel;
 
   @override
@@ -66,6 +68,14 @@ class ReachDeviceToolbar extends StatelessWidget {
           tab(ReachDeviceSection.favorites, 'Favorites'),
           if (hasDirectory) tab(ReachDeviceSection.directory, 'Directory'),
         ])),
+        if (section == ReachDeviceSection.history && onClearHistory != null)
+          IconButton(
+            tooltip: translateLabel("Clear history"),
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.history_toggle_off_rounded, size: 19),
+            onPressed: onClearHistory,
+          ),
         if (section != ReachDeviceSection.directory) ...[
           const SizedBox(width: 12),
           Container(padding: const EdgeInsets.all(2), decoration: BoxDecoration(
