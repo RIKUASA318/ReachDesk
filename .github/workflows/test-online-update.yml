@@ -26,44 +26,45 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
-      - name: Install previous Reach build
+      - name: Install previous YoriDesk build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ($env:SOURCE_BUILD -notmatch '^[1-9][0-9]*$') { throw 'Invalid source build' }
           $names = gh release view "preview-$env:SOURCE_BUILD" --json assets --jq '.assets[].name'
-          $asset = @('ReachDesk.exe','ReachRemote-Setup.exe') | Where-Object { $_ -in $names } | Select-Object -First 1
+          $asset = @('YoriDesk-Setup.exe','ReachDesk.exe','ReachRemote-Setup.exe') | Where-Object { $_ -in $names } | Select-Object -First 1
           if (!$asset) { throw 'Source installer missing' }
-          gh release download "preview-$env:SOURCE_BUILD" --pattern $asset --output ReachDesk.exe
+          gh release download "preview-$env:SOURCE_BUILD" --pattern $asset --output YoriDesk-Setup.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $p = Start-Process .\ReachDesk.exe -ArgumentList '/quiet /norestart' -Wait -PassThru
+          $p = Start-Process .\YoriDesk-Setup.exe -ArgumentList '/quiet /norestart' -Wait -PassThru
           if ($p.ExitCode -notin 0,3010) { exit $p.ExitCode }
           python -m pip install pywinauto==0.6.9 psutil Pillow
       - name: Validate the current EXE and signed manifest from the installed updater
         if: inputs.settings-only
         run: |
-          $updater = "$env:ProgramFiles/ReachRemote/ReachUpdate.exe"
+          $updater = @("$env:ProgramFiles/YoriDesk/YoriUpdate.exe","$env:ProgramFiles/ReachRemote/ReachUpdate.exe") |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$updater) { throw 'Installed updater missing' }
           $process = Start-Process $updater -ArgumentList '--verify-channel' -Wait -PassThru
           if ($process.ExitCode) { exit $process.ExitCode }
       - name: Start the online upgrade from a non-default installation
         if: inputs.settings-only == false && inputs.pairing-only == false && fromJSON(inputs.from-build) >= 18
         run: |
-          $folder = "$env:ProgramFiles\Reach Update Test\ReachRemote"
+          $folder = "$env:ProgramFiles\YoriDesk Update Test\YoriDesk"
           $cached = @(Get-ChildItem "$env:ProgramData/Package Cache" -Recurse -Filter ReachRemote-x64.msi -ErrorAction SilentlyContinue)
           if ($cached.Count -eq 1) {
-            # Legacy Burn/MSI public EXEs require reinstalling their cached MSI to a custom path.
             Copy-Item $cached[0].FullName previous-client.msi
-            $remove = Start-Process .\ReachDesk.exe -ArgumentList '/uninstall /quiet /norestart' -Wait -PassThru
+            $remove = Start-Process .\YoriDesk-Setup.exe -ArgumentList '/uninstall /quiet /norestart' -Wait -PassThru
             if ($remove.ExitCode -notin 0,3010) { throw "Could not reset test machine: $($remove.ExitCode)" }
             $msi = (Resolve-Path previous-client.msi).Path
             $p = Start-Process msiexec -ArgumentList "/i `"$msi`" INSTALLFOLDER=`"$folder`" /qn /norestart" -Wait -PassThru
           } else {
-            # Single-layer installer supports relocating directly via INSTALLFOLDER.
-            $remove = Start-Process .\ReachDesk.exe -ArgumentList '/uninstall /quiet /norestart' -Wait -PassThru
+            $remove = Start-Process .\YoriDesk-Setup.exe -ArgumentList '/uninstall /quiet /norestart' -Wait -PassThru
             if ($remove.ExitCode -notin 0,3010) { throw "Could not reset test machine: $($remove.ExitCode)" }
-            $p = Start-Process .\ReachDesk.exe -ArgumentList "/quiet /norestart INSTALLFOLDER=`"$folder`"" -Wait -PassThru
+            $p = Start-Process .\YoriDesk-Setup.exe -ArgumentList "/quiet /norestart INSTALLFOLDER=`"$folder`"" -Wait -PassThru
           }
-          if ($p.ExitCode -notin 0,3010 -or !(Test-Path "$folder/ReachUpdate.exe")) { throw 'Custom installation failed' }
+          $updaterFound = (Test-Path "$folder/YoriUpdate.exe") -or (Test-Path "$folder/ReachUpdate.exe")
+          if ($p.ExitCode -notin 0,3010 -or !$updaterFound) { throw 'Custom installation failed' }
           "REACH_TEST_INSTALL_DIR=$folder" >> $env:GITHUB_ENV
       - name: Verify interactive installer languages
         if: (inputs.settings-only || inputs.pairing-only) && fromJSON(inputs.from-build) >= 16
@@ -80,6 +81,8 @@ jobs:
       - name: Select Chinese for the Chinese UI regression suite
         shell: pwsh
         run: |
+          New-Item 'HKCU:/Software/YoriDesk' -Force | Out-Null
+          Set-ItemProperty 'HKCU:/Software/YoriDesk' PendingLanguage 'zh-cn'
           New-Item 'HKCU:/Software/ReachRemote' -Force | Out-Null
           Set-ItemProperty 'HKCU:/Software/ReachRemote' PendingLanguage 'zh-cn'
       - name: Verify revocation of one authorized local device

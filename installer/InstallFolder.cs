@@ -10,7 +10,7 @@ using System.Text;
 using Microsoft.Win32;
 
 internal static class InstallFolder {
-    const string StateKey = @"SOFTWARE\ReachRemote\InstallState\ReachRemote";
+    const string StateKey = @"SOFTWARE\YoriDesk\InstallState\YoriDesk";
     const string Admins = "S-1-5-32-544";
     const string SystemAccount = "S-1-5-18";
     const string TrustedInstaller = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464";

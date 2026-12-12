@@ -12,13 +12,18 @@ using System.Security.Principal;
 using System.Threading;
 
 internal static class SetupEngine {
-    internal const string StateKey = @"SOFTWARE\ReachRemote\InstallState\ReachRemote";
-    internal const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ReachRemote";
-    internal const string UserKey = @"Software\ReachRemote";
-    internal const string ServiceName = "ReachRemote";
+    internal const string StateKey = @"SOFTWARE\YoriDesk\InstallState\YoriDesk";
+    internal const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\YoriDesk";
+    internal const string UserKey = @"Software\YoriDesk";
+    internal const string ServiceName = "YoriDesk";
     const string FirewallRuleName = "YoriDesk Service";
+    const string StartupLinkName = "YoriDesk Tray.lnk";
+
+    const string LegacyStateKey = @"SOFTWARE\ReachRemote\InstallState\ReachRemote";
+    const string LegacyUninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ReachRemote";
+    const string LegacyServiceName = "ReachRemote";
     const string LegacyFirewallRuleName = "ReachRemote Service";
-    const string StartupLinkName = "ReachRemote Tray.lnk";
+    const string LegacyStartupLinkName = "ReachRemote Tray.lnk";
 
     [DllImport("kernel32.dll")]
     static extern ushort GetUserDefaultUILanguage();
@@ -42,7 +47,7 @@ internal static class SetupEngine {
     }
 
     internal static string DetectInitialLanguage() {
-        string stored = ReadInstalledValue("SetupLanguage");
+        string stored = ReadInstalledValue("SetupLanguage") ?? ReadLegacyValue("SetupLanguage");
         if (stored == "zh-cn" || stored == "ja" || stored == "en") return stored;
         int primary = GetUserDefaultUILanguage() & 0x3ff;
         if (primary == 4) return "zh-cn";
@@ -50,10 +55,10 @@ internal static class SetupEngine {
         return "en";
     }
 
-    internal static string ReadInstalledValue(string name) {
+    static string ReadKeyValue(string subKey, string name) {
         try {
             using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
-            using (var key = machine.OpenSubKey(StateKey)) {
+            using (var key = machine.OpenSubKey(subKey)) {
                 return key == null ? null : key.GetValue(name) as string;
             }
         } catch {
@@ -61,8 +66,16 @@ internal static class SetupEngine {
         }
     }
 
+    internal static string ReadInstalledValue(string name) {
+        return ReadKeyValue(StateKey, name);
+    }
+
+    static string ReadLegacyValue(string name) {
+        return ReadKeyValue(LegacyStateKey, name);
+    }
+
     internal static bool ReadInstalledFlag(string name, bool fallback) {
-        string val = ReadInstalledValue(name);
+        string val = ReadInstalledValue(name) ?? ReadLegacyValue(name);
         if (val == "0") return false;
         if (val == "1") return true;
         return fallback;
@@ -70,11 +83,11 @@ internal static class SetupEngine {
 
     internal static string DefaultInstallDir() {
         string fallback = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ReachRemote");
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "YoriDesk");
         string existing = ReadInstalledValue("InstallLocation");
         if (string.IsNullOrEmpty(existing)) return fallback;
         existing = existing.Trim().TrimEnd('\\');
-        if (!File.Exists(Path.Combine(existing, "ReachRemote.exe"))) return fallback;
+        if (!File.Exists(Path.Combine(existing, "YoriDesk.exe"))) return fallback;
         return existing;
     }
 
@@ -119,7 +132,7 @@ internal static class SetupEngine {
     internal static int RelaunchUninstallerFromTemp(string installDir, bool quiet, string logPath) {
         string tempDir = Path.Combine(Path.GetTempPath(), "YoriUninstall-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
-        string tempExe = Path.Combine(tempDir, "ReachUninstall.exe");
+        string tempExe = Path.Combine(tempDir, "YoriUninstall.exe");
         File.Copy(Assembly.GetExecutingAssembly().Location, tempExe, true);
 
         string args = quiet ? "--apply-uninstall" : "--uninstall-ui";
@@ -224,16 +237,16 @@ internal static class SetupEngine {
         }
     }
 
-    static void StopService(bool deleteAfterStop, string logPath) {
+    static void StopService(string serviceName, bool deleteAfterStop, string logPath) {
         string sc = Path.Combine(Environment.SystemDirectory, "sc.exe");
-        string state = RunToolCapture(sc, "query " + ServiceName, 5000);
+        string state = RunToolCapture(sc, "query " + serviceName, 5000);
         if (state.IndexOf("1060", StringComparison.Ordinal) >= 0 || string.IsNullOrEmpty(state)) {
             return;
         }
-        Log(logPath, "Stopping service " + ServiceName);
-        RunTool(sc, "stop " + ServiceName, 10000);
+        Log(logPath, "Stopping service " + serviceName);
+        RunTool(sc, "stop " + serviceName, 10000);
         for (int i = 0; i < 24; i++) {
-            string cur = RunToolCapture(sc, "query " + ServiceName, 3000);
+            string cur = RunToolCapture(sc, "query " + serviceName, 3000);
             if (cur.IndexOf("STOPPED", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 cur.IndexOf("1060", StringComparison.Ordinal) >= 0) {
                 break;
@@ -241,10 +254,10 @@ internal static class SetupEngine {
             Thread.Sleep(500);
         }
         if (deleteAfterStop) {
-            Log(logPath, "Deleting service " + ServiceName);
-            RunTool(sc, "delete " + ServiceName, 10000);
+            Log(logPath, "Deleting service " + serviceName);
+            RunTool(sc, "delete " + serviceName, 10000);
             for (int i = 0; i < 12; i++) {
-                string cur = RunToolCapture(sc, "query " + ServiceName, 3000);
+                string cur = RunToolCapture(sc, "query " + serviceName, 3000);
                 if (cur.IndexOf("1060", StringComparison.Ordinal) >= 0) break;
                 Thread.Sleep(350);
             }
@@ -254,8 +267,8 @@ internal static class SetupEngine {
     static void TerminateAppProcesses(string installDir, bool includeUpdater, string logPath) {
         int myPid = Process.GetCurrentProcess().Id;
         string[] names = includeUpdater
-            ? new[] { "ReachRemote", "RuntimeBroker_rustdesk", "ReachPairing", "ReachUpdate" }
-            : new[] { "ReachRemote", "RuntimeBroker_rustdesk", "ReachPairing" };
+            ? new[] { "YoriDesk", "ReachRemote", "RuntimeBroker_rustdesk", "YoriPairing", "ReachPairing", "YoriUpdate", "ReachUpdate" }
+            : new[] { "YoriDesk", "ReachRemote", "RuntimeBroker_rustdesk", "YoriPairing", "ReachPairing" };
         for (int n = 0; n < names.Length; n++) {
             Process[] procs;
             try { procs = Process.GetProcessesByName(names[n]); } catch { continue; }
@@ -263,8 +276,8 @@ internal static class SetupEngine {
                 var p = procs[i];
                 try {
                     if (p.Id == myPid) continue;
-                    // For ReachUpdate/ReachPairing only kill those inside installDir
-                    if (n >= 2 && !string.IsNullOrEmpty(installDir)) {
+                    // For helper executables only kill those inside installDir
+                    if (n >= 3 && !string.IsNullOrEmpty(installDir)) {
                         try {
                             string exe = p.MainModule == null ? "" : (p.MainModule.FileName ?? "");
                             if (!exe.StartsWith(installDir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) continue;
@@ -297,10 +310,28 @@ internal static class SetupEngine {
         return null;
     }
 
+    static void CopyRegistrySubKeyValues(RegistryKey machine, string srcPath, string dstPath) {
+        try {
+            using (var src = machine.OpenSubKey(srcPath)) {
+                if (src == null) return;
+                string[] names = src.GetValueNames();
+                if (names.Length == 0) return;
+                using (var dst = machine.CreateSubKey(dstPath)) {
+                    for (int i = 0; i < names.Length; i++) {
+                        if (dst.GetValue(names[i]) == null) {
+                            object val = src.GetValue(names[i]);
+                            if (val != null) dst.SetValue(names[i], val, src.GetValueKind(names[i]));
+                        }
+                    }
+                }
+            }
+        } catch { }
+    }
+
     static void UninstallLegacyMsiIfPresent(string logPath) {
         try {
-            string bundleId = ReadInstalledValue("BundleId");
-            string msiCode = ReadInstalledValue("MsiProductCode");
+            string bundleId = ReadLegacyValue("BundleId") ?? ReadInstalledValue("BundleId");
+            string msiCode = ReadLegacyValue("MsiProductCode") ?? ReadInstalledValue("MsiProductCode");
             if (string.IsNullOrEmpty(bundleId) && string.IsNullOrEmpty(msiCode)) return;
 
             Guid id;
@@ -319,6 +350,46 @@ internal static class SetupEngine {
             }
         } catch (Exception ex) {
             Log(logPath, "Legacy migration warning: " + ex.Message);
+        }
+    }
+
+    static void CleanupLegacyReachRemoteIfPresent(string targetDir, string logPath) {
+        try {
+            string legacyDir = ReadLegacyValue("InstallLocation");
+            if (!string.IsNullOrEmpty(legacyDir)) legacyDir = legacyDir.Trim().TrimEnd('\\');
+            string defaultLegacyDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ReachRemote");
+            if (string.IsNullOrEmpty(legacyDir) && File.Exists(Path.Combine(defaultLegacyDir, "ReachRemote.exe"))) {
+                legacyDir = defaultLegacyDir;
+            }
+
+            // Preserve any existing PairedControllers and QuickApps before removing legacy ReachRemote keys.
+            using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) {
+                CopyRegistrySubKeyValues(machine, @"SOFTWARE\ReachRemote\PairedControllers", @"SOFTWARE\YoriDesk\PairedControllers");
+                CopyRegistrySubKeyValues(machine, @"SOFTWARE\ReachRemote\QuickApps", @"SOFTWARE\YoriDesk\QuickApps");
+            }
+
+            UninstallLegacyMsiIfPresent(logPath);
+            StopService(LegacyServiceName, true, logPath);
+            TerminateAppProcesses(legacyDir ?? targetDir, false, logPath);
+
+            using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) {
+                string[] legacyKeys = new[] {
+                    LegacyUninstallKey,
+                    @"SOFTWARE\ReachRemote\InstallState",
+                    @"SOFTWARE\Classes\ReachRemote",
+                    @"SOFTWARE\Classes\reachremote"
+                };
+                for (int i = 0; i < legacyKeys.Length; i++) {
+                    try { machine.DeleteSubKeyTree(legacyKeys[i], false); } catch { }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(legacyDir) && !string.Equals(legacyDir, targetDir, StringComparison.OrdinalIgnoreCase)) {
+                TryDeleteDirectoryWithRetries(legacyDir, logPath);
+            }
+        } catch (Exception ex) {
+            Log(logPath, "Legacy ReachRemote cleanup warning: " + ex.Message);
         }
     }
 
@@ -515,14 +586,15 @@ internal static class SetupEngine {
 
         string commonStartup = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup);
         TryDeleteFile(Path.Combine(commonStartup, StartupLinkName));
+        TryDeleteFile(Path.Combine(commonStartup, LegacyStartupLinkName));
         TryDeleteFile(Path.Combine(commonStartup, "RustDesk Tray.lnk"));
     }
 
     static void CreateShortcuts(string targetDir, string lang, bool desktopShortcut, bool startupShortcut, string logPath) {
         RemoveShortcuts(logPath);
-        string appExe = Path.Combine(targetDir, "ReachRemote.exe");
-        string updateExe = Path.Combine(targetDir, "ReachUpdate.exe");
-        string uninstallExe = Path.Combine(targetDir, "ReachUninstall.exe");
+        string appExe = Path.Combine(targetDir, "YoriDesk.exe");
+        string updateExe = Path.Combine(targetDir, "YoriUpdate.exe");
+        string uninstallExe = Path.Combine(targetDir, "YoriUninstall.exe");
 
         string startDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "YoriDesk");
         CreateShortcut(Path.Combine(startDir, "YoriDesk.lnk"), appExe, "", targetDir, appExe, 0, "YoriDesk");
@@ -543,8 +615,8 @@ internal static class SetupEngine {
 
     static void WriteRegistry(string targetDir, string lang, bool desktopShortcut, bool startupShortcut, long installedBytes, string logPath) {
         string dirWithSlash = targetDir.TrimEnd('\\') + "\\";
-        string appExe = Path.Combine(targetDir, "ReachRemote.exe");
-        string uninstallExe = Path.Combine(targetDir, "ReachUninstall.exe");
+        string appExe = Path.Combine(targetDir, "YoriDesk.exe");
+        string uninstallExe = Path.Combine(targetDir, "YoriUninstall.exe");
 
         string buildDate = string.IsNullOrWhiteSpace(SetupBuild.BuildDate)
             ? DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm")
@@ -577,20 +649,20 @@ internal static class SetupEngine {
                 uninst.SetValue("EstimatedSize", Math.Max(1, (int)(installedBytes / 1024L)), RegistryValueKind.DWord);
             }
 
-            using (var cls = machine.CreateSubKey(@"SOFTWARE\Classes\ReachRemote")) {
+            using (var cls = machine.CreateSubKey(@"SOFTWARE\Classes\YoriDesk")) {
                 cls.SetValue("INSTALLFOLDER", dirWithSlash, RegistryValueKind.String);
                 cls.SetValue("FIREWALLRULES", "1", RegistryValueKind.String);
             }
-            using (var iconKey = machine.CreateSubKey(@"SOFTWARE\Classes\ReachRemote\DefaultIcon")) {
+            using (var iconKey = machine.CreateSubKey(@"SOFTWARE\Classes\YoriDesk\DefaultIcon")) {
                 iconKey.SetValue("", "\"" + appExe + "\",0", RegistryValueKind.String);
             }
-            using (var playKey = machine.CreateSubKey(@"SOFTWARE\Classes\ReachRemote\shell\open\command")) {
+            using (var playKey = machine.CreateSubKey(@"SOFTWARE\Classes\YoriDesk\shell\open\command")) {
                 playKey.SetValue("", "\"" + appExe + "\" --play \"%1\"", RegistryValueKind.String);
             }
-            using (var proto = machine.CreateSubKey(@"SOFTWARE\Classes\reachremote")) {
+            using (var proto = machine.CreateSubKey(@"SOFTWARE\Classes\yoridesk")) {
                 proto.SetValue("URL Protocol", "", RegistryValueKind.String);
             }
-            using (var protoCmd = machine.CreateSubKey(@"SOFTWARE\Classes\reachremote\shell\open\command")) {
+            using (var protoCmd = machine.CreateSubKey(@"SOFTWARE\Classes\yoridesk\shell\open\command")) {
                 protoCmd.SetValue("", "\"" + appExe + "\" \"%1\"", RegistryValueKind.String);
             }
         }
@@ -601,7 +673,11 @@ internal static class SetupEngine {
         using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) {
             string[] keys = new[] {
                 UninstallKey,
+                LegacyUninstallKey,
+                @"SOFTWARE\YoriDesk\InstallState",
                 @"SOFTWARE\ReachRemote\InstallState",
+                @"SOFTWARE\Classes\YoriDesk",
+                @"SOFTWARE\Classes\yoridesk",
                 @"SOFTWARE\Classes\ReachRemote",
                 @"SOFTWARE\Classes\reachremote"
             };
@@ -618,31 +694,39 @@ internal static class SetupEngine {
 
         string prevDir = ReadInstalledValue("InstallLocation");
         if (!string.IsNullOrEmpty(prevDir)) prevDir = prevDir.Trim().TrimEnd('\\');
+        string legacyDir = ReadLegacyValue("InstallLocation");
+        if (!string.IsNullOrEmpty(legacyDir)) legacyDir = legacyDir.Trim().TrimEnd('\\');
+        string allowedExisting = prevDir;
+        if (string.IsNullOrEmpty(allowedExisting) &&
+            !string.IsNullOrEmpty(legacyDir) &&
+            string.Equals(legacyDir, targetDir, StringComparison.OrdinalIgnoreCase)) {
+            allowedExisting = legacyDir;
+        }
 
         // 0. Validate target folder before stopping services or migrating anything.
-        InstallFolder.Check(targetDir, prevDir, false);
+        InstallFolder.Check(targetDir, allowedExisting, false);
 
-        // 1. Migrate legacy Burn/MSI installation cleanly if present.
-        UninstallLegacyMsiIfPresent(logPath);
+        // 1. Migrate & cleanly remove any legacy ReachRemote (Burn/MSI or single-layer) installation.
+        CleanupLegacyReachRemoteIfPresent(targetDir, logPath);
 
-        // 2. Stop running service and client processes (keep ReachUpdate.exe alive for online upgrade).
-        StopService(false, logPath);
+        // 2. Stop running YoriDesk service and client processes (keep YoriUpdate.exe alive for online upgrade).
+        StopService(ServiceName, false, logPath);
         TerminateAppProcesses(prevDir ?? targetDir, false, logPath);
 
-        // 3. Remove previous folder if relocating to a new directory.
+        // 3. Remove previous YoriDesk folder if relocating to a new directory.
         if (!string.IsNullOrEmpty(prevDir) && !string.Equals(prevDir, targetDir, StringComparison.OrdinalIgnoreCase)) {
             TryDeleteDirectoryWithRetries(prevDir, logPath);
         }
 
         // 4. Create target directory with hardened admin ACLs and remove stale .old files.
-        InstallFolder.Check(targetDir, prevDir, true);
+        InstallFolder.Check(targetDir, allowedExisting, true);
         CleanupStaleReplacedFiles(targetDir);
 
         // 5. Extract application binaries & assets directly into targetDir.
         long bytes = ExtractAppPayload(targetDir, logPath);
 
-        // 6. Configure and start ReachRemote service + firewall + shortcuts + registry.
-        string appExe = Path.Combine(targetDir, "ReachRemote.exe");
+        // 6. Configure and start YoriDesk service + firewall + shortcuts + registry.
+        string appExe = Path.Combine(targetDir, "YoriDesk.exe");
         ConfigureAndStartService(appExe, logPath);
         UpdateFirewallRules(appExe, true, logPath);
         CreateShortcuts(targetDir, lang, desktopShortcut, startupShortcut, logPath);
@@ -662,7 +746,8 @@ internal static class SetupEngine {
         Log(logPath, "Starting single-layer uninstall from " + (installDir ?? "<unknown>"));
 
         UninstallLegacyMsiIfPresent(logPath);
-        StopService(true, logPath);
+        StopService(ServiceName, true, logPath);
+        StopService(LegacyServiceName, true, logPath);
         TerminateAppProcesses(installDir, true, logPath);
         UpdateFirewallRules("", false, logPath);
         RemoveShortcuts(logPath);

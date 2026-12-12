@@ -53,15 +53,15 @@ internal static class TestDownload {
     static void CheckReleaseTagParser() {
         string tag;
         int build;
-        if (!ReachUpdate.TryParseReleaseTag("https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-48", out tag, out build) ||
+        if (!ReachUpdate.TryParseReleaseTag("https://github.com/RIKUASA318/YoriDesk/releases/tag/preview-48", out tag, out build) ||
             tag != "preview-48" || build != 48)
             throw new Exception("Failed to parse valid release redirect URL");
-        if (!ReachUpdate.TryParseReleaseTag("/RIKUASA318/ReachDesk/releases/tag/preview-105?ref=latest", out tag, out build) ||
+        if (!ReachUpdate.TryParseReleaseTag("/RIKUASA318/YoriDesk/releases/tag/preview-105?ref=latest", out tag, out build) ||
             tag != "preview-105" || build != 105)
             throw new Exception("Failed to parse relative release redirect URL");
-        if (ReachUpdate.TryParseReleaseTag("https://github.com/other/ReachDesk/releases/tag/preview-48", out tag, out build))
+        if (ReachUpdate.TryParseReleaseTag("https://github.com/other/YoriDesk/releases/tag/preview-48", out tag, out build))
             throw new Exception("Accepted release tag from foreign repository");
-        if (ReachUpdate.TryParseReleaseTag("https://github.com/RIKUASA318/ReachDesk/releases/tag/preview-0", out tag, out build))
+        if (ReachUpdate.TryParseReleaseTag("https://github.com/RIKUASA318/YoriDesk/releases/tag/preview-0", out tag, out build))
             throw new Exception("Accepted invalid zero build number");
     }
 

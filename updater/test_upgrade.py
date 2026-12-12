@@ -10,7 +10,7 @@ import time
 from test_settings_ui import dismiss_version_result, install_dir, open_update
 from pywinauto import Desktop
 
-helper = install_dir / "ReachUpdate.exe"
+helper = install_dir / ("YoriUpdate.exe" if (install_dir / "YoriUpdate.exe").exists() else "ReachUpdate.exe")
 digest = lambda p: hashlib.sha256(p.read_bytes()).digest()
 old_hash = digest(helper)
 desktop = Desktop(backend="win32")

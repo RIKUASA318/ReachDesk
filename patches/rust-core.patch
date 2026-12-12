@@ -28,7 +28,7 @@ index 88d1854..d31dd1d 100644
              VALUE "LegalCopyright", "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved." "\0"
 -            VALUE "OriginalFilename", "rustdesk.exe" "\0"
 -            VALUE "ProductName", "RustDesk" "\0"
-+            VALUE "OriginalFilename", "ReachRemote.exe" "\0"
++            VALUE "OriginalFilename", "YoriDesk.exe" "\0"
 +            VALUE "ProductName", "YoriDesk" "\0"
              VALUE "ProductVersion", VERSION_AS_STRING "\0"
          END
@@ -566,7 +566,7 @@ index b017dd1..9d07728 100644
 +    load_client_configuration();
 +    #[cfg(windows)]
 +    {
-+        *config::APP_NAME.write().unwrap() = "ReachRemote".to_owned();
++        *config::APP_NAME.write().unwrap() = "YoriDesk".to_owned();
 +        let mut overrides = config::OVERWRITE_SETTINGS.write().unwrap();
 +        overrides.insert("approve-mode".to_owned(), "click".to_owned());
 +        overrides.insert("enable-remote-printer".to_owned(), "N".to_owned());
@@ -589,7 +589,7 @@ index b919b52..d96e1cc 100644
 +    if args.is_empty() {
 +        use winreg::{enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE}, RegKey};
 +        if let Ok(settings) = RegKey::predef(HKEY_CURRENT_USER)
-+            .open_subkey_with_flags(r"Software\ReachRemote", KEY_READ | KEY_SET_VALUE) {
++            .open_subkey_with_flags(r"Software\YoriDesk", KEY_READ | KEY_SET_VALUE) {
 +            if let Ok(language) = settings.get_value::<String, _>("PendingLanguage") {
 +                if matches!(language.as_str(), "en" | "ja" | "zh-cn") {
 +                    hbb_common::config::LocalConfig::set_option("lang".into(), language);
@@ -1052,7 +1052,7 @@ index d095d01..2a350c0 100644
 +                if let Some(fingerprint) = self.reach_verified_controller() {
 +                    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
 +                    let grant: Option<String> = RegKey::predef(HKEY_LOCAL_MACHINE)
-+                        .open_subkey(r"SOFTWARE\ReachRemote\PairedControllers").ok()
++                        .open_subkey(r"SOFTWARE\YoriDesk\PairedControllers").ok()
 +                        .and_then(|grants| grants.get_value(&fingerprint).ok());
 +                    if grant.as_deref() == Some(self.lr.my_id.as_str()) {
 +                        self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::PairedController);

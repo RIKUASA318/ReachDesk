@@ -7,7 +7,7 @@ using System.Security.Principal;
 using System.Windows.Forms;
 
 internal static class QuickApps {
-    const string Catalog = @"SOFTWARE\ReachRemote\QuickApps";
+    const string Catalog = @"SOFTWARE\YoriDesk\QuickApps";
     static string T(string cn, string en, string ja) { return Language.Text(cn, en, ja); }
 
     static bool IsAllowedExecutable(string value) {

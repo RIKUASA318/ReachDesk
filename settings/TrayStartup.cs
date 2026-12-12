@@ -6,9 +6,9 @@ using System.IO;
 using Microsoft.Win32;
 
 internal static class TrayStartup {
-    const string Link = "ReachRemote Tray.lnk";
+    const string Link = "YoriDesk Tray.lnk";
     const string Approval = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
-    const string Settings = @"Software\ReachRemote";
+    const string Settings = @"Software\YoriDesk";
     const string Preference = "StartTrayAtSignIn";
 
     static bool DisabledByWindows(RegistryKey hive) {
@@ -37,7 +37,7 @@ internal static class TrayStartup {
                 }
                 if (action == "login") {
                     string root = AppDomain.CurrentDomain.BaseDirectory;
-                    using (Process.Start(new ProcessStartInfo(Path.Combine(root, "ReachRemote.exe"), "--tray") {
+                    using (Process.Start(new ProcessStartInfo(Path.Combine(root, "YoriDesk.exe"), "--tray") {
                         WorkingDirectory = root, UseShellExecute = false
                     })) {}
                 }

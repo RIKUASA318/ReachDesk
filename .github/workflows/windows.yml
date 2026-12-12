@@ -1,4 +1,4 @@
-name: Build ReachDesk
+name: Build YoriDesk
 'on':
   push:
     branches:
@@ -143,11 +143,11 @@ jobs:
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - name: Compile and test the Windows updater
       run: |
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /out:ReachPairing.exe .\reach-source\pairing\ReachPairing.cs .\reach-source\devices\QuickApps.cs .\reach-source\installer\Language.cs
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /out:YoriPairing.exe .\reach-source\pairing\ReachPairing.cs .\reach-source\devices\QuickApps.cs .\reach-source\installer\Language.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         $reachVersion = (Get-Content reach-source/VERSION -Raw).Trim()
         (Get-Content reach-source/updater/ReachUpdate.cs -Raw).Replace('BUILD_NUMBER','${{ github.run_number }}').Replace('REACH_VERSION', $reachVersion) | Set-Content ReachUpdate.cs -Encoding utf8BOM
-        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /codepage:65001 /win32manifest:reach-source\updater\ReachUpdate.manifest /out:ReachUpdate.exe ReachUpdate.cs .\reach-source\updater\SigstoreVerifier.cs .\reach-source\installer\Maintenance.cs .\reach-source\installer\Language.cs .\reach-source\settings\TrayStartup.cs
+        & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /win32icon:reach-source\branding\ReachLink.ico /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /codepage:65001 /win32manifest:reach-source\updater\ReachUpdate.manifest /out:YoriUpdate.exe ReachUpdate.cs .\reach-source\updater\SigstoreVerifier.cs .\reach-source\installer\Maintenance.cs .\reach-source\installer\Language.cs .\reach-source\settings\TrayStartup.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /main:TestDownload /codepage:65001 /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /out:TestDownload.exe ReachUpdate.cs .\reach-source\updater\SigstoreVerifier.cs .\reach-source\updater\TestDownload.cs .\reach-source\installer\Maintenance.cs .\reach-source\installer\Language.cs .\reach-source\settings\TrayStartup.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -311,13 +311,13 @@ jobs:
         }
     - name: Package YoriDesk
       run: |-
-        Rename-Item rustdesk/rustdesk.exe ReachRemote.exe
+        Rename-Item rustdesk/rustdesk.exe YoriDesk.exe
         Copy-Item reach-source/LICENCE rustdesk/LICENCE.txt
-        Move-Item ReachPairing.exe rustdesk/ReachPairing.exe
-        Move-Item ReachUpdate.exe rustdesk/ReachUpdate.exe
+        Move-Item YoriPairing.exe rustdesk/YoriPairing.exe
+        Move-Item YoriUpdate.exe rustdesk/YoriUpdate.exe
         Set-Location reach-source/installer
         $version = (Get-Content ../VERSION -Raw).Trim()
-        $buildDate = (& ..\..\rustdesk\ReachRemote.exe --build-date 2>$null | Select-Object -First 1)
+        $buildDate = (& ..\..\rustdesk\YoriDesk.exe --build-date 2>$null | Select-Object -First 1)
         if ($buildDate) { $buildDate = $buildDate.Trim() }
         if (-not $buildDate) { $buildDate = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm') }
         New-Item -ItemType Directory -Force ../../setup-output | Out-Null
@@ -349,7 +349,7 @@ jobs:
           /win32manifest:ReachSetup.manifest `
           @refs `
           /resource:..\branding\ReachLink.png,icon.png `
-          /out:..\..\rustdesk\ReachUninstall.exe `
+          /out:..\..\rustdesk\YoriUninstall.exe `
           ReachSetup.cs SetupEngine.cs InstallFolder.cs SetupVersion.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         # 2. Compress application directory directly into app.zip (no MSI / Burn layers).
@@ -369,11 +369,11 @@ jobs:
           @refs `
           /resource:app.zip,app.zip `
           /resource:..\branding\ReachLink.png,icon.png `
-          /out:..\..\setup-output\ReachDesk.exe `
+          /out:..\..\setup-output\YoriDesk-Setup.exe `
           ReachSetup.cs SetupEngine.cs InstallFolder.cs SetupVersion.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: ReachRemote-x64
-        path: setup-output/ReachDesk.exe
+        name: YoriDesk-x64
+        path: setup-output/YoriDesk-Setup.exe
         if-no-files-found: error

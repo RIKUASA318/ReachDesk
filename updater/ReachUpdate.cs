@@ -15,9 +15,9 @@ using System.Windows.Forms;
 internal static class ReachUpdate {
     const int Build = BUILD_NUMBER;
     const string ClientVersion = "REACH_VERSION";
-    const string Repo = "RIKUASA318/ReachDesk";
+    const string Repo = "RIKUASA318/YoriDesk";
     static string Title { get { return Language.Text("Yori 远程 · 在线更新", "YoriDesk · Updates", "YoriDesk · 更新"); } }
-    const string Asset = "ReachDesk.exe";
+    const string Asset = "YoriDesk-Setup.exe";
     static string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromMinutes(8) };
     static readonly HttpClient RedirectClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };
@@ -35,12 +35,12 @@ internal static class ReachUpdate {
         }
         bool quiet = Array.IndexOf(args, "--startup") >= 0;
         bool probe = Array.IndexOf(args, "--verify-channel") >= 0;
-        using (var mutex = new Mutex(false, @"Local\ReachRemote.Update")) {
+        using (var mutex = new Mutex(false, @"Local\YoriDesk.Update")) {
             try { if (!mutex.WaitOne(0)) { if (!quiet && !probe) Show(Language.Text("另一个更新窗口正在运行。", "An update window is already open.", "更新画面は既に開いています。")); return 0; } }
             catch (AbandonedMutexException) { /* prior updater terminated */ }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-            Client.DefaultRequestHeaders.UserAgent.ParseAdd("ReachRemote-Updater/" + ClientVersion);
-            RedirectClient.DefaultRequestHeaders.UserAgent.ParseAdd("ReachRemote-Updater/" + ClientVersion);
+            Client.DefaultRequestHeaders.UserAgent.ParseAdd("YoriDesk-Updater/" + ClientVersion);
+            RedirectClient.DefaultRequestHeaders.UserAgent.ParseAdd("YoriDesk-Updater/" + ClientVersion);
             try { return Run(quiet, probe); }
             catch (OperationCanceledException) {
                 if (!quiet && !probe) Show(Language.Text("检查或下载更新超时。请确认网络能够访问 GitHub，然后重新检查更新。", "The update request timed out. Check your connection to GitHub and try again.", "更新がタイムアウトしました。GitHub への接続を確認して再試行してください。"));
@@ -142,7 +142,7 @@ internal static class ReachUpdate {
     static string TryFetchDisplayVersion(string baseUrl) {
         try {
             using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
-            using (var response = Client.GetAsync(baseUrl + "reach-version.txt", HttpCompletionOption.ResponseHeadersRead, deadline.Token).GetAwaiter().GetResult()) {
+            using (var response = Client.GetAsync(baseUrl + "yori-version.txt", HttpCompletionOption.ResponseHeadersRead, deadline.Token).GetAwaiter().GetResult()) {
                 if (!response.IsSuccessStatusCode) return null;
                 string raw = response.Content.ReadAsStringAsync().GetAwaiter().GetResult().Trim();
                 return Regex.IsMatch(raw, @"\A[0-9]+\.[0-9]+\.[0-9]+\z") ? raw : null;
@@ -163,11 +163,11 @@ internal static class ReachUpdate {
         string nextVersion = probe ? null : TryFetchDisplayVersion(baseUrl);
         string update = nextVersion != null ? ClientVersion + " → " + nextVersion : Language.Text("有新版本可用", "An update is available", "更新があります");
         if (!probe && !Confirm(Language.Text("发现 Yori 远程更新：", "YoriDesk update: ", "YoriDeskの更新：") + update + Language.Text("。\n现在下载安装包并验证发布签名？", ".\nDownload the installer and verify its signature?", "。\nインストーラーをダウンロードし、署名を検証しますか？"))) return 0;
-        string dir = Path.Combine(Path.GetTempPath(), "ReachUpdate-" + Guid.NewGuid().ToString("N"));
+        string dir = Path.Combine(Path.GetTempPath(), "YoriUpdate-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try {
-            string manifest = Path.Combine(dir, "reach-update.txt");
-            string bundle = Path.Combine(dir, "reach-update.sigstore.json");
+            string manifest = Path.Combine(dir, "yori-update.txt");
+            string bundle = Path.Combine(dir, "yori-update.sigstore.json");
             string installer = Path.Combine(dir, Asset);
             Download(baseUrl, manifest, 4096);
             Download(baseUrl, bundle, 262144);
@@ -189,7 +189,7 @@ internal static class ReachUpdate {
                 if (stream.Length != size || digest != match.Groups[3].Value) throw new Exception(Language.Text("安装包校验失败。", "Installer verification failed.", "インストーラーの検証に失敗しました。"));
                 if (probe) return 0;
                 if (!Confirm(Language.Text("安装包已验证。请保存工作并结束远程会话，然后点击确定升级。", "Installer verified. Save your work and end remote sessions, then select OK to update.", "検証が完了しました。作業を保存し、遠隔セッションを終了してから OK で更新してください。"))) return 0;
-                if (Execute(Path.Combine(Root, "ReachRemote.exe"), "--reach-update-idle", false) != 0)
+                if (Execute(Path.Combine(Root, "YoriDesk.exe"), "--reach-update-idle", false) != 0)
                     throw new Exception(Language.Text("有正在使用的远程连接，或当前无法确认连接状态。请稍后再试。", "A remote session is active or its status could not be checked. Try again later.", "使用中のセッションがあるか、状態を確認できません。後でもう一度お試しください。"));
                 int result;
                 try {
@@ -201,7 +201,7 @@ internal static class ReachUpdate {
                 if (result == 3010) { Show(Language.Text("更新完成。请重启 Windows 以完成文件替换。", "Updated. Restart Windows to finish replacing the files.", "更新しました。Windows を再起動して完了してください。")); return 0; }
                 if (result != 0) throw new Exception(Language.Text("Windows 安装程序返回 ", "Windows Installer returned ", "Windows インストーラーの終了コード：") + result + Language.Text("。", ".", "。"));
             }
-            Process.Start(Path.Combine(Root, "ReachRemote.exe"));
+            Process.Start(Path.Combine(Root, "YoriDesk.exe"));
             return 0;
         } finally { try { Directory.Delete(dir, true); } catch (IOException) {} }
     }

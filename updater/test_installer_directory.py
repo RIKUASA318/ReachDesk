@@ -6,7 +6,7 @@ from pywinauto import Application
 from pywinauto.timings import wait_until
 
 target = Path(sys.argv[1])
-app = Application(backend="uia").start(str(Path("ReachDesk.exe").resolve()))
+app = Application(backend="uia").start(str(Path("YoriDesk-Setup.exe").resolve()))
 wizard = app.window(title="YoriDesk Setup")
 wizard.wait("visible", timeout=30)
 combo = wizard.child_window(auto_id="LanguageCombo", control_type="ComboBox").wrapper_object()
@@ -16,7 +16,7 @@ next(i for i in combo.descendants(control_type="ListItem") if "English" in i.win
 edit = wizard.child_window(auto_id="InstallDirBox", control_type="Edit")
 edit.wait("visible enabled", timeout=15)
 edit_wrapper = edit.wrapper_object()
-assert Path(edit_wrapper.get_value()) == Path(os.environ["ProgramFiles"]) / "ReachRemote", edit_wrapper.get_value()
+assert Path(edit_wrapper.get_value()) == Path(os.environ["ProgramFiles"]) / "YoriDesk", edit_wrapper.get_value()
 edit_wrapper.set_edit_text(str(target))
 install = wizard.child_window(auto_id="InstallButton", control_type="Button")
 install.wait("visible enabled", timeout=15)
@@ -32,4 +32,4 @@ except Exception:
 wizard.capture_as_image().save("reach-setup-finish.png")
 finish.wrapper_object().click_input()
 app.wait_for_process_exit(timeout=20)
-assert (target / "ReachRemote.exe").is_file(), target
+assert (target / "YoriDesk.exe").is_file(), target

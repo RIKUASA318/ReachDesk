@@ -198,7 +198,7 @@ internal sealed class SetupStrings {
                 DesktopShortcut = "创建桌面快捷方式",
                 StartupShortcut = "开机自动启动托盘",
                 LicenseText = "已阅读并同意 GNU AGPL v3 开源许可协议",
-                BadFolder = "请选择本机 NTFS 硬盘上的新文件夹或空文件夹，例如 D:\\ReachRemote。请使用仅管理员能更改程序文件的位置。",
+                BadFolder = "请选择本机 NTFS 硬盘上的新文件夹或空文件夹，例如 D:\\YoriDesk。请使用仅管理员能更改程序文件的位置。",
                 PreparingTitle = "正在准备安装…",
                 PreparingDetail = "校验目录并准备安装环境，请稍候。",
                 InstallingTitle = "正在安装 Yori 远程…",
@@ -233,7 +233,7 @@ internal sealed class SetupStrings {
                 DesktopShortcut = "デスクトップショートカットを作成",
                 StartupShortcut = "サインイン時にトレイで自動起動",
                 LicenseText = "GNU AGPL v3 オープンソースライセンスに同意する",
-                BadFolder = "ローカルの NTFS ドライブ上の、新しいフォルダーまたは空のフォルダーを選んでください（例 D:\\ReachRemote）。プログラムファイルを管理者だけが変更できる場所を使用してください。",
+                BadFolder = "ローカルの NTFS ドライブ上の、新しいフォルダーまたは空のフォルダーを選んでください（例 D:\\YoriDesk）。プログラムファイルを管理者だけが変更できる場所を使用してください。",
                 PreparingTitle = "インストールを準備しています…",
                 PreparingDetail = "インストール先を確認しています。",
                 InstallingTitle = "YoriDesk をインストールしています…",
@@ -267,7 +267,7 @@ internal sealed class SetupStrings {
             DesktopShortcut = "Create desktop shortcut",
             StartupShortcut = "Start tray automatically at sign-in",
             LicenseText = "I agree to the GNU AGPL v3 open-source license",
-            BadFolder = "Choose a new or empty folder on a local NTFS drive, such as D:\\ReachRemote. Use a location where only administrators can change program files.",
+            BadFolder = "Choose a new or empty folder on a local NTFS drive, such as D:\\YoriDesk. Use a location where only administrators can change program files.",
             PreparingTitle = "Preparing installation…",
             PreparingDetail = "Validating destination folder.",
             InstallingTitle = "Installing YoriDesk…",
@@ -1096,7 +1096,7 @@ internal sealed class SetupWindow : Window {
         AutomationProperties.SetAutomationId(launchButton, "LaunchButton");
         launchButton.Click += (s, e) => {
             try {
-                string appExe = System.IO.Path.Combine(targetPath, "ReachRemote.exe");
+                string appExe = System.IO.Path.Combine(targetPath, "YoriDesk.exe");
                 if (File.Exists(appExe)) {
                     Process.Start(new ProcessStartInfo(appExe) {
                         WorkingDirectory = targetPath,
