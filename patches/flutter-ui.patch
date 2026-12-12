@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
-index ec7ab98..04a5af0 100644
+index ec7ab98..b92bdd6 100644
 --- a/flutter/lib/common.dart
 +++ b/flutter/lib/common.dart
 @@ -1,4 +1,6 @@
@@ -626,7 +626,7 @@ index ec7ab98..04a5af0 100644
      bool isViewCamera = false,
      bool isTerminal = false,
      bool isTcpTunneling = false,
-@@ -2611,6 +2720,11 @@ connect(BuildContext context, String id,
+@@ -2611,6 +2720,49 @@ connect(BuildContext context, String id,
      bool? isSharedPassword,
      String loginMethod = ''}) async {
    if (id == '') return;
@@ -635,10 +635,48 @@ index ec7ab98..04a5af0 100644
 +    showToast(translate('Enter the ID of the other computer.'));
 +    return;
 +  }
++  if (isWindows && desktopType == DesktopType.main &&
++      loginMethod.isEmpty && (password == null || password.isEmpty) &&
++      (connToken == null || connToken.isEmpty) && !isRDP && !isTerminal && !isTcpTunneling) {
++    final answer = await showDialog<String>(
++      context:context,
++      builder:(ctx){
++        var input = '';
++        return StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
++          title:Text(translate('Connect to a device')),
++          content:SizedBox(width:360,child:Column(mainAxisSize:MainAxisSize.min,
++            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
++            Text(formatID(id),style:Theme.of(ctx).textTheme.titleMedium),
++            const SizedBox(height:22),
++            FilledButton.icon(onPressed:()=>Navigator.pop(ctx,''),
++              icon:const Icon(Icons.how_to_reg_outlined),label:Text(translate('Request approval'))),
++            const SizedBox(height:20),
++            Text(translate('Or enter a verification code'),textAlign:TextAlign.center),
++            const SizedBox(height:12),
++            TextField(obscureText:true,enableSuggestions:false,autocorrect:false,
++              decoration:InputDecoration(hintText:translate('Temporary or custom code'),
++                border:const OutlineInputBorder()),
++              onChanged:(v)=>refresh(()=>input=v.trim()),
++              onSubmitted:(v){if(v.trim().isNotEmpty) Navigator.pop(ctx,v.trim());}),
++          ])),
++          actions:[
++            TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(translate('Cancel'))),
++            FilledButton(onPressed:input.isEmpty?null:()=>Navigator.pop(ctx,input),
++              child:Text(translate('Connect'))),
++          ],
++        ));
++      });
++    if (answer == null || !context.mounted) return;
++    if (answer.isEmpty) {
++      loginMethod='request-approval';
++    } else {
++      password=answer;
++    }
++  }
    if (!isDesktop || desktopType == DesktopType.main) {
      try {
        if (Get.isRegistered<IDTextEditingController>()) {
-@@ -2634,6 +2748,7 @@ connect(BuildContext context, String id,
+@@ -2634,6 +2786,7 @@ connect(BuildContext context, String id,
      if (desktopType == DesktopType.main) {
        await connectMainDesktop(
          id,
@@ -646,7 +684,7 @@ index ec7ab98..04a5af0 100644
          loginMethod: loginMethod,
          isFileTransfer: isFileTransfer,
          isViewCamera: isViewCamera,
-@@ -3061,7 +3176,7 @@ int versionCmp(String v1, String v2) {
+@@ -3061,7 +3214,7 @@ int versionCmp(String v1, String v2) {
  }
  
  String getWindowName({WindowType? overrideType}) {
@@ -655,7 +693,7 @@ index ec7ab98..04a5af0 100644
    switch (overrideType ?? kWindowType) {
      case WindowType.Main:
        return name;
-@@ -3217,6 +3332,23 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
+@@ -3217,6 +3370,23 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
  }
  
  typedef WhetherUseRemoteBlock = Future<bool> Function();
@@ -679,7 +717,7 @@ index ec7ab98..04a5af0 100644
  Widget buildRemoteBlock(
      {required Widget child,
      required RxBool block,
-@@ -3231,7 +3363,9 @@ Widget buildRemoteBlock(
+@@ -3231,7 +3401,9 @@ Widget buildRemoteBlock(
            // scope block tab
            preventMouseKeyBuilder(child: child, block: block.value),
            // mask block click, cm not block click and still use check_click_time to avoid block local click
@@ -690,7 +728,7 @@ index ec7ab98..04a5af0 100644
              Offstage(
                  offstage: !block.value,
                  child: Container(
-@@ -3778,7 +3912,7 @@ Widget loadPowered(BuildContext context) {
+@@ -3778,7 +3950,7 @@ Widget loadPowered(BuildContext context) {
      cursor: SystemMouseCursors.click,
      child: GestureDetector(
        onTap: () {
@@ -1246,7 +1284,7 @@ index 3064a91..830e822 100644
  const Duration kTabTransitionDuration = Duration.zero;
  const double kEmptyMarginTop = 50;
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
-index d5facfa..8b59fbc 100644
+index d5facfa..9aeb71b 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
 +++ b/flutter/lib/desktop/pages/connection_page.dart
 @@ -1,10 +1,21 @@
@@ -1261,7 +1299,7 @@ index d5facfa..8b59fbc 100644
  import 'dart:convert';
  import 'dart:math';
 +import '../../models/reach_device_directory.dart';
-+import '../widgets/reach_quick_apps.dart';
++
 +import '../widgets/reach_device_toolbar.dart';
 +import '../../common/widgets/peers_view.dart';
 +import '../../common/widgets/peer_card.dart' show PeerUiType, peerCardUiType;
@@ -1416,7 +1454,7 @@ index d5facfa..8b59fbc 100644
    @override
    void onWindowEvent(String eventName) {
      super.onWindowEvent(eventName);
-@@ -303,6 +395,448 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -303,6 +395,444 @@ class _ConnectionPageState extends State<ConnectionPage>
  
    @override
    Widget build(BuildContext context) {
@@ -1755,7 +1793,7 @@ index d5facfa..8b59fbc 100644
 +    final theme = Theme.of(context);
 +    final dark = theme.brightness == Brightness.dark;
 +    final id = peer.id;
-+    final isCloudOwned = _directory.devices.any((p) => p.id == id);
++
 +    final isFav = gFFI.favoritePeersModel.peers.any((p) => p.id == id);
 +    Future<void> open({bool? watch, bool files = false, bool terminal = false,
 +        bool tunnel = false}) async {
@@ -1854,10 +1892,6 @@ index d5facfa..8b59fbc 100644
 +          ),
 +        ])),
 +      ])),
-+      if (isCloudOwned)
-+        ReachQuickApps(key: ValueKey([_directory.pinScope, id].join('/')), peer: id,
-+            scope: _directory.pinScope,
-+            stillOwned: () => _directory.devices.any((p) => p.id == id)),
 +    ]);
 +  }
 +
@@ -1865,7 +1899,7 @@ index d5facfa..8b59fbc 100644
      final isOutgoingOnly = bind.isOutgoingOnly();
      return Column(
        children: [
-@@ -340,54 +874,136 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -340,54 +870,136 @@ class _ConnectionPageState extends State<ConnectionPage>
          isTcpTunneling: isTcpTunneling);
    }
  
@@ -2041,7 +2075,7 @@ index d5facfa..8b59fbc 100644
              Row(
                children: [
                  Expanded(
-@@ -456,8 +1072,8 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -456,8 +1068,8 @@ class _ConnectionPageState extends State<ConnectionPage>
                            focusNode: fieldFocusNode,
                            style: const TextStyle(
                              fontFamily: 'WorkSans',
@@ -2052,7 +2086,7 @@ index d5facfa..8b59fbc 100644
                            ),
                            maxLines: 1,
                            cursorColor:
-@@ -469,10 +1085,11 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -469,10 +1081,11 @@ class _ConnectionPageState extends State<ConnectionPage>
                                    ? null
                                    : translate('Enter Remote ID'),
                                contentPadding: const EdgeInsets.symmetric(
@@ -2065,7 +2099,7 @@ index d5facfa..8b59fbc 100644
                              _idController.id = v;
                            },
                            onSubmitted: (_) {
-@@ -482,6 +1099,7 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -482,6 +1095,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                    },
                    onSelected: (option) {
                      setState(() {
@@ -2073,7 +2107,7 @@ index d5facfa..8b59fbc 100644
                        _idController.id = option.id;
                        FocusScope.of(context).unfocus();
                      });
-@@ -504,22 +1122,25 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -504,22 +1118,25 @@ class _ConnectionPageState extends State<ConnectionPage>
                        alignment: Alignment.topLeft,
                        child: Container(
                            decoration: BoxDecoration(
@@ -2105,7 +2139,7 @@ index d5facfa..8b59fbc 100644
                                    ),
                                    child: _allPeersLoader.peers.isEmpty &&
                                            !_allPeersLoader.isPeersLoaded
-@@ -548,121 +1169,22 @@ class _ConnectionPageState extends State<ConnectionPage>
+@@ -548,121 +1165,22 @@ class _ConnectionPageState extends State<ConnectionPage>
                      );
                    },
                  )),
@@ -2238,7 +2272,7 @@ index d5facfa..8b59fbc 100644
    }
  }
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3ede..dbf6129 100644
+index 71e3ede..3fab27a 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -1,4 +1,6 @@
@@ -2248,7 +2282,7 @@ index 71e3ede..dbf6129 100644
  import 'dart:io';
  import 'dart:convert';
 
-@@ -49,6 +51,32 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -49,6 +51,38 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    var watchIsCanRecordAudio = false;
    Timer? _updateTimer;
    bool isCardClosed = false;
@@ -2258,6 +2292,12 @@ index 71e3ede..dbf6129 100644
 +  void _conceal() {
 +    _hideTimer?.cancel();
 +    if (mounted && _showHomePassword) setState(() => _showHomePassword = false);
++  }
++
++  void refreshCode() {
++    _conceal();
++    setState(() => _passwordTurns++);
++    bind.mainUpdateTemporaryPassword();
 +  }
 +
 +  void _togglePassword() {
@@ -2281,7 +2321,7 @@ index 71e3ede..dbf6129 100644
  
    final RxBool _editHover = false.obs;
    final RxBool _block = false.obs;
-@@ -59,6 +87,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -59,6 +93,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    Widget build(BuildContext context) {
      super.build(context);
      final isIncomingOnly = bind.isIncomingOnly();
@@ -2291,7 +2331,7 @@ index 71e3ede..dbf6129 100644
      return _buildBlock(
          child: Row(
        crossAxisAlignment: CrossAxisAlignment.start,
-@@ -75,6 +106,186 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -75,6 +112,152 @@ class _DesktopHomePageState extends State<DesktopHomePage>
          block: _block, mask: true, use: canBeBlocked, child: child);
    }
  
@@ -2305,170 +2345,136 @@ index 71e3ede..dbf6129 100644
 +        final idText = model.serverId.text;
 +        final id = idText.replaceAll(RegExp(r'\s'), '');
 +        final ready = id.isNotEmpty && idText != translate('Generating ...');
-+        final showOneTime = model.approveMode != 'click' &&
-+            model.verificationMethod != kUsePermanentPassword;
-+        final passwd = model.serverPasswd.text.trim();
-+        final hasPasswd = showOneTime && passwd.isNotEmpty && passwd != '-';
-+        final pillBg = dark ? const Color(0xFF2B2A40) : const Color(0xFFF4F5FB);
-+        final modeLabel = model.approveMode == 'click'
-+            ? translate('Approval required')
-+            : model.approveMode != 'password' ? translate('Password or approval')
-+            : (model.verificationMethod == kUsePermanentPassword
-+                ? translate('Permanent password')
-+                : translate('One-time Password'));
-+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-+          Row(children: [
-+            Icon(Icons.shield_outlined, size: 18, color: theme.colorScheme.secondary),
-+            const SizedBox(width: 8),
-+            Text(translate('This device ID'),
-+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-+            const Spacer(),
-+            if (!bind.isDisableSettings())
-+              TextButton.icon(
-+                style: TextButton.styleFrom(
-+                  foregroundColor: theme.colorScheme.onSurfaceVariant,
-+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-+                  visualDensity: VisualDensity.compact,
-+                ),
-+                onPressed: () {
-+                  _conceal();
-+                  DesktopSettingPage.switch2page(SettingsTabKey.safety);
-+                },
-+                icon: const Icon(Icons.verified_user_outlined, size: 15),
-+                label: Text(translate('Security settings'),
-+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-+              ),
++        final method = model.verificationMethod;
++        final custom = method == kUsePermanentPassword;
++        final code = model.serverPasswd.text.trim();
++        final available = !custom && code.isNotEmpty && code != '-' && ready;
++        const incoming = 'enable-reach-incoming';
++        const schedule = 'yori-code-hours';
++        const modes = {
++          kUseTemporaryPassword: 'Temporary code only',
++          kUsePermanentPassword: 'Custom code only',
++          kUseBothPasswords: 'Temporary or custom code',
++        };
++        const periods = {
++          'session': 'Refresh after each session',
++          '1': 'Refresh hourly',
++          '12': 'Refresh every 12 hours',
++          '24': 'Refresh every 24 hours',
++        };
++        final active = mainGetBoolOptionSync(incoming);
++        final hours = bind.mainGetOptionSync(key: schedule);
++        final interval = periods.containsKey(hours) ? hours : 'session';
++        final editable = !bind.isDisableSettings();
++        void protect(VoidCallback action) {
++          if (!editable || !mounted) return;
++          _conceal();
++          authorizeYoriChange(() { if (mounted) action(); });
++        }
++        Future<void> save(String key, String value) async {
++          await bind.mainSetOption(key:key,value:value);
++          await model.updatePasswordModel();
++          if (mounted) setState(() {});
++        }
++        void changeMethod(String value) {
++          protect(() async {
++            Future<void> apply() async {
++              await save('yori-code-method',value);
++            }
++            if (value == kUseTemporaryPassword) {
++              await apply();
++            } else if (!isChangePermanentPasswordDisabled()) {
++              if (custom || method == kUseBothPasswords) {
++                if (await bind.mainGetCommon(key:'local-permanent-password-set') == 'true') {
++                  await apply();
++                  return;
++                }
++              }
++              if (mounted) setPasswordDialog(notEmptyCallback: apply);
++            }
++          });
++        }
++        List<PopupMenuEntry<String>> options(Map<String,String> labels, String selection) =>
++          [for(final e in labels.entries) CheckedPopupMenuItem<String>(
++            checked:e.key==selection,value:e.key,child:Text(translate(e.value)))];
++        final label = theme.textTheme.bodyMedium?.copyWith(color:theme.colorScheme.onSurfaceVariant);
++        final idPanel = Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
++          Text(translate('This device ID'),style:label),
++          const SizedBox(height:10),
++          Row(children:[
++            Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:SelectableText(ready?idText:translate('Generating ...'),
++              style:theme.textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w700,letterSpacing:1.1)))),
++            IconButton(tooltip:translate('Copy device ID'),icon:const Icon(Icons.copy_rounded,size:18),
++              onPressed:ready?() async {await Clipboard.setData(ClipboardData(text:id));showToast(translate('Copied'));}:null),
 +          ]),
-+          const SizedBox(height: 12),
-+          Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center,
-+              children: [
-+            SelectableText(ready ? idText : translate('Generating ...'),
-+                style: theme.textTheme.headlineMedium?.copyWith(
-+                  fontWeight: FontWeight.w700,
-+                  letterSpacing: 1.8,
-+                  color: theme.colorScheme.onSurface,
-+                )),
-+            OutlinedButton.icon(
-+              style: OutlinedButton.styleFrom(
-+                backgroundColor: dark ? const Color(0xFF2B2A40) : const Color(0xFFF3F2FC),
-+                foregroundColor: theme.colorScheme.primary,
-+                side: BorderSide(color: theme.colorScheme.primary.withOpacity(.24)),
-+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-+              ),
-+              icon: const Icon(Icons.copy_rounded, size: 15),
-+              label: Text(translate('Copy device ID'),
-+                  style: const TextStyle(fontWeight: FontWeight.w600)),
-+              onPressed: ready ? () async {
-+                await Clipboard.setData(ClipboardData(text: id));
-+                showToast(translate('Copied'));
-+              } : null,
-+            ),
-+            if (hasPasswd)
-+              OutlinedButton.icon(
-+                style: OutlinedButton.styleFrom(
-+                  backgroundColor: pillBg,
-+                  foregroundColor: theme.colorScheme.onSurface,
-+                  side: BorderSide(color: theme.dividerColor),
-+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-+                ),
-+                icon: const Icon(Icons.share_outlined, size: 15),
-+                label: Text(translate('Copy ID & password'),
-+                    style: const TextStyle(fontWeight: FontWeight.w600)),
-+                onPressed: ready ? () async {
-+                  final text = '${translate('This device ID')}: $idText\n${translate('One-time Password')}: $passwd';
-+                  await _copySecret(text);
-+                  showToast(translate('Copied'));
-+                } : null,
-+              ),
++        ]);
++        final codePanel = Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
++          Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:8,children:[
++            Text(translate('Verification method'),style:label),
++            PopupMenuButton<String>(enabled:editable,onSelected:changeMethod,
++              itemBuilder:(_)=>options(modes,method),
++              child:Row(mainAxisSize:MainAxisSize.min,children:[
++                Flexible(child:Text(translate(modes[method]??modes[kUseTemporaryPassword]!),
++                  style:TextStyle(color:theme.colorScheme.primary,fontWeight:FontWeight.w600))),
++                Icon(Icons.expand_more,size:18,color:theme.colorScheme.primary)])),
 +          ]),
-+          const SizedBox(height: 12),
-+          Container(
-+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-+            decoration: BoxDecoration(
-+              color: pillBg,
-+              borderRadius: BorderRadius.circular(12),
-+              border: Border.all(color: theme.dividerColor),
-+            ),
-+            child: Row(children: [
-+              Icon(
-+                hasPasswd ? Icons.key_rounded : Icons.lock_outline_rounded,
-+                size: 16,
-+                color: hasPasswd ? theme.colorScheme.primary : theme.colorScheme.secondary,
-+              ),
-+              const SizedBox(width: 8),
-+              Flexible(child: Text(modeLabel, maxLines: 2, overflow: TextOverflow.ellipsis,
-+                  style: theme.textTheme.bodySmall?.copyWith(
-+                    fontWeight: FontWeight.w600,
-+                    color: theme.colorScheme.onSurfaceVariant,
-+                  ))),
-+              if (hasPasswd) ...[
-+                const SizedBox(width: 12),
-+                Expanded(
-+                  child: SelectableText(
-+                    _showHomePassword ? passwd : '•' * passwd.length.clamp(6, 12),
-+                    style: theme.textTheme.titleSmall?.copyWith(
-+                      fontWeight: FontWeight.w700,
-+                      letterSpacing: _showHomePassword ? 1.2 : 2.2,
-+                    ),
-+                  ),
-+                ),
-+                IconButton(
-+                  tooltip: translate(_showHomePassword ? 'Hide password' : 'Show password'),
-+                  visualDensity: VisualDensity.compact,
-+                  iconSize: 17,
-+                  onPressed: _togglePassword,
-+                  icon: Icon(_showHomePassword
-+                      ? Icons.visibility_off_outlined
-+                      : Icons.visibility_outlined),
-+                ),
-+                IconButton(
-+                  tooltip: translate('Copy Password'),
-+                  visualDensity: VisualDensity.compact,
-+                  iconSize: 16,
-+                  onPressed: () async {
-+                    await _copySecret(passwd);
-+                    showToast(translate('Copied'));
-+                  },
-+                  icon: const Icon(Icons.content_copy_rounded),
-+                ),
-+                IconButton(
-+                  tooltip: translate('Refresh Password'),
-+                  visualDensity: VisualDensity.compact,
-+                  iconSize: 17,
-+                  onPressed: () {
-+                    _conceal();
-+                    setState(() => _passwordTurns++);
-+                    bind.mainUpdateTemporaryPassword();
-+                  },
-+                  icon: AnimatedRotation(
-+                    turns: _passwordTurns.toDouble(),
-+                    duration: MediaQuery.disableAnimationsOf(context)
-+                        ? Duration.zero : const Duration(milliseconds: 320),
-+                    curve: Curves.easeOutCubic,
-+                    child: const Icon(Icons.refresh_rounded),
-+                  ),
-+                ),
-+              ] else ...[
-+                const SizedBox(width: 10),
-+                Expanded(
-+                  child: Text(
-+                    translate(model.approveMode == 'click'
-+                        ? 'Share this ID, then approve the incoming request on this computer.'
-+                        : model.approveMode != 'password'
-+                            ? 'Use a password or approve on this computer'
-+                            : model.verificationMethod == kUsePermanentPassword
-+                                ? 'Connect with the ID and permanent password'
-+                                : 'Waiting for password'),
-+                    maxLines: 1,
-+                    overflow: TextOverflow.ellipsis,
-+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5),
-+                  ),
-+                ),
-+              ],
-+            ]),
-+          ),
++          const SizedBox(height:8),
++          Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
++            Text(custom?'••••••••':!available?translate('Generating ...'):
++              _showHomePassword?code:'•'*code.length,
++              style:theme.textTheme.titleLarge?.copyWith(letterSpacing:2,fontWeight:FontWeight.bold)),
++            if (!custom) ...[
++              IconButton(visualDensity:VisualDensity.compact,tooltip:translate(_showHomePassword?'Hide password':'Show password'),
++                onPressed:available?_togglePassword:null,icon:Icon(_showHomePassword?Icons.visibility_off_outlined:Icons.visibility_outlined,size:18)),
++              IconButton(visualDensity:VisualDensity.compact,tooltip:translate('Refresh now'),
++                onPressed:available?refreshCode:null,icon:AnimatedRotation(turns:_passwordTurns.toDouble(),
++                  duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:320),
++                  child:const Icon(Icons.refresh_rounded,size:19))),
++              PopupMenuButton<String>(icon:const Icon(Icons.settings_outlined,size:18),
++                tooltip:translate('Code settings'),onSelected:(v){
++                  if(v=='now'){refreshCode();return;}
++                  if(v=='edit'){protect(()=>setPasswordDialog());return;}
++                  protect(()=>save(schedule,v));
++                },itemBuilder:(_)=>[
++                  PopupMenuItem(value:'now',child:Text(translate('Refresh now'))),
++                  const PopupMenuDivider(),
++                  ...options(periods,interval),
++                  if(method==kUseBothPasswords&&!isChangePermanentPasswordDisabled())
++                    PopupMenuItem(value:'edit',child:Text(translate('Change custom code'))),
++                ]),
++            ]
++          ]),
++          Text(translate(custom?'Valid until changed':periods[interval]!),style:theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant)),
++        ]);
++        final share = custom?OutlinedButton(
++          onPressed:editable&&!isChangePermanentPasswordDisabled()?()=>protect(()=>setPasswordDialog()):null,
++          child:Text(translate('Change custom code'))):FilledButton.icon(
++          style:FilledButton.styleFrom(minimumSize:const Size(140,44),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10))),
++          icon:const Icon(Icons.share_outlined,size:17),label:Text(translate('Copy and share')),
++          onPressed:available?() async {
++            final current = await bind.mainGetTemporaryPassword();
++            if (!mounted || current!=code || model.verificationMethod==kUsePermanentPassword) return;
++            await _copySecret('${translate("This device ID")}: $idText\n${translate("Temporary code")}: $code');
++            showToast(translate('Copied'));
++          }:null);
++        return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
++          Row(children:[
++            Icon(Icons.shield_outlined,color:theme.colorScheme.secondary,size:20),const SizedBox(width:8),
++            Expanded(child:Text(translate('This device'),style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold))),
++            Flexible(child:Text(translate('Accept remote assistance'))),
++            Switch(value:active,onChanged:editable&&!isOptionFixed(incoming)?(v)=>protect(()=>save(incoming,v?'':'N')):null),
++          ]),
++          const Divider(height:28),
++          if(!active) Text(translate('Incoming connections disabled'),style:label)
++          else LayoutBuilder(builder:(_,size){
++            if(size.maxWidth<720 || MediaQuery.textScalerOf(context).scale(14)>16) {
++              return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[idPanel,const SizedBox(height:18),codePanel,const SizedBox(height:14),share]);
++            }
++            return Row(children:[
++              SizedBox(width:245,child:idPanel),
++              const SizedBox(height:88,child:VerticalDivider(width:36)),
++              Expanded(child:codePanel),const SizedBox(width:10),share]);
++          }),
 +          buildHelpCards(''),
 +        ]);
 +      },
@@ -2478,7 +2484,7 @@ index 71e3ede..dbf6129 100644
    Widget buildLeftPane(BuildContext context) {
      final isIncomingOnly = bind.isIncomingOnly();
      final isOutgoingOnly = bind.isOutgoingOnly();
-@@ -342,7 +553,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -342,7 +525,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                        ),
                        if (showOneTime)
                          AnimatedRotationWidget(
@@ -2487,7 +2493,7 @@ index 71e3ede..dbf6129 100644
                            child: Tooltip(
                              message: translate('Refresh Password'),
                              child: Obx(() => RotatedBox(
-@@ -401,7 +612,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -401,7 +584,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                  Align(
                    alignment: Alignment.centerLeft,
                    child: Text(
@@ -2496,7 +2502,7 @@ index 71e3ede..dbf6129 100644
                      style: Theme.of(context).textTheme.titleLarge,
                    ),
                  ),
-@@ -625,12 +836,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -625,12 +808,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
            child: Container(
                decoration: BoxDecoration(
@@ -2513,7 +2519,7 @@ index 71e3ede..dbf6129 100644
                  ],
                )),
                padding: EdgeInsets.all(20),
-@@ -716,6 +928,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -716,6 +900,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    @override
    void initState() {
      super.initState();
@@ -2521,7 +2527,7 @@ index 71e3ede..dbf6129 100644
      _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
        await gFFI.serverModel.fetchID();
        final error = await bind.mainGetError();
-@@ -891,6 +1104,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -891,6 +1076,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    void dispose() {
      _uniLinksSubscription?.cancel();
      Get.delete<RxBool>(tag: 'stop-service');
@@ -2530,7 +2536,7 @@ index 71e3ede..dbf6129 100644
      _updateTimer?.cancel();
      WidgetsBinding.instance.removeObserver(this);
      super.dispose();
-@@ -899,6 +1114,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -899,6 +1086,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    @override
    void didChangeAppLifecycleState(AppLifecycleState state) {
      super.didChangeAppLifecycleState(state);
@@ -2538,8 +2544,34 @@ index 71e3ede..dbf6129 100644
      if (state == AppLifecycleState.resumed) {
        shouldBeBlocked(_block, canBeBlocked);
      }
+@@ -933,7 +1121,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+
+   gFFI.dialogManager.show((setState, close, context) {
+     updateCanSubmit() {
+-      canSubmit = p0.text.trim().isNotEmpty || p1.text.trim().isNotEmpty;
++      canSubmit = isWindows ? p0.text.trim().isNotEmpty && p1.text.trim().isNotEmpty : p0.text.trim().isNotEmpty || p1.text.trim().isNotEmpty;
+     }
+
+     submit() async {
+@@ -945,6 +1133,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+         errMsg1 = "";
+       });
+       final pass = p0.text.trim();
++      if (isWindows && pass.isEmpty) return;
+       if (pass.isNotEmpty) {
+         final Iterable violations = rules.where((r) => !r.validate(pass));
+         if (violations.isNotEmpty) {
+@@ -980,7 +1169,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+         mainAxisAlignment: MainAxisAlignment.center,
+         children: [
+           Icon(Icons.key, color: MyTheme.accent),
+-          Text(translate("Set Password")).paddingOnly(left: 10),
++          Flexible(child:Text(translate(isWindows?"Set custom code":"Set Password"))).paddingOnly(left: 10),
+         ],
+       ),
+       content: ConstrainedBox(
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index 77d445f..5ffa029 100644
+index 77d445f..6d27f03 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -1,5 +1,6 @@
@@ -3347,7 +3379,7 @@ index 77d445f..5ffa029 100644
  enum _AccessMode {
    custom,
    full,
-@@ -1031,30 +1243,140 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1031,30 +1243,111 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
    bool locked = bind.mainIsInstalled();
    final scrollController = ScrollController();
  
@@ -3367,28 +3399,6 @@ index 77d445f..5ffa029 100644
 +  bool showAdvanced = false;
 +  bool showPinDetails = false;
 +
-+  void openManager(String section) {
-+    final pin = bind.mainGetUnlockPin();
-+    if (locked && pin.isNotEmpty && !isUnlockPinDisabled()) {
-+      checkUnlockPinDialog(pin, () { if (mounted) manage(section); });
-+    } else {
-+      manage(section); // The manager requests its own Windows elevation.
-+    }
-+  }
-+
-+  Future<void> manage(String section) async {
-+    final stored = bind.mainGetLocalOption(key: 'lang');
-+    try {
-+      final exe = File(Platform.resolvedExecutable).parent;
-+      final result = await Process.run('${exe.path}/YoriPairing.exe', [section],
-+          environment: {'REACH_UI_LANGUAGE':
-+              stored.isEmpty || stored == 'default' ? Platform.localeName : stored});
-+      if (mounted && result.exitCode != 0) showToast(translate('Could not open authorization settings.'));
-+    } on ProcessException {
-+      if (mounted) showToast(translate('Could not open authorization settings.'));
-+    }
-+  }
-+
 +  Widget windowsSecurity() {
 +    final mode = bind.mainGetOptionSync(key: kOptionAccessMode);
 +    final custom = mode != 'full' && mode != 'view';
@@ -3398,19 +3408,18 @@ index 77d445f..5ffa029 100644
 +      if (mounted) setState(() {});
 +    });
 +    final pin = bind.mainGetUnlockPin();
-+    const paired = 'Allow paired computers';
++    const manual = 'Allow manual requests';
 +    const incoming = 'Accept remote assistance';
 +    const files = 'Enable file transfer';
 +    return ListView(controller: scrollController, padding: _settingsPadding, children: [
-+      if (bind.mainIsInstalled())
-+        _SettingRow(ReachSettingIcon.paired, paired,
-+          _settingSwitch(paired, mainGetBoolOptionSync(_pairedKey),
-+            isOptionFixed(_pairedKey) ? null : (on) => setOption(_pairedKey, on ? '' : 'N')),
-+          detail: 'Applies to previously authorized computers.'),
 +      _SettingRow(ReachSettingIcon.assist, incoming,
 +        _settingSwitch(incoming, mainGetBoolOptionSync(_incomingKey),
 +            isOptionFixed(_incomingKey) ? null : (on) => setOption(_incomingKey, on ? '' : 'N')),
 +      ),
++      _SettingRow(ReachSettingIcon.approval, manual,
++        _settingSwitch(manual, mainGetBoolOptionSync(_manualKey),
++          isOptionFixed(_manualKey) ? null : (on) => setOption(_manualKey, on ? '' : 'N')),
++        detail: 'Let others request approval without a code.'),
 +      _SettingRow(ReachSettingIcon.permissions, 'Session permissions',
 +        _settingChoice('Session permissions', custom ? '' : mode, const {
 +          '': 'Custom', 'full': 'Full Access', 'view': 'Screen Share',
@@ -3452,12 +3461,6 @@ index 77d445f..5ffa029 100644
 +            }
 +          })),
 +      if (showAdvanced) ...[
-+      if (bind.mainIsInstalled()) ...[
-+        for (final entry in const {'manage': 'Manage authorized computers', 'apps': 'Shared quick launch apps'}.entries)
-+          _SettingRow(entry.key == 'manage' ? ReachSettingIcon.paired : ReachSettingIcon.apps, entry.value,
-+            IconButton(tooltip: translate(entry.value), icon: const Icon(Icons.chevron_right),
-+              onPressed: () => openManager(entry.key))),
-+      ],
 +        permissions(context),
 +        _Card(title: '2FA', children: [tfa()]),
 +        if (!isChangeIdDisabled()) _Card(title: 'ID', children: [changeId()]),
@@ -3509,7 +3512,7 @@ index 77d445f..5ffa029 100644
    }
  
    Widget tfa() {
-@@ -1178,7 +1500,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1178,7 +1471,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
        return Column(
          children: [
            tfa,
@@ -3518,7 +3521,7 @@ index 77d445f..5ffa029 100644
            trust,
            if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
              trustedDeviceExpiration(
-@@ -1259,10 +1581,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1259,10 +1552,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable keyboard/mouse', kOptionEnableKeyboard,
                  enabled: enabled, fakeValue: fakeValue),
@@ -3529,7 +3532,7 @@ index 77d445f..5ffa029 100644
              _OptionCheckBox(context, 'Enable clipboard', kOptionEnableClipboard,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(
-@@ -1270,6 +1588,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1270,6 +1559,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable audio', kOptionEnableAudio,
                  enabled: enabled, fakeValue: fakeValue),
@@ -3537,7 +3540,7 @@ index 77d445f..5ffa029 100644
              _OptionCheckBox(context, 'Enable camera', kOptionEnableCamera,
                  enabled: enabled, fakeValue: fakeValue),
              _OptionCheckBox(context, 'Enable terminal', kOptionEnableTerminal,
-@@ -1280,9 +1599,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1280,9 +1570,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(
                  context, 'Enable remote restart', kOptionEnableRemoteRestart,
                  enabled: enabled, fakeValue: fakeValue),
@@ -3547,7 +3550,7 @@ index 77d445f..5ffa029 100644
              if (isWindows)
                _OptionCheckBox(context, 'Enable blocking user input',
                    kOptionEnableBlockInput,
-@@ -1294,6 +1610,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1294,6 +1581,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
              _OptionCheckBox(context, 'Enable remote configuration modification',
                  kOptionAllowRemoteConfigModification,
                  enabled: enabled, fakeValue: fakeValue),
@@ -3555,7 +3558,7 @@ index 77d445f..5ffa029 100644
            ],
          ),
        ]);
-@@ -1476,7 +1793,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1476,7 +1764,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
          _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
              'allow-only-conn-window-open',
              reverse: false, enabled: enabled),
@@ -3564,7 +3567,7 @@ index 77d445f..5ffa029 100644
      ]);
    }
  
-@@ -1823,6 +2140,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1823,6 +2111,19 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -3584,7 +3587,7 @@ index 77d445f..5ffa029 100644
      return ListView(controller: scrollController, children: [
        _lock(locked, 'Unlock Network Settings', () {
          locked = false;
-@@ -1933,19 +2263,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1933,19 +2234,15 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
            child: Column(
              crossAxisAlignment: CrossAxisAlignment.start,
              children: [
@@ -3607,7 +3610,7 @@ index 77d445f..5ffa029 100644
                if (!hideWebSocket && (!hideServer || !hideProxy)) divider,
                if (!hideWebSocket)
                  switchWidget(
-@@ -1997,6 +2323,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -1997,6 +2294,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
                      }
                    },
                  ),
@@ -3615,7 +3618,7 @@ index 77d445f..5ffa029 100644
              ],
            ),
          ),
-@@ -2022,6 +2349,49 @@ bool shouldShowKeyboardModeSetting() {
+@@ -2022,6 +2320,49 @@ bool shouldShowKeyboardModeSetting() {
    }
  }
  
@@ -3665,7 +3668,7 @@ index 77d445f..5ffa029 100644
  class _Display extends StatefulWidget {
    const _Display({Key? key}) : super(key: key);
  
-@@ -2029,11 +2399,19 @@ class _Display extends StatefulWidget {
+@@ -2029,11 +2370,19 @@ class _Display extends StatefulWidget {
    State<_Display> createState() => _DisplayState();
  }
  
@@ -3688,7 +3691,7 @@ index 77d445f..5ffa029 100644
        viewStyle(context),
        scrollStyle(context),
        imageQuality(context),
-@@ -2042,7 +2420,7 @@ class _DisplayState extends State<_Display> {
+@@ -2042,7 +2391,7 @@ class _DisplayState extends State<_Display> {
        if (shouldShowKeyboardModeSetting()) keyboardMode(),
        if (!isWeb) privacyModeImpl(context),
        other(context),
@@ -3697,7 +3700,7 @@ index 77d445f..5ffa029 100644
    }
  
    Widget viewStyle(BuildContext context) {
-@@ -2053,6 +2431,12 @@ class _DisplayState extends State<_Display> {
+@@ -2053,6 +2402,12 @@ class _DisplayState extends State<_Display> {
      }
  
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
@@ -3710,7 +3713,7 @@ index 77d445f..5ffa029 100644
      return _Card(title: 'Default View Style', children: [
        _Radio(context,
            value: kRemoteViewStyleOriginal,
-@@ -2123,6 +2507,16 @@ class _DisplayState extends State<_Display> {
+@@ -2123,6 +2478,16 @@ class _DisplayState extends State<_Display> {
  
      final isOptFixed = isOptionFixed(kOptionImageQuality);
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
@@ -3727,7 +3730,7 @@ index 77d445f..5ffa029 100644
      return _Card(title: 'Default Image Quality', children: [
        _Radio(context,
            value: kRemoteImageQualityBest,
-@@ -2151,46 +2545,6 @@ class _DisplayState extends State<_Display> {
+@@ -2151,46 +2516,6 @@ class _DisplayState extends State<_Display> {
      ]);
    }
  
@@ -3774,7 +3777,7 @@ index 77d445f..5ffa029 100644
    Widget codec(BuildContext context) {
      onChanged(String value) async {
        await bind.mainSetUserDefaultOption(
-@@ -2461,153 +2815,6 @@ class _CheckboxState extends State<_Checkbox> {
+@@ -2461,153 +2786,6 @@ class _CheckboxState extends State<_Checkbox> {
    }
  }
  
@@ -3928,7 +3931,7 @@ index 77d445f..5ffa029 100644
  class _About extends StatefulWidget {
    const _About({Key? key}) : super(key: key);
  
-@@ -2720,17 +2927,24 @@ class _AboutState extends State<_About> {
+@@ -2720,17 +2898,24 @@ class _AboutState extends State<_About> {
  Widget _Card(
      {required String title,
      required List<Widget> children,
@@ -3955,7 +3958,7 @@ index 77d445f..5ffa029 100644
                      Expanded(
                          child: Text(
                        translate(title),
-@@ -2746,7 +2960,7 @@ Widget _Card(
+@@ -2746,7 +2931,7 @@ Widget _Card(
                      .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
                ],
              ).marginOnly(bottom: 10),
@@ -3964,7 +3967,7 @@ index 77d445f..5ffa029 100644
          ),
        ),
      ],
-@@ -2799,6 +3013,21 @@ Widget _OptionCheckBox(
+@@ -2799,6 +2984,21 @@ Widget _OptionCheckBox(
      enabled = false;
    }
  
@@ -3986,10 +3989,12 @@ index 77d445f..5ffa029 100644
    return GestureDetector(
      child: Obx(
        () => Row(
-@@ -3095,6 +3324,15 @@ Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
+@@ -3095,6 +3295,17 @@ Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
    ).marginOnly(left: _kContentHSubMargin);
  }
  
++Future<void> authorizeYoriChange(VoidCallback action) => _authorizeSettingsChange(action);
++
 +Future<void> _authorizeSettingsChange(Function() onUnlock) async {
 +  final pin = bind.mainGetUnlockPin();
 +  if (pin.isNotEmpty && !isUnlockPinDisabled()) {
@@ -4002,7 +4007,7 @@ index 77d445f..5ffa029 100644
  Widget _lock(
    bool locked,
    String label,
-@@ -3106,7 +3344,7 @@ Widget _lock(
+@@ -3106,7 +3317,7 @@ Widget _lock(
          children: [
            Flexible(
              child: SizedBox(
@@ -4011,7 +4016,7 @@ index 77d445f..5ffa029 100644
                child: Card(
                  child: ElevatedButton(
                    child: SizedBox(
-@@ -3121,15 +3359,7 @@ Widget _lock(
+@@ -3121,15 +3332,7 @@ Widget _lock(
                              Text(translate(label)).marginOnly(left: 5),
                            ]).marginSymmetric(vertical: 2)),
                    onPressed: () async {
@@ -4028,7 +4033,7 @@ index 77d445f..5ffa029 100644
                    },
                  ).marginSymmetric(horizontal: 2, vertical: 4),
                ).marginOnly(left: _kCardLeftMargin),
-@@ -3282,7 +3512,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
+@@ -3282,7 +3485,7 @@ class _ShortcutsConfigureRow extends StatelessWidget {
  
  //#region dialogs
  
@@ -4037,7 +4042,7 @@ index 77d445f..5ffa029 100644
    var socks = await bind.mainGetSocks();
  
    String proxy = '';
-@@ -3305,7 +3535,7 @@ void changeSocks5Proxy() async {
+@@ -3305,7 +3508,7 @@ void changeSocks5Proxy() async {
    final isOptFixed = isOptionFixed(optionProxyUrl);
  
    var isInProgress = false;
@@ -5581,7 +5586,7 @@ index acd46db..94264e8 100644
 +  }
 +}
 diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
-index eeb51b6..054f0b5 100644
+index eeb51b6..f41468c 100644
 --- a/flutter/lib/desktop/pages/server_page.dart
 +++ b/flutter/lib/desktop/pages/server_page.dart
 @@ -1,7 +1,10 @@
@@ -6093,7 +6098,7 @@ index eeb51b6..054f0b5 100644
        ),
      );
    }
-@@ -865,18 +652,55 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -865,18 +652,29 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
  
  const double buttonBottomMargin = 8;
  
@@ -6109,33 +6114,7 @@ index eeb51b6..054f0b5 100644
 +
 +class _CmControlPanelState extends State<_CmControlPanel> {
 +  Client get client => widget.client;
-+  bool remember = false;
-+  bool confirming = false;
-+
-+  Future<void> acceptRequest(BuildContext context, bool canRemember) async {
-+    if (confirming) return;
-+    if (remember && canRemember) {
-+      final key = client.reachPairKey;
-+      final id = client.id;
-+      final peer = client.peerId;
-+      setState(() => confirming = true);
-+      try {
-+        final folder = io.File(io.Platform.resolvedExecutable).parent;
-+        final approval = await io.Process.run('${folder.path}/YoriPairing.exe',
-+            ['add', key, peer, id.toString()], environment: {'REACH_UI_LANGUAGE': bind.mainGetLocalOption(key: 'lang').isEmpty || bind.mainGetLocalOption(key: 'lang') == 'default'
-+            ? io.Platform.localeName : bind.mainGetLocalOption(key: 'lang')});
-+        if (!mounted || approval.exitCode != 0) return;
-+        final model = Provider.of<ServerModel>(context, listen: false);
-+        if (!model.clients.any((pending) => pending.id == id &&
-+            pending.peerId == peer && pending.reachPairKey == key &&
-+            !pending.authorized && !pending.disconnected)) return;
-+      } on io.ProcessException {
-+        showToast(translate('Could not open device authorization. Check your YoriDesk installation.'));
-+        return;
-+      } finally {
-+        if (mounted) setState(() => confirming = false);
-+      }
-+    }
++  Future<void> acceptRequest(BuildContext context) async {
 +    if (mounted) {
 +      handleAccept(context);
 +      if (!isWindows && !gFFI.serverModel.clients.any((c) => !c.authorized && !c.disconnected)) {
@@ -6156,7 +6135,7 @@ index eeb51b6..054f0b5 100644
    }
  
    buildAuthorized(BuildContext context) {
-@@ -886,6 +710,7 @@ class _CmControlPanel extends StatelessWidget {
+@@ -886,6 +684,7 @@ class _CmControlPanel extends StatelessWidget {
          model.showElevation &&
          client.type_() == ClientType.remote;
      return Column(
@@ -6164,7 +6143,7 @@ index eeb51b6..054f0b5 100644
        mainAxisAlignment: MainAxisAlignment.end,
        children: [
          Offstage(
-@@ -1038,13 +863,13 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1038,13 +837,13 @@ class _CmControlPanel extends StatelessWidget {
            children: [
              Expanded(
                child: buildButton(context,
@@ -6180,7 +6159,7 @@ index eeb51b6..054f0b5 100644
                    ),
                    textColor: Colors.white),
              ),
-@@ -1069,68 +894,29 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1069,68 +868,27 @@ class _CmControlPanel extends StatelessWidget {
    }
  
    buildUnAuthorized(BuildContext context) {
@@ -6246,8 +6225,6 @@ index eeb51b6..054f0b5 100644
 -        ),
 -      ],
 -    ).marginOnly(bottom: buttonBottomMargin);
-+    final canRemember = showAccept && isWindows && client.reachPairKey.isNotEmpty &&
-+        bind.mainIsInstalled();
 +    final requestId = client.id;
 +    void localAction(VoidCallback action) {
 +      checkClickTime(requestId, () {
@@ -6259,18 +6236,18 @@ index eeb51b6..054f0b5 100644
 +    return ReachApprovalActions(
 +      safetyNote: showAccept ? translate('Only allow requests from people you trust.') : null,
 +      rejectLabel: translate('Reject request'),
-+      allowLabel: translate(remember && canRemember ? 'Allow and remember' : 'Allow this connection'),
-+      rememberLabel: translate('Always allow after administrator verification'),
-+      remember: remember,
-+      confirming: confirming,
-+      onRemember: canRemember ? (value) => localAction(() => setState(() => remember = value)) : null,
-+      onAllow: showAccept ? () => localAction(() => acceptRequest(context, canRemember)) : null,
++      allowLabel: translate('Allow this connection'),
++      rememberLabel: '',
++      remember: false,
++      confirming: false,
++      onRemember: null,
++      onAllow: showAccept ? () => localAction(() => acceptRequest(context)) : null,
 +      onReject: () => localAction(handleDisconnect),
 +    );
    }
  
    Widget buildButton(BuildContext context,
-@@ -1147,21 +933,21 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1147,21 +905,21 @@ class _CmControlPanel extends StatelessWidget {
      if (icon != null) {
        textWidget = Text(
          translate(text),
@@ -6296,7 +6273,7 @@ index eeb51b6..054f0b5 100644
        decoration: BoxDecoration(
            color: color, borderRadius: borderRadius, border: border),
        child: InkWell(
-@@ -1179,7 +965,7 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1179,7 +937,7 @@ class _CmControlPanel extends StatelessWidget {
          child: Row(
            mainAxisAlignment: MainAxisAlignment.center,
            children: [
@@ -7403,7 +7380,7 @@ index f20127f..f374a61 100644
          _data.delay = evt['delay'];
        }
 diff --git a/flutter/lib/models/server_model.dart b/flutter/lib/models/server_model.dart
-index 3e99be9..c8f834f 100644
+index 3e99be9..e7fc381 100644
 --- a/flutter/lib/models/server_model.dart
 +++ b/flutter/lib/models/server_model.dart
 @@ -1,4 +1,6 @@
@@ -7452,6 +7429,15 @@ index 3e99be9..c8f834f 100644
 
    final _wakelockKey = UniqueKey();
 
+@@ -77,7 +104,7 @@ class ServerModel with ChangeNotifier {
+       kUseBothPasswords
+     ].indexOf(_verificationMethod);
+     if (index < 0) {
+-      return kUseBothPasswords;
++      return isWindows ? kUseTemporaryPassword : kUseBothPasswords;
+     }
+     return _verificationMethod;
+   }
 @@ -172,7 +199,7 @@ class ServerModel with ChangeNotifier {
              }
            } else {
@@ -7461,7 +7447,26 @@ index 3e99be9..c8f834f 100644
            }
          }
        }
-@@ -523,7 +550,7 @@ class ServerModel with ChangeNotifier {
+@@ -228,7 +255,7 @@ class ServerModel with ChangeNotifier {
+     var update = false;
+     final temporaryPassword = await bind.mainGetTemporaryPassword();
+     final verificationMethod =
+-        await bind.mainGetOption(key: kOptionVerificationMethod);
++        await bind.mainGetOption(key: isWindows ? 'yori-code-method' : kOptionVerificationMethod);
+     final temporaryPasswordLength =
+         await bind.mainGetOption(key: "temporary-password-length");
+     final approveMode = await bind.mainGetOption(key: kOptionApproveMode);
+@@ -253,8 +280,7 @@ class ServerModel with ChangeNotifier {
+         _approveMode == 'click') {
+       _serverPasswd.text = '-';
+     } else {
+-      if (_serverPasswd.text != temporaryPassword &&
+-          temporaryPassword.isNotEmpty) {
++      if (_serverPasswd.text != temporaryPassword) {
+         _serverPasswd.text = temporaryPassword;
+       }
+     }
+@@ -523,7 +549,7 @@ class ServerModel with ChangeNotifier {
        if (_clients.isEmpty) {
          hideCmWindow();
        } else if (!hideCm) {
@@ -7470,7 +7475,7 @@ index 3e99be9..c8f834f 100644
        }
      }
      if (_clients.length != oldClientLenght) {
-@@ -567,7 +594,7 @@ class ServerModel with ChangeNotifier {
+@@ -567,7 +593,7 @@ class ServerModel with ChangeNotifier {
          tabController.remove(index_disconnected);
        }
        if (desktopType == DesktopType.cm && !hideCm) {
@@ -7479,7 +7484,7 @@ index 3e99be9..c8f834f 100644
        }
        scrollToBottom();
        notifyListeners();
-@@ -579,6 +606,9 @@ class ServerModel with ChangeNotifier {
+@@ -579,6 +605,9 @@ class ServerModel with ChangeNotifier {
    }
 
    void _addTab(Client client) {
@@ -7489,7 +7494,7 @@ index 3e99be9..c8f834f 100644
      tabController.add(TabInfo(
          key: client.id.toString(),
          label: client.name,
-@@ -588,10 +618,10 @@ class ServerModel with ChangeNotifier {
+@@ -588,10 +617,10 @@ class ServerModel with ChangeNotifier {
      Future.delayed(Duration.zero, () async {
        if (!hideCm) windowOnTop(null);
      });
@@ -7503,7 +7508,7 @@ index 3e99be9..c8f834f 100644
          cmHiddenTimer = null;
        });
      }
-@@ -692,6 +722,13 @@ class ServerModel with ChangeNotifier {
+@@ -692,6 +721,13 @@ class ServerModel with ChangeNotifier {
        }
        parent.target?.invokeMethod("cancel_notification", client.id);
        client.authorized = true;
@@ -7517,7 +7522,7 @@ index 3e99be9..c8f834f 100644
        notifyListeners();
      } else {
        bind.cmLoginRes(connId: client.id, res: res);
-@@ -721,6 +758,7 @@ class ServerModel with ChangeNotifier {
+@@ -721,6 +757,7 @@ class ServerModel with ChangeNotifier {
          parent.target?.invokeMethod("cancel_notification", id);
        }
        if (desktopType == DesktopType.cm && _clients.isEmpty) {
@@ -7525,7 +7530,7 @@ index 3e99be9..c8f834f 100644
          hideCmWindow();
        }
        if (isAndroid) androidUpdatekeepScreenOn();
-@@ -815,6 +853,7 @@ class Client {
+@@ -815,6 +852,7 @@ class Client {
    String portForward = "";
    String name = "";
    String avatar = "";
@@ -7533,7 +7538,7 @@ index 3e99be9..c8f834f 100644
    String peerId = ""; // peer user's id,show at app
    bool keyboard = false;
    bool clipboard = false;
-@@ -845,6 +884,7 @@ class Client {
+@@ -845,6 +883,7 @@ class Client {
      name = json['name'];
      avatar = json['avatar'] ?? '';
      peerId = json['peer_id'];
@@ -7541,7 +7546,7 @@ index 3e99be9..c8f834f 100644
      keyboard = json['keyboard'];
      clipboard = json['clipboard'];
      audio = json['audio'];
-@@ -870,6 +910,7 @@ class Client {
+@@ -870,6 +909,7 @@ class Client {
      data['name'] = name;
      data['avatar'] = avatar;
      data['peer_id'] = peerId;

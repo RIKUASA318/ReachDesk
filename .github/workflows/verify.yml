@@ -126,17 +126,11 @@ jobs:
           if ($env:PREVIOUS_VERSION -and [version]$version -le [version]$env:PREVIOUS_VERSION) {
             throw "Upgrade failed: $env:PREVIOUS_VERSION to $version"
           }
-          if ([version]$version -ge [version]'1.5.13') {
-            if (!(Test-Path (Join-Path $app.DirectoryName 'YoriPairing.exe'))) { throw 'Pairing tool missing' }
+          if ([version]$version -ge [version]'1.8.1') {
+            if (Test-Path (Join-Path $app.DirectoryName 'YoriPairing.exe')) { throw 'Obsolete grant manager remains installed' }
+            if (Test-Path 'HKLM:\SOFTWARE\YoriDesk\PairedControllers') { throw 'Obsolete controller grants remain' }
             $probe = Start-Process $app.FullName -ArgumentList @('--reach-pairing-check','1234567',('a' * 64),'123456') -PassThru
-            if (!$probe.WaitForExit(12000) -or $probe.ExitCode -ne 2) { throw 'Pairing must require a matching pending request' }
-          }
-          if ([version]$version -ge [version]'1.6.0') {
-            $helper = Join-Path $app.DirectoryName 'YoriPairing.exe'
-            $invalid = Start-Process $helper -ArgumentList @('open-app','not-an-app-id') -PassThru
-            if (!$invalid.WaitForExit(10000) -or $invalid.ExitCode -ne 2) { throw 'Expected rejection of a non-catalog ID' }
-            $unknown = Start-Process $helper -ArgumentList @('open-app',([guid]::NewGuid().ToString('N'))) -PassThru
-            if (!$unknown.WaitForExit(10000) -or $unknown.ExitCode -notin @(3,4)) { throw 'Expected rejection of an unshared app' }
+            if (!$probe.WaitForExit(12000) -or $probe.ExitCode -ne 2) { throw 'Pairing must be disabled' }
           }
           Write-Host "Installed $($app.FullName), version $version"
           Get-FileHash $package -Algorithm SHA256

@@ -363,9 +363,10 @@ internal static class SetupEngine {
                 legacyDir = defaultLegacyDir;
             }
 
-            // Preserve any existing PairedControllers and QuickApps before removing legacy ReachRemote keys.
+            // Existing device grants must not be migrated into a new installation.
             using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) {
-                CopyRegistrySubKeyValues(machine, @"SOFTWARE\ReachRemote\PairedControllers", @"SOFTWARE\YoriDesk\PairedControllers");
+                machine.DeleteSubKeyTree(@"SOFTWARE\YoriDesk\PairedControllers", false);
+                machine.DeleteSubKeyTree(@"SOFTWARE\ReachRemote\PairedControllers", false);
                 CopyRegistrySubKeyValues(machine, @"SOFTWARE\ReachRemote\QuickApps", @"SOFTWARE\YoriDesk\QuickApps");
             }
 
@@ -721,6 +722,7 @@ internal static class SetupEngine {
         // 4. Create target directory with hardened admin ACLs and remove stale .old files.
         InstallFolder.Check(targetDir, allowedExisting, true);
         CleanupStaleReplacedFiles(targetDir);
+        File.Delete(Path.Combine(targetDir, "YoriPairing.exe"));
 
         // 5. Extract application binaries & assets directly into targetDir.
         long bytes = ExtractAppPayload(targetDir, logPath);

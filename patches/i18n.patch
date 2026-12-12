@@ -14,13 +14,33 @@ index 0f03b26..244ebf9 100644
          "fr" => fr::T.deref(),
          "zh-cn" => cn::T.deref(),
 diff --git a/src/lang/cn.rs b/src/lang/cn.rs
-index 1357a40..24e2687 100644
+index 1357a40..932b0ba 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -1,6 +1,191 @@
+@@ -1,6 +1,211 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
++        ("Temporary code only", "仅使用临时验证码"),
++        ("Custom code only", "仅使用自定义验证码"),
++        ("Temporary or custom code", "临时或自定义验证码"),
++        ("Verification method", "验证方式"),
++        ("Refresh after each session", "每次远控结束后刷新"),
++        ("Refresh hourly", "每小时刷新"),
++        ("Refresh every 12 hours", "每 12 小时刷新"),
++        ("Refresh every 24 hours", "每 24 小时刷新"),
++        ("Refresh now", "立即刷新"),
++        ("Code settings", "验证码设置"),
++        ("Change custom code", "修改自定义验证码"),
++        ("Set custom code", "设置自定义验证码"),
++        ("Valid until changed", "长期有效，请勿分享"),
++        ("Copy and share", "复制并分享"),
++        ("Temporary code", "临时验证码"),
++        ("This device", "本设备"),
++        ("Incoming connections disabled", "已关闭远程协助"),
++        ("Allow manual requests", "允许手动请求"),
++        ("Let others request approval without a code.", "对方没有验证码时，可请求你在本机确认。"),
++        ("Or enter a verification code", "或输入验证码连接"),
 +        ("Security settings", "安全设置"),
 +        ("Copy ID & password", "复制设备码和密码"),
 +        ("Approval required", "手动确认连接"),
@@ -209,7 +229,7 @@ index 1357a40..24e2687 100644
          ("Status", "状态"),
          ("Your Desktop", "你的桌面"),
          ("desk_tip", "你的桌面可以通过下面的 ID 和密码访问。"),
-@@ -258,10 +443,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -258,10 +463,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Three-Finger vertically", "三指垂直滑动"),
          ("Mouse Wheel", "鼠标滚轮"),
          ("Two-Finger Move", "双指移动"),
@@ -223,7 +243,7 @@ index 1357a40..24e2687 100644
          ("No permission of file transfer", "没有文件传输权限"),
          ("Note", "备注"),
          ("Connection", "连接"),
-@@ -441,6 +626,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -441,6 +646,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Voice call", "语音通话"),
          ("Text chat", "文字聊天"),
          ("Stop voice call", "停止语音通话"),
@@ -231,7 +251,7 @@ index 1357a40..24e2687 100644
          ("relay_hint_tip", "可能无法直连，可以尝试中继连接。\n另外，如果想直接使用中继连接，可以在 ID 后面添加/r，如果最近访问里存在该卡片，也可以在卡片选项里选择强制走中继连接。"),
          ("Reconnect", "重连"),
          ("Codec", "编解码"),
-@@ -759,7 +945,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -759,7 +965,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("whitelist_cidr_tip", "支持 CIDR 写法，例如 192.168.1.0/24"),
          ("Continue", "继续"),
          ("Browser didn't open? Use the url below to sign in.", "浏览器未打开？请使用下方网址登录。"),
@@ -241,13 +261,33 @@ index 1357a40..24e2687 100644
          ("sync-clipboard-between-sessions-tip", "在一个远程会话中复制的文本或图片也会发送到其他已连接会话的剪贴板。"),
          ("terminal-clipboard-write-tip", "终端中的一个应用希望将文本复制到此设备的剪贴板。如果授权，此权限将适用于所有连接中的终端应用，直到您在设置中关闭为止。手动复制和粘贴不受影响。"),
 diff --git a/src/lang/ja.rs b/src/lang/ja.rs
-index cb63f9d..15b33e1 100644
+index cb63f9d..9cdd4a3 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -1,6 +1,192 @@
+@@ -1,6 +1,212 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
++        ("Temporary code only", "一時コードのみ"),
++        ("Custom code only", "固定コードのみ"),
++        ("Temporary or custom code", "一時または固定コード"),
++        ("Verification method", "認証方法"),
++        ("Refresh after each session", "セッション終了後に更新"),
++        ("Refresh hourly", "1時間ごとに更新"),
++        ("Refresh every 12 hours", "12時間ごとに更新"),
++        ("Refresh every 24 hours", "24時間ごとに更新"),
++        ("Refresh now", "今すぐ更新"),
++        ("Code settings", "コード設定"),
++        ("Change custom code", "固定コードを変更"),
++        ("Set custom code", "固定コードを設定"),
++        ("Valid until changed", "変更するまで有効です。共有しないでください"),
++        ("Copy and share", "コピーして共有"),
++        ("Temporary code", "一時コード"),
++        ("This device", "このデバイス"),
++        ("Incoming connections disabled", "リモート支援は無効です"),
++        ("Allow manual requests", "承認リクエストを許可"),
++        ("Let others request approval without a code.", "コードなしで承認をリクエストできます。"),
++        ("Or enter a verification code", "またはコードで接続"),
 +        ("Security settings", "セキュリティ設定"),
 +        ("Copy ID & password", "ID とパスワードをコピー"),
 +        ("Approval required", "承認が必要"),
@@ -437,7 +477,7 @@ index cb63f9d..15b33e1 100644
          ("Status", "状態"),
          ("Your Desktop", "あなたのコンピューター"),
          ("desk_tip", "下記の ID とパスワードでこのコンピューターにアクセスできます。"),
-@@ -441,6 +627,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -441,6 +647,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Voice call", "音声通話"),
          ("Text chat", "テキストチャット"),
          ("Stop voice call", "音声通話を終了"),

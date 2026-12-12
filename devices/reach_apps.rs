@@ -3,13 +3,8 @@ use std::path::Path;
 use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
 
 const CATALOG: &str = r"SOFTWARE\YoriDesk\QuickApps";
-const GRANTS: &str = r"SOFTWARE\YoriDesk\PairedControllers";
-
-pub fn allowed_controller(fingerprint: &str, peer_id: &str) -> bool {
-    RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(GRANTS).ok()
-        .and_then(|key| key.get_value::<String, _>(fingerprint).ok())
-        .as_deref() == Some(peer_id)
-}
+// Old pairing grants never authorize remote application launches.
+pub fn allowed_controller(_: &str, _: &str) -> bool { false }
 
 pub fn valid_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))

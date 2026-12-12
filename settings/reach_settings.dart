@@ -3,7 +3,7 @@ part of 'desktop_setting_page.dart';
 const _settingsPadding = EdgeInsets.fromLTRB(4, 0, 4, 24);
 const _awakeKey = 'allow-reach-idle-wakelock';
 const _incomingKey = 'enable-reach-incoming';
-const _pairedKey = 'enable-reach-paired-access';
+const _manualKey = 'enable-yori-manual';
 
 class _SettingsCard extends StatelessWidget {
   final List<Widget> children;
