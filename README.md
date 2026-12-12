@@ -1,25 +1,34 @@
 # YoriDesk · Yori 远程
 
-Yori 远程（YoriDesk）是一款基于 RustDesk 深度定制的 Windows x64 远程桌面客户端，采用单层现代 WPF 安装/卸载与离线 Sigstore 验签在线更新机制，并提供免登录网页端控制。
+通过 Windows 客户端或浏览器，远程操作一台已授权的 Windows 电脑。你可以协助他人排查问题，也可以连接自己的常用设备。
 
-[下载 Windows 安装包](https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe) · [官网](https://rikuasa318.github.io/YoriDesk/) · [网页控制](https://rikuasa318.github.io/YoriDesk/web-demo/) · [更新日志](https://rikuasa318.github.io/YoriDesk/releases.html) · [连接指南](https://rikuasa318.github.io/YoriDesk/guide.html) · [常见问题](https://rikuasa318.github.io/YoriDesk/faq.html)
+**[下载 Windows x64 安装包](https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe)** · **[打开网页控制端](https://rikuasa318.github.io/YoriDesk/web-demo/)** · [官网](https://rikuasa318.github.io/YoriDesk/) · [更新日志](https://rikuasa318.github.io/YoriDesk/releases.html)
 
-## 快速开始
+> 从 1.6.10 或更早版本升级时，请手动下载并运行一次 `YoriDesk-Setup.exe` 完成迁移。1.7.0 起支持客户端内更新。
 
-1. 在两台电脑上安装并打开 YoriDesk，在「开始协助」页面获取被控端设备码。
-2. 在控制端输入对方设备码并点击「连接」（也支持浏览器打开 [网页控制](https://rikuasa318.github.io/YoriDesk/web-demo/) 直接免登录连接）。
-3. 被控端确认请求并点击「允许本次连接」；如需长期管理自己的电脑，可勾选「以后始终允许这台电脑」完成配对，或在「设置 → 安全」配置固定访问密码。
+## 第一次连接
 
-## 仓库结构
+1. **被控端**安装并打开 Yori 远程，在「开始协助」查看本机设备码和访问模式，将设备码发给协助者。
+2. **控制端**打开客户端或免登录的网页控制端，输入对方的设备码，点击「连接」。
+3. **按访问模式授权**。手动确认时，被控端核对请求后点击「允许本次连接」。使用临时密码时，由控制端输入被控端提供的密码。
 
-- [`patches/`](patches/)：按领域拆分的 3 份互斥补丁（`rust-core` / `flutter-ui` / `i18n`），由 [`updater/integrate.py`](updater/integrate.py) 注入固定版本的上游源码。
-- [`pairing/`](pairing/)、[`devices/`](devices/)、[`session/`](session/)、[`settings/`](settings/)：配对证明、快捷应用、弱网拥塞控制、远程实时状态胶囊与桌面设置模块。
-- [`installer/`](installer/)、[`updater/`](updater/)：纯单层三语现代 WPF 安装/卸载一体器（`YoriDesk-Setup.exe`）与现代 WPF 离线 Sigstore 验签在线更新器（`YoriUpdate.exe`）。
-- [`web/`](web/)：免登录浏览器网页控制端（详见 [`web/README.md`](web/README.md)）。
-- [`docs/`](docs/)：官网、指南、FAQ 与自动同步 GitHub Releases 的更新日志（由 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) 自动部署至 GitHub Pages）。
+临时协助请只向可信的人提供密码，结束后可刷新密码。长期访问自己的电脑，可在「设置 → 安全」管理固定访问密码，或在确认连接时授权可信设备配对。
 
-## 源码与许可
+[连接指南](https://rikuasa318.github.io/YoriDesk/guide.html) · [常见问题](https://rikuasa318.github.io/YoriDesk/faq.html)
 
-YoriDesk 基于 RustDesk 构建，默认使用上游公共中继服务，也支持自定义服务器。Windows 构建流水线固定上游源码版本，应用本仓库补丁并自动完成签名验证与发布。
+## 常用功能
 
-[Windows 构建流程](.github/workflows/windows.yml) · [RustDesk](https://github.com/rustdesk/rustdesk) · [GNU AGPL v3](LICENCE)
+- **设备管理**：从最近连接或收藏中选择设备，发起远程桌面、仅查看或文件传输。
+- **远控会话**：查看直连或中继状态、延迟和帧率，按网络情况切换画质。
+- **网页控制**：支持多屏切换、远程音频、双向剪贴板和聊天。被控电脑仍需运行客户端。
+- **问题排查**：在「设置 → 关于 → 支持与诊断」导出日志。分享前请检查并遮盖敏感信息。
+
+## 源码与构建
+
+YoriDesk 基于 [RustDesk](https://github.com/rustdesk/rustdesk) 开发，默认使用上游公共中继服务，也可配置自定义服务器。
+
+- [Windows 构建流程](.github/workflows/windows.yml) 拉取指定版本的上游源码，通过 [集成脚本](updater/integrate.py) 应用[补丁](patches/)并整合[配对](pairing/)、[设备](devices/)、[会话](session/)和[设置](settings/)模块。
+- [安装程序](installer/)与[在线更新器](updater/)使用 WPF。更新器通过 Sigstore 离线验证更新清单。
+- [网页控制端构建说明](web/README.md) · [官网源码](docs/) · [Pages 部署流程](.github/workflows/pages.yml)。官网图标在部署时从 [branding/](branding/) 复制到站点的 `assets/` 目录。
+
+本项目采用 [GNU AGPL v3](LICENCE) 许可。
