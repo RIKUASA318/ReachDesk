@@ -5,7 +5,6 @@ from pathlib import Path
 
 import psutil
 import win32api
-import win32con
 import win32gui
 import win32process
 from PIL import ImageGrab
@@ -57,11 +56,42 @@ except LookupError:
     subprocess.Popen([str(app), "--tray"])
     tray = wait_window("tray_icon_app", hidden=True)
 
-# Reproduce the shell's right-click callback on our own installed tray. The
-# pinned tray-icon 0.21.3 registers 6002 as WM_USER_TRAYICON on Windows.
+# A hidden icon only has a shell rectangle once the overflow pane opens.
+# Drive the actual taskbar as the user does before measuring the popup.
+from pywinauto import Desktop
+from pywinauto.keyboard import send_keys
+
 pid = win32process.GetWindowThreadProcessId(tray)[1]
-win32api.SetCursorPos((width // 2, height // 2))
-win32gui.PostMessage(tray, 6002, 0, win32con.WM_RBUTTONDOWN)
+desktop = Desktop(backend="uia")
+
+
+def find_icon():
+    for cls in ("NotifyIconOverflowWindow", "Shell_TrayWnd"):
+        for panel in desktop.windows(class_name=cls):
+            for node in panel.descendants(control_type="Button"):
+                if "yori" in node.window_text().lower():
+                    return node
+    return None
+
+
+time.sleep(3)
+button = find_icon()
+if button is None:
+    bar = desktop.window(class_name="Shell_TrayWnd")
+    expander = next((c for c in bar.descendants(control_type="Button")
+                     if "hidden icons" in c.window_text().lower()), None)
+    if expander:
+        expander.click_input()
+        time.sleep(1)
+    button = find_icon()
+if button is None:
+    for cls in ("NotifyIconOverflowWindow", "Shell_TrayWnd"):
+        for panel in desktop.windows(class_name=cls):
+            print(cls, [(c.element_info.control_type, ascii(c.window_text())[:48])
+                        for c in panel.descendants()][:45])
+    raise AssertionError("No visible YoriDesk tray icon")
+print("Tray button", button.rectangle(), pid)
+button.click_input(button="right")
 try:
     popup = wait_window("#32768", pid=pid)
     time.sleep(.4)
@@ -73,4 +103,4 @@ try:
     print("Tray menu", w, h, "violet icon pixels", violet)
     assert w >= 190 and h >= 210 and violet > 30
 finally:
-    win32gui.PostMessage(tray, win32con.WM_CANCELMODE, 0, 0)
+    send_keys("{ESC}")
