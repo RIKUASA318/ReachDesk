@@ -73,7 +73,7 @@ def verify_window_colors(window):
     print("Matched title, sidebar and content pixels:", pair)
 
 
-def open_update(check_assist=False, *, about=False):
+def open_update(check_assist=False, *, about=False, upgrading=False):
     subprocess.Popen([str(app)])
     if check_assist:
         activate("开始协助")
@@ -92,16 +92,18 @@ def open_update(check_assist=False, *, about=False):
         find_label("开始协助")
         find_label("全部设备")
         activate("关于")
-        find_label("版本" if int(os.environ["SOURCE_BUILD"]) >= 80 else "客户端版本", embedded=True)
+        # SOURCE_BUILD still refers to the old installer after an online upgrade.
+        version = subprocess.check_output([str(app), "--version"], text=True).strip()
+        label = "版本" if tuple(map(int,version.split("."))) >= (1,8,1) else "客户端版本"
+        find_label(label, embedded=True)
         activate("开始协助")
         find_label("连接伙伴设备", embedded=True)
         activate("设置")
         activate("关于")
         find_label("启动时检查更新", embedded=True)
-        version = subprocess.check_output([str(app), "--version"], text=True).strip()
         if version != "1.5.4":  # Upstream CLI version in builds 5–8.
             assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), version
-            window = find_label("版本" if int(os.environ["SOURCE_BUILD"]) >= 80 else "客户端版本", embedded=True).top_level_parent()
+            window = find_label(label, embedded=True).top_level_parent()
             if int(os.environ["SOURCE_BUILD"]) >= 45:
                 native_window = win32.window(handle=window.handle)
                 assert native_window.window_text() in ("YoriDesk", "ReachDesk"), native_window.window_text()
@@ -123,11 +125,27 @@ def open_update(check_assist=False, *, about=False):
             labels = [node.window_text() for node in window.descendants()]
             for label in labels:
                 assert not any(old in label for old in ("Windows x64", "开源许可", "构建 ", "打印机", "Printer")), label
+    # An older startup check can leave its own "already running" window up
+    # after the installer exits. Only inspect the result of this Settings click.
+    titles = ("Yori 远程 · 在线更新", "Reach 远程 · 在线更新")
+    existing = {(w.process_id(), w.handle) for title in titles for w in win32.windows(title=title)}
+    # On 1.8.0, checking at startup can already own the update mutex.
+    # Accept that prompt only for the first leg of an upgrade. For a current
+    # installation a fresh result from the button is still required.
+    if upgrading and existing:
+        for title in titles:
+            for w in win32.windows(title=title):
+                if psutil.Process(w.process_id()).name().lower() in ("yoriupdate.exe", "reachupdate.exe"):
+                    labels = " ".join(c.window_text() for c in uia.window(handle=w.handle).descendants())
+                    if "发现 Yori 远程更新" in labels or "发现 Reach 远程更新" in labels:
+                        return w
     activate("检查更新")
     end = time.monotonic() + 50
     while time.monotonic() < end:
-        for title in ("Yori 远程 · 在线更新", "Reach 远程 · 在线更新"):
+        for title in titles:
             for window in win32.windows(title=title):
+                if (window.process_id(), window.handle) in existing:
+                    continue
                 proc = psutil.Process(window.process_id())
                 if proc.name().lower() in ("yoriupdate.exe", "reachupdate.exe"):
                     return window

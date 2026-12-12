@@ -15,7 +15,7 @@ helper = install_dir / ("YoriUpdate.exe" if (install_dir / "YoriUpdate.exe").exi
 digest = lambda p: hashlib.sha256(p.read_bytes()).digest()
 old_hash = digest(helper)
 desktop = Desktop(backend="win32")
-window = open_update(about=int(os.environ["SOURCE_BUILD"]) >= 8)
+window = open_update(upgrading=True, about=int(os.environ["SOURCE_BUILD"]) >= 8)
 pid = window.process_id()
 process = win32api.OpenProcess(win32con.SYNCHRONIZE | win32con.PROCESS_QUERY_INFORMATION, False, pid)
 
@@ -93,4 +93,4 @@ if (win32event.WaitForSingleObject(process, 5000) != win32event.WAIT_OBJECT_0 or
 result = dismiss_version_result(open_update(check_assist=True, about=True))
 if result != "current":
     raise RuntimeError("The updated client did not report the current build")
-print("Verified both Settings clicks, signed download, in-place upgrade and new assistance page.")
+print("Verified update prompt, signed download, in-place upgrade, new assistance page and Settings update check.")
