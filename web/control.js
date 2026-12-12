@@ -1,18 +1,16 @@
 // YoriDesk Web Controller — login-free direct connection & full remote session controls.
-// Protocol, input mapping, audio, clipboard, chat and video decoding use the Ferry core (AGPL-3.0).
+// Protocol, input mapping, audio, clipboard and video decoding use the Ferry core (AGPL-3.0).
 import {
   AudioPlayer,
   AudioStream,
   InputController,
   VideoStream,
   WorkerVideoSink,
-  chatMessage,
   connectSession,
   connectWs,
   decodingMessage,
   probeDecoders,
   qualityMessage,
-  readChatMessage,
   readClipboardMessage,
   textClipboardMessage,
   videoLoginOption,
@@ -77,7 +75,6 @@ const I18N = {
     keyModeMap: '键位映射',
     keyModeTranslate: '字符直传',
     tbClip: '剪贴板',
-    tbChat: '聊天',
     tbShot: '截屏',
     tbFullscreen: '全屏',
     tbExitFullscreen: '退出全屏',
@@ -85,9 +82,6 @@ const I18N = {
     clipCopyLocal: '复制到本机',
     clipSendLabel: '发送文字到远端剪贴板',
     clipSendBtn: '发送到远端',
-    chatEmpty: '暂无消息，可以直接给对方电脑发文字提示。',
-    chatPlaceholder: '输入消息…',
-    chatSend: '发送',
     footerHome: '返回官网',
     footerGuide: '使用步骤',
     footerSource: '网页端源码',
@@ -167,7 +161,6 @@ const I18N = {
     keyModeMap: 'キーマップ',
     keyModeTranslate: '文字変換',
     tbClip: 'クリップボード',
-    tbChat: 'チャット',
     tbShot: 'スクショ',
     tbFullscreen: '全画面',
     tbExitFullscreen: '全画面終了',
@@ -175,9 +168,6 @@ const I18N = {
     clipCopyLocal: '手元にコピー',
     clipSendLabel: 'リモート側へテキストを送信',
     clipSendBtn: 'リモートへ送信',
-    chatEmpty: 'メッセージはありません。相手 PC へテキストを送れます。',
-    chatPlaceholder: 'メッセージを入力…',
-    chatSend: '送信',
     footerHome: '公式サイト',
     footerGuide: '接続ガイド',
     footerSource: 'Web ソースコード',
@@ -257,7 +247,6 @@ const I18N = {
     keyModeMap: 'Map Mode',
     keyModeTranslate: 'Translate Mode',
     tbClip: 'Clipboard',
-    tbChat: 'Chat',
     tbShot: 'Screenshot',
     tbFullscreen: 'Fullscreen',
     tbExitFullscreen: 'Exit Fullscreen',
@@ -265,9 +254,6 @@ const I18N = {
     clipCopyLocal: 'Copy to Local',
     clipSendLabel: 'Send Text to Remote Clipboard',
     clipSendBtn: 'Send to Remote',
-    chatEmpty: 'No messages yet. Send a quick note to the remote PC.',
-    chatPlaceholder: 'Type a message…',
-    chatSend: 'Send',
     footerHome: 'Home',
     footerGuide: 'Guide',
     footerSource: 'Web Source',
@@ -329,7 +315,7 @@ let current;
 let qualitySetting = { quality: 'balanced', fps: 60 };
 let keyboardMode = 'map';
 let scaleOriginal = false;
-let activeDrawer = null; // 'clip' | 'chat' | null
+let activeDrawer = null; // 'clip' | null
 let toastTimer;
 
 const form = get('connect-form');
@@ -571,22 +557,15 @@ function closePopovers() {
 function setDrawer(kind) {
   const drawer = get('side-drawer');
   const clipPane = get('clip-pane');
-  const chatPane = get('chat-pane');
   if (!drawer) return;
   if (activeDrawer === kind) kind = null;
   activeDrawer = kind;
   drawer.hidden = !kind;
   clipPane.hidden = kind !== 'clip';
-  chatPane.hidden = kind !== 'chat';
   get('clip-btn')?.classList.toggle('active', kind === 'clip');
-  get('chat-btn')?.classList.toggle('active', kind === 'chat');
   if (kind === 'clip') {
     get('drawer-title').textContent = t('tbClip');
     get('clip-dot').hidden = true;
-  } else if (kind === 'chat') {
-    get('drawer-title').textContent = t('tbChat');
-    get('chat-dot').hidden = true;
-    get('chat-input')?.focus();
   }
 }
 
@@ -631,18 +610,6 @@ function updateStatsText(run) {
     parts.push(`${run.rttMs} ms`);
   }
   el.textContent = parts.length ? parts.join(' · ') : t('statusApproved');
-}
-
-function appendChatBubble(from, text) {
-  const log = get('chat-log');
-  if (!log) return;
-  const empty = log.querySelector('.chat-empty');
-  if (empty) empty.remove();
-  const bubble = document.createElement('div');
-  bubble.className = 'chat-bubble ' + (from === 'me' ? 'me' : 'remote');
-  bubble.textContent = text;
-  log.appendChild(bubble);
-  log.scrollTop = log.scrollHeight;
 }
 
 function populateDisplays(run) {
@@ -706,12 +673,7 @@ function finish(run, message, tone = 'idle') {
   setStatus(message, tone);
   const clipRemote = get('clip-remote');
   if (clipRemote) clipRemote.value = '';
-  const chatLog = get('chat-log');
-  if (chatLog) {
-    chatLog.innerHTML = `<div class="chat-empty">${t('chatEmpty')}</div>`;
-  }
   get('clip-dot').hidden = true;
-  get('chat-dot').hidden = true;
   get('display-select').hidden = true;
 }
 
@@ -877,11 +839,6 @@ get('clip-btn')?.addEventListener('click', () => {
   setDrawer('clip');
 });
 
-get('chat-btn')?.addEventListener('click', () => {
-  closePopovers();
-  setDrawer('chat');
-});
-
 get('drawer-close')?.addEventListener('click', () => {
   setDrawer(null);
   current?.canvas?.focus();
@@ -911,16 +868,6 @@ get('clip-paste-send')?.addEventListener('click', () => {
     current.session.send(textClipboardMessage(text));
     showToast(t('toastClipSent'));
   }
-});
-
-get('chat-form')?.addEventListener('submit', event => {
-  event.preventDefault();
-  const input = get('chat-input');
-  const text = input?.value.trim();
-  if (!text || !current?.session) return;
-  current.session.send(chatMessage(text));
-  appendChatBubble('me', text);
-  input.value = '';
 });
 
 get('shot-btn')?.addEventListener('click', () => {
@@ -1064,11 +1011,6 @@ form.onsubmit = async event => {
         const remoteClip = get('clip-remote');
         if (remoteClip) remoteClip.value = clipText;
         if (activeDrawer !== 'clip') get('clip-dot').hidden = false;
-      }
-      const incomingChat = readChatMessage(msg);
-      if (typeof incomingChat === 'string' && incomingChat.length > 0) {
-        appendChatBubble('remote', incomingChat);
-        if (activeDrawer !== 'chat') get('chat-dot').hidden = false;
       }
     };
 

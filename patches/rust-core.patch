@@ -333,7 +333,7 @@ index c4649a9..f2e6bd0 100644
      pub fps: HashMap<usize, i32>,
      pub delay: Option<i32>,
 diff --git a/src/client/io_loop.rs b/src/client/io_loop.rs
-index 5fb8699..13bb23d 100644
+index 5fb8699..71af793 100644
 --- a/src/client/io_loop.rs
 +++ b/src/client/io_loop.rs
 @@ -100,7 +100,6 @@ pub struct Remote<T: InvokeUiSession> {
@@ -464,17 +464,20 @@ index 5fb8699..13bb23d 100644
                          if !self.handler.handle_login_error(&err) {
                              return false;
                          }
-@@ -2290,6 +2310,9 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -2290,9 +2310,10 @@ impl<T: InvokeUiSession> Remote<T> {
                      Some(misc::Union::AudioFormat(f)) => {
                          self.audio_sender.send(MediaData::AudioFormat(f)).ok();
                      }
+-                    Some(misc::Union::ChatMessage(c)) => {
+-                        self.handler.new_message(c.text);
 +                    Some(misc::Union::ReachAppUnavailable(true)) => {
 +                        self.handler.msgbox("info", "Quick launch", "The app is unavailable. Check the remote desktop and its shared apps.", "");
-+                    }
-                     Some(misc::Union::ChatMessage(c)) => {
-                         self.handler.new_message(c.text);
                      }
-@@ -2337,9 +2360,7 @@ impl<T: InvokeUiSession> Remote<T> {
++                    Some(misc::Union::ChatMessage(_)) => {}
+                     Some(misc::Union::PermissionInfo(p)) => {
+                         log::info!("Change permission {:?} -> {}", p.permission, p.enabled);
+                         // https://github.com/rustdesk/rustdesk/issues/3703#issuecomment-1474734754
+@@ -2337,9 +2358,7 @@ impl<T: InvokeUiSession> Remote<T> {
                                  self.handler.set_permission("restart", p.enabled);
                              }
                              Ok(Permission::Recording) => {
@@ -485,7 +488,7 @@ index 5fb8699..13bb23d 100644
                              }
                              Ok(Permission::BlockInput) => {
                                  self.handler.set_permission("block_input", p.enabled);
-@@ -2915,6 +2936,7 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -2915,6 +2934,7 @@ impl<T: InvokeUiSession> Remote<T> {
          let frame_count = Arc::new(RwLock::new(0));
          let discard_queue = Arc::new(RwLock::new(false));
          let video_thread = VideoThread {
@@ -493,7 +496,7 @@ index 5fb8699..13bb23d 100644
              video_queue: video_queue.clone(),
              video_sender,
              decode_fps: decode_fps.clone(),
-@@ -2945,37 +2967,6 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -2945,37 +2965,6 @@ impl<T: InvokeUiSession> Remote<T> {
              },
          );
          self.video_threads.insert(display, video_thread);
@@ -531,7 +534,7 @@ index 5fb8699..13bb23d 100644
      }
  
      /// A shape that decoded, for the UI to ask for again; see `Session::cursor_shapes`.
-@@ -3158,6 +3149,7 @@ impl RemoveJob {
+@@ -3158,6 +3147,7 @@ impl RemoveJob {
  
  #[derive(Debug, Default)]
  struct FpsControl {
@@ -539,7 +542,7 @@ index 5fb8699..13bb23d 100644
      refresh_times: usize,
      last_refresh_instant: Option<Instant>,
      idle_counter: usize,
-@@ -3165,6 +3157,7 @@ struct FpsControl {
+@@ -3165,6 +3155,7 @@ struct FpsControl {
  }
  
  struct VideoThread {
@@ -547,7 +550,7 @@ index 5fb8699..13bb23d 100644
      video_queue: Arc<RwLock<ArrayQueue<VideoFrame>>>,
      video_sender: MediaSender,
      decode_fps: Arc<RwLock<Option<usize>>>,
-@@ -3255,6 +3248,7 @@ mod tests {
+@@ -3255,6 +3246,7 @@ mod tests {
          remote.video_threads.insert(
              0,
              VideoThread {
@@ -654,10 +657,34 @@ index 2f4efad..213d2b0 100644
                  (
                      "fps",
 diff --git a/src/flutter_ffi.rs b/src/flutter_ffi.rs
-index 6969ace..6cffdaa 100644
+index 6969ace..61e6604 100644
 --- a/src/flutter_ffi.rs
 +++ b/src/flutter_ffi.rs
-@@ -2572,7 +2572,7 @@ pub fn is_disable_settings() -> SyncReturn<bool> {
+@@ -711,11 +711,9 @@ pub fn session_input_string(session_id: SessionID, value: String) {
+     }
+ }
+
+-// chat_client_mode
++// Keep the generated bridge ABI for older builds. Text chat is disabled.
+ pub fn session_send_chat(session_id: SessionID, text: String) {
+-    if let Some(session) = sessions::get_session_by_session_id(&session_id) {
+-        session.send_chat(text);
+-    }
++    let _ = (session_id, text);
+ }
+
+ // Terminal functions
+@@ -2261,8 +2259,7 @@ pub fn main_create_shortcut(_id: String) {
+ }
+
+ pub fn cm_send_chat(conn_id: i32, msg: String) {
+-    #[cfg(not(any(target_os = "ios")))]
+-    crate::ui_cm_interface::send_chat(conn_id, msg);
++    let _ = (conn_id, msg);
+ }
+
+ pub fn cm_login_res(conn_id: i32, res: bool) {
+@@ -2572,7 +2569,7 @@ pub fn is_disable_settings() -> SyncReturn<bool> {
  }
  
  pub fn is_disable_ab() -> SyncReturn<bool> {
@@ -666,7 +693,7 @@ index 6969ace..6cffdaa 100644
  }
  
  pub fn is_disable_account() -> SyncReturn<bool> {
-@@ -2580,7 +2580,7 @@ pub fn is_disable_account() -> SyncReturn<bool> {
+@@ -2580,7 +2577,7 @@ pub fn is_disable_account() -> SyncReturn<bool> {
  }
  
  pub fn is_disable_group_panel() -> SyncReturn<bool> {
@@ -675,7 +702,7 @@ index 6969ace..6cffdaa 100644
  }
  
  // windows only
-@@ -2755,6 +2755,10 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
+@@ -2755,6 +2752,10 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
  }
  
  pub fn main_get_common(key: String) -> String {
@@ -686,7 +713,7 @@ index 6969ace..6cffdaa 100644
      if key == "is-printer-installed" {
          #[cfg(target_os = "windows")]
          {
-@@ -2870,6 +2874,15 @@ fn verified_update_artifact_for_release_page_url(
+@@ -2870,6 +2871,15 @@ fn verified_update_artifact_for_release_page_url(
  }
  
  pub fn main_set_common(_key: String, _value: String) {
@@ -861,7 +888,7 @@ index 1b07201..0e4e679 100644
          #[cfg(target_os = "windows")]
          if crate::platform::is_installed() && crate::is_server() {
 diff --git a/src/server/connection.rs b/src/server/connection.rs
-index d095d01..2a350c0 100644
+index d095d01..df7d805 100644
 --- a/src/server/connection.rs
 +++ b/src/server/connection.rs
 @@ -195,6 +195,7 @@ lazy_static::lazy_static! {
@@ -892,7 +919,15 @@ index d095d01..2a350c0 100644
      // The place among the unauthorized connections; given back at authorization.
      unauthorized_id: Option<UnauthorizedID>,
      require_2fa: Option<totp_rs::TOTP>,
-@@ -600,6 +607,8 @@ impl Connection<'_> {
+@@ -450,7 +457,6 @@ pub struct Connection<'a> {
+     login_scope: Option<[u8; 32]>,
+     peer_argb: u32,
+     session_last_recv_time: Option<Arc<Mutex<Instant>>>,
+-    chat_unanswered: bool,
+     file_transferred: bool,
+     #[cfg(windows)]
+     portable: PortableState,
+@@ -600,6 +606,8 @@ impl Connection<'_> {
          let hash = Hash {
              salt,
              challenge: Config::get_auto_password(6),
@@ -901,7 +936,7 @@ index d095d01..2a350c0 100644
              ..Default::default()
          };
          let (tx_from_cm_holder, mut rx_from_cm) = mpsc::unbounded_channel::<ipc::Data>();
-@@ -644,6 +653,10 @@ impl Connection<'_> {
+@@ -644,6 +652,10 @@ impl Connection<'_> {
              port_forward_address: "".to_owned(),
              tx_to_cm,
              authorized: false,
@@ -912,7 +947,7 @@ index d095d01..2a350c0 100644
              unauthorized_id: Some(unauthorized),
              keyboard: Self::permission(keys::OPTION_ENABLE_KEYBOARD, &control_permissions),
              clipboard: Self::permission(keys::OPTION_ENABLE_CLIPBOARD, &control_permissions),
-@@ -651,7 +664,7 @@ impl Connection<'_> {
+@@ -651,7 +663,7 @@ impl Connection<'_> {
              // to-do: make sure is the option correct here
              file: Self::permission(keys::OPTION_ENABLE_FILE_TRANSFER, &control_permissions),
              restart: Self::permission(keys::OPTION_ENABLE_REMOTE_RESTART, &control_permissions),
@@ -921,7 +956,50 @@ index d095d01..2a350c0 100644
              block_input: Self::permission(keys::OPTION_ENABLE_BLOCK_INPUT, &control_permissions),
              privacy_mode: Self::permission(keys::OPTION_ENABLE_PRIVACY_MODE, &control_permissions),
              #[cfg(windows)]
-@@ -928,8 +941,7 @@ impl Connection<'_> {
+@@ -681,7 +693,6 @@ impl Connection<'_> {
+             login_scope: None,
+             peer_argb: 0u32,
+             session_last_recv_time: None,
+-            chat_unanswered: false,
+             file_transferred: false,
+             #[cfg(windows)]
+             portable: Default::default(),
+@@ -822,7 +833,6 @@ impl Connection<'_> {
+                             }
+                         }
+                         ipc::Data::Close => {
+-                            conn.chat_unanswered = false; // seen
+                             conn.file_transferred = false; //seen
+                             manual_disconnect = true;
+                             conn.send_close_reason_no_retry("").await;
+@@ -836,7 +846,6 @@ impl Connection<'_> {
+                         // what puts the peer back on the login screen a moment later.
+                         #[cfg(target_os = "linux")]
+                         ipc::Data::CmWindowClosed => {
+-                            conn.chat_unanswered = false; // seen
+                             conn.file_transferred = false; //seen
+                             conn.on_close("connection manager window closed", true).await;
+                             break;
+@@ -848,17 +857,7 @@ impl Connection<'_> {
+                                 break;
+                             }
+                         }
+-                        ipc::Data::ChatMessage{text} => {
+-                            let mut misc = Misc::new();
+-                            misc.set_chat_message(ChatMessage {
+-                                text,
+-                                ..Default::default()
+-                            });
+-                            let mut msg_out = Message::new();
+-                            msg_out.set_misc(misc);
+-                            conn.send(msg_out).await;
+-                            conn.chat_unanswered = false;
+-                        }
++                        ipc::Data::ChatMessage { .. } => {}
+                         ipc::Data::SwitchPermission{name, enabled} => {
+                             log::info!("Change permission {} -> {}", name, enabled);
+                             // Android broadcasts these to every connection; only remote sessions use them.
+@@ -928,8 +927,7 @@ impl Connection<'_> {
                                  conn.restart = enabled;
                                  conn.send_permission(Permission::Restart, enabled).await;
                              } else if &name == "recording" {
@@ -931,7 +1009,7 @@ index d095d01..2a350c0 100644
                              } else if &name == "block_input" {
                                  conn.block_input = enabled;
                                  conn.send_permission(Permission::BlockInput, enabled).await;
-@@ -1221,6 +1233,10 @@ impl Connection<'_> {
+@@ -1221,6 +1219,10 @@ impl Connection<'_> {
                  },
                  Some(data) = rx_from_authed.recv() => {
                      match data {
@@ -942,7 +1020,7 @@ index d095d01..2a350c0 100644
                          ipc::Data::Close => {
                              conn.send_before_close(crate::common::make_privacy_mode_msg(
                                  back_notification::PrivacyModeState::PrvOnByOther,
-@@ -2000,6 +2016,13 @@ impl Connection<'_> {
+@@ -2000,6 +2002,13 @@ impl Connection<'_> {
              return false;
          }
          self.lr.trusted_device_v2_token.clear();
@@ -956,7 +1034,7 @@ index d095d01..2a350c0 100644
          self.authorized = true;
          self.unauthorized_id = None;
          // One-time means gone once it has let a peer in, not once that peer
-@@ -2076,6 +2099,9 @@ impl Connection<'_> {
+@@ -2076,6 +2085,9 @@ impl Connection<'_> {
          }
          #[cfg(target_os = "windows")]
          {
@@ -966,7 +1044,7 @@ index d095d01..2a350c0 100644
              platform_additions.insert(
                  "is_installed".into(),
                  json!(crate::platform::is_installed()),
-@@ -2498,13 +2524,60 @@ impl Connection<'_> {
+@@ -2498,13 +2510,60 @@ impl Connection<'_> {
              && crate::get_builtin_option(keys::OPTION_ONE_WAY_FILE_TRANSFER) != "Y"
      }
  
@@ -1027,7 +1105,7 @@ index d095d01..2a350c0 100644
              peer_id,
              name,
              avatar: self.lr.avatar.clone(),
-@@ -3050,6 +3123,13 @@ impl Connection<'_> {
+@@ -3050,6 +3109,13 @@ impl Connection<'_> {
          }
          // After handling CloseReason messages, proceed to process other message types
          if let Some(message::Union::LoginRequest(lr)) = msg.union {
@@ -1041,7 +1119,7 @@ index d095d01..2a350c0 100644
              if !self.check_login_scope(&lr).await {
                  return false;
              }
-@@ -3185,6 +3265,25 @@ impl Connection<'_> {
+@@ -3185,6 +3251,25 @@ impl Connection<'_> {
                  crate::get_builtin_option(keys::OPTION_ALLOW_LOGON_SCREEN_PASSWORD) == "Y"
                      && is_logon();
  
@@ -1067,7 +1145,7 @@ index d095d01..2a350c0 100644
              if (password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
                  || password::approve_mode() == ApproveMode::Both && !password::has_valid_password()
              {
-@@ -3288,6 +3387,15 @@ impl Connection<'_> {
+@@ -3288,6 +3373,15 @@ impl Connection<'_> {
                          .unwrap()
                          .user_network_delay(self.inner.id(), new_delay);
                      self.network_delay = new_delay;
@@ -1083,10 +1161,14 @@ index d095d01..2a350c0 100644
                  }
              }
          } else if let Some(message::Union::SwitchSidesResponse(_s)) = msg.union {
-@@ -4074,6 +4182,19 @@ impl Connection<'_> {
+@@ -4074,11 +4168,20 @@ impl Connection<'_> {
                              self.toggle_privacy_mode(t).await;
                          }
                      }
+-                    Some(misc::Union::ChatMessage(c)) => {
+-                        self.send_to_cm(ipc::Data::ChatMessage { text: c.text });
+-                        self.chat_unanswered = true;
+-                        self.update_auto_disconnect_timer();
 +                    #[cfg(windows)]
 +                    Some(misc::Union::ReachOpenApp(id)) => {
 +                        let allowed = self.may_launch_reach_app()
@@ -1099,11 +1181,12 @@ index d095d01..2a350c0 100644
 +                            message.set_misc(reply);
 +                            self.send(message).await;
 +                        }
-+                    }
-                     Some(misc::Union::ChatMessage(c)) => {
-                         self.send_to_cm(ipc::Data::ChatMessage { text: c.text });
-                         self.chat_unanswered = true;
-@@ -4187,7 +4308,7 @@ impl Connection<'_> {
+                     }
++                    Some(misc::Union::ChatMessage(_)) => {}
+                     Some(misc::Union::Option(o)) => {
+                         if self.authed_conn_type() == Some(AuthConnType::Remote) {
+                             self.update_options(&o).await;
+@@ -4187,7 +4290,7 @@ impl Connection<'_> {
                      Some(misc::Union::ClientRecordStatus(status)) => video_service::VIDEO_QOS
                          .lock()
                          .unwrap()
@@ -1112,7 +1195,16 @@ index d095d01..2a350c0 100644
                      #[cfg(windows)]
                      Some(misc::Union::SelectedSid(sid)) => {
                          if let Some(current_process_sid) =
-@@ -7127,7 +7248,40 @@ pub fn get_control_permission_state(
+@@ -5570,7 +5673,7 @@ impl Connection<'_> {
+             lock_screen().await;
+         }
+         #[cfg(not(any(target_os = "android", target_os = "ios")))]
+-        let data = if self.chat_unanswered || self.file_transferred && cfg!(feature = "flutter") {
++        let data = if self.file_transferred && cfg!(feature = "flutter") {
+             ipc::Data::Disconnected
+         } else {
+             ipc::Data::Close
+@@ -7127,7 +7230,40 @@ pub fn get_control_permission_state(
      }
  }
  
@@ -1153,7 +1245,7 @@ index d095d01..2a350c0 100644
      pub conn_id: i32,
      pub conn_type: AuthConnType,
      pub session_key: SessionKey,
-@@ -7152,6 +7306,8 @@ mod raii {
+@@ -7152,6 +7288,8 @@ mod raii {
  
      impl Drop for ConnectionID {
          fn drop(&mut self) {
@@ -1162,7 +1254,7 @@ index d095d01..2a350c0 100644
              let mut active_conns_lock = ALIVE_CONNS.lock().unwrap();
              active_conns_lock.retain(|&c| c != self.0);
          }
-@@ -7186,6 +7342,8 @@ mod raii {
+@@ -7186,6 +7324,8 @@ mod raii {
                  && crate::is_support_remote_print(&lr.version)
                  && lr.my_platform == hbb_common::whoami::Platform::Windows.to_string();
              AUTHED_CONNS.lock().unwrap().push(AuthedConn {
@@ -1171,7 +1263,7 @@ index d095d01..2a350c0 100644
                  conn_id,
                  conn_type,
                  session_key,
-@@ -8237,6 +8395,8 @@ mod test {
+@@ -8237,6 +8377,8 @@ mod test {
              session_id,
          };
          let conn = |conn_id, conn_type, session_key| AuthedConn {
@@ -2147,3 +2239,15 @@ index d9146f2..15ea623 100644
          let mut lc = self.lc.write().unwrap();
          if k.eq("remote_dir") {
              v = lc.get_all_remote_dir(v);
+diff --git a/src/keyboard/shortcuts.rs b/src/keyboard/shortcuts.rs
+index e015e6e..1231d4e 100644
+--- a/src/keyboard/shortcuts.rs
++++ b/src/keyboard/shortcuts.rs
+@@ -284,6 +284,7 @@ fn reload_from_raw(raw: &str, platform: &str, is_wayland: bool) {
+ fn action_available_on_platform(action: &str, platform: &str, is_wayland: bool) -> bool {
+     let mobile = matches!(platform, "android" | "ios");
+     match action {
++        action_id::TOGGLE_CHAT => false,
+         action_id::TOGGLE_RELATIVE_MOUSE_MODE => !mobile && !is_wayland,
+         action_id::TOGGLE_FULLSCREEN | action_id::SCREENSHOT | action_id::SWITCH_TAB_NEXT
+         | action_id::SWITCH_TAB_PREV | action_id::CLOSE_TAB | action_id::SWITCH_SIDES

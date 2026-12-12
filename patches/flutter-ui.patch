@@ -5331,7 +5331,7 @@ index 15a6ce6..5d7d080 100644
    }
  
 diff --git a/flutter/lib/desktop/pages/remote_tab_page.dart b/flutter/lib/desktop/pages/remote_tab_page.dart
-index acd46db..ebefeec 100644
+index acd46db..94264e8 100644
 --- a/flutter/lib/desktop/pages/remote_tab_page.dart
 +++ b/flutter/lib/desktop/pages/remote_tab_page.dart
 @@ -21,7 +21,9 @@ import 'package:get/get.dart';
@@ -5344,7 +5344,15 @@ index acd46db..ebefeec 100644
  
  class _MenuTheme {
    static const Color blueColor = MyTheme.button;
-@@ -141,6 +143,26 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -73,7 +75,6 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+         }
+         WindowController.fromWindowId(params['windowId'])
+             .setTitle(getWindowNameWithId(id));
+-        UnreadChatCountState.find(id).value = 0;
+       };
+       tabController.add(TabInfo(
+         key: peerId!,
+@@ -141,6 +142,26 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
            children: [
              _RelativeMouseModeHint(tabController: tabController),
              const AddButton(),
@@ -5371,7 +5379,16 @@ index acd46db..ebefeec 100644
            ],
          ),
          selectedBorderColor: MyTheme.accent,
-@@ -254,7 +276,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -189,8 +210,6 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+                   ).paddingOnly(right: 5),
+                 ),
+                 label,
+-                unreadMessageCountBuilder(UnreadChatCountState.find(key))
+-                    .marginOnly(left: 4),
+               ],
+             );
+
+@@ -254,7 +273,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
      final perms = ffi.ffiModel.permissions;
      final sessionId = ffi.sessionId;
      final toolbarState = remotePage.toolbarState;
@@ -5380,7 +5397,7 @@ index acd46db..ebefeec 100644
        MenuEntryButton<String>(
          childBuilder: (TextStyle? style) => Obx(() => Text(
                translate(
-@@ -418,6 +440,15 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -418,6 +437,15 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
      }
    }
  
@@ -5396,7 +5413,7 @@ index acd46db..ebefeec 100644
    _update_remote_count() =>
        RemoteCountState.find().value = tabController.length;
  
-@@ -425,6 +456,25 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -425,6 +453,25 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
      debugPrint(
          "[Remote Page] call ${call.method} with args ${call.arguments} from window $fromWindowId");
  
@@ -5422,7 +5439,7 @@ index acd46db..ebefeec 100644
      dynamic returnValue;
      // for simplify, just replace connectionId
      if (call.method == kWindowEventNewRemoteDesktop) {
-@@ -436,6 +486,9 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -436,6 +483,9 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
        final display = args['display'];
        final displays = args['displays'];
        final screenRect = parseParamScreenRect(args);
@@ -5432,7 +5449,7 @@ index acd46db..ebefeec 100644
        final prePeerCount = tabController.length;
        Future.delayed(Duration.zero, () async {
          if (stateGlobal.fullscreen.isTrue) {
-@@ -486,7 +539,12 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
+@@ -486,7 +536,12 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
      } else if (call.method == kWindowActionRebuild) {
        reloadCurrentWindow();
      } else if (call.method == kWindowEventActiveSession) {
@@ -5446,7 +5463,7 @@ index acd46db..ebefeec 100644
        if (jumpOk) {
          windowOnTop(windowId());
        }
-@@ -626,3 +684,58 @@ class _RelativeMouseModeHint extends StatelessWidget {
+@@ -626,3 +681,58 @@ class _RelativeMouseModeHint extends StatelessWidget {
      });
    }
  }
@@ -5506,7 +5523,7 @@ index acd46db..ebefeec 100644
 +  }
 +}
 diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
-index eeb51b6..736cec5 100644
+index eeb51b6..054f0b5 100644
 --- a/flutter/lib/desktop/pages/server_page.dart
 +++ b/flutter/lib/desktop/pages/server_page.dart
 @@ -1,7 +1,10 @@
@@ -5520,7 +5537,56 @@ index eeb51b6..736cec5 100644
  
  import 'package:flutter/material.dart';
  import 'package:flutter_hbb/common/widgets/audio_input.dart';
-@@ -362,26 +365,20 @@ class ConnectionManagerState extends State<ConnectionManager>
+@@ -17,7 +20,6 @@ import 'package:window_manager/window_manager.dart';
+ import 'package:flutter_svg/flutter_svg.dart';
+
+ import '../../common.dart';
+-import '../../common/widgets/chat_page.dart';
+ import '../../models/file_model.dart';
+ import '../../models/platform_model.dart';
+ import '../../models/server_model.dart';
+@@ -133,13 +135,6 @@ class ConnectionManagerState extends State<ConnectionManager>
+         final client =
+             gFFI.serverModel.clients.firstWhereOrNull((e) => e.id == client_id);
+         if (client != null) {
+-          gFFI.chatModel.changeCurrentKey(MessageKey(client.peerId, client.id));
+-          if (client.unreadChatMessageCount.value > 0) {
+-            WidgetsBinding.instance.addPostFrameCallback((_) {
+-              client.unreadChatMessageCount.value = 0;
+-              gFFI.chatModel.showChatPage(MessageKey(client.peerId, client.id));
+-            });
+-          }
+           windowManager.setTitle(getWindowNameWithId(client.peerId));
+           gFFI.cmFileModel.updateCurrentClientId(client.id);
+         }
+@@ -208,8 +203,6 @@ class ConnectionManagerState extends State<ConnectionManager>
+               maxLabelWidth: 100,
+               tail: null, //buildScrollJumper(),
+               tabBuilder: (key, icon, label, themeConf) {
+-                final client = serverModel.clients
+-                    .firstWhereOrNull((client) => client.id.toString() == key);
+                 return Row(
+                   mainAxisAlignment: MainAxisAlignment.center,
+                   children: [
+@@ -217,8 +210,6 @@ class ConnectionManagerState extends State<ConnectionManager>
+                         message: key,
+                         waitDuration: Duration(seconds: 1),
+                         child: label),
+-                    unreadMessageCountBuilder(client?.unreadChatMessageCount)
+-                        .marginOnly(left: 4),
+                   ],
+                 );
+               },
+@@ -285,7 +276,7 @@ class ConnectionManagerState extends State<ConnectionManager>
+     if (clientType == ClientType.file) {
+       return _FileTransferLogPage();
+     } else {
+-      return ChatPage(type: ChatPageType.desktopCM);
++      return const SizedBox.shrink();
+     }
+   }
+
+@@ -362,26 +353,20 @@ class ConnectionManagerState extends State<ConnectionManager>
  
  Widget buildConnectionCard(Client client) {
    return Consumer<ServerModel>(
@@ -5561,7 +5627,7 @@ index eeb51b6..736cec5 100644
    );
  }
  
-@@ -455,164 +452,52 @@ class _CmHeaderState extends State<_CmHeader>
+@@ -455,164 +440,48 @@ class _CmHeaderState extends State<_CmHeader>
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -5697,7 +5763,7 @@ index eeb51b6..736cec5 100644
 +      ClientType.portForward => '${translate("TCP tunneling")} · ${client.portForward}',
 +    };
 +    final showAction = client.authorized && !client.disconnected &&
-+        (type == ClientType.file || type == ClientType.remote || type == ClientType.camera);
++        type == ClientType.file;
 +    final shortKey = client.reachPairKey.length >= 8
 +        ? '${client.reachPairKey.substring(0, 4)} ${client.reachPairKey.substring(4, 8)}'
 +        : '';
@@ -5714,14 +5780,10 @@ index eeb51b6..736cec5 100644
 +          ? Obx(() => Text(formatDurationToTime(Duration(seconds: _time.value))))
 +          : null,
 +      action: showAction ? IconButton(
-+        tooltip: translate(type == ClientType.file ? 'Transfer file' : 'Chat'),
-+        icon: Icon(type == ClientType.file ? Icons.folder_open : Icons.chat_bubble_outline, size: 19),
++        tooltip: translate('Transfer file'),
++        icon: const Icon(Icons.folder_open, size: 19),
 +        onPressed: () => checkClickTime(client.id, () {
-+          if (type == ClientType.file) {
-+            gFFI.chatModel.toggleCMFilePage();
-+          } else {
-+            gFFI.chatModel.toggleCMChatPage(MessageKey(client.peerId, client.id));
-+          }
++          gFFI.chatModel.toggleCMFilePage();
 +        }),
 +      ) : null,
      );
@@ -5765,7 +5827,7 @@ index eeb51b6..736cec5 100644
  class _PrivilegeBoard extends StatefulWidget {
    final Client client;
  
-@@ -623,81 +508,32 @@ class _PrivilegeBoard extends StatefulWidget {
+@@ -623,81 +492,32 @@ class _PrivilegeBoard extends StatefulWidget {
  }
  
  class _PrivilegeBoardState extends State<_PrivilegeBoard> {
@@ -5865,7 +5927,7 @@ index eeb51b6..736cec5 100644
                    ? [
                        buildPermissionIcon(
                          client.audio,
-@@ -711,22 +547,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -711,22 +531,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.audio = enabled;
                            });
                          },
@@ -5889,7 +5951,7 @@ index eeb51b6..736cec5 100644
                          canModify: canModifyPermission,
                        ),
                      ]
-@@ -743,7 +564,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -743,7 +548,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.keyboard = enabled;
                            });
                          },
@@ -5898,7 +5960,7 @@ index eeb51b6..736cec5 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -758,7 +579,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -758,7 +563,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.clipboard = enabled;
                            });
                          },
@@ -5907,7 +5969,7 @@ index eeb51b6..736cec5 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -773,7 +594,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -773,7 +578,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.audio = enabled;
                            });
                          },
@@ -5916,7 +5978,7 @@ index eeb51b6..736cec5 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -788,7 +609,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -788,7 +593,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.file = enabled;
                            });
                          },
@@ -5925,7 +5987,7 @@ index eeb51b6..736cec5 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -803,22 +624,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -803,22 +608,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.restart = enabled;
                            });
                          },
@@ -5949,7 +6011,7 @@ index eeb51b6..736cec5 100644
                          canModify: canModifyPermission,
                        ),
                        // only windows support block input
-@@ -835,7 +641,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -835,7 +625,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                                client.blockInput = enabled;
                              });
                            },
@@ -5958,7 +6020,7 @@ index eeb51b6..736cec5 100644
                            canModify: canModifyPermission,
                          ),
                        if (bind.mainSupportedPrivacyModeImpls() != '[]')
-@@ -851,13 +657,10 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -851,13 +641,10 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                                client.privacyMode = enabled;
                              });
                            },
@@ -5973,7 +6035,7 @@ index eeb51b6..736cec5 100644
        ),
      );
    }
-@@ -865,18 +668,55 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -865,18 +652,55 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
  
  const double buttonBottomMargin = 8;
  
@@ -6036,7 +6098,7 @@ index eeb51b6..736cec5 100644
    }
  
    buildAuthorized(BuildContext context) {
-@@ -886,6 +726,7 @@ class _CmControlPanel extends StatelessWidget {
+@@ -886,6 +710,7 @@ class _CmControlPanel extends StatelessWidget {
          model.showElevation &&
          client.type_() == ClientType.remote;
      return Column(
@@ -6044,7 +6106,7 @@ index eeb51b6..736cec5 100644
        mainAxisAlignment: MainAxisAlignment.end,
        children: [
          Offstage(
-@@ -1038,13 +879,13 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1038,13 +863,13 @@ class _CmControlPanel extends StatelessWidget {
            children: [
              Expanded(
                child: buildButton(context,
@@ -6060,7 +6122,7 @@ index eeb51b6..736cec5 100644
                    ),
                    textColor: Colors.white),
              ),
-@@ -1069,68 +910,29 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1069,68 +894,29 @@ class _CmControlPanel extends StatelessWidget {
    }
  
    buildUnAuthorized(BuildContext context) {
@@ -6150,7 +6212,7 @@ index eeb51b6..736cec5 100644
    }
  
    Widget buildButton(BuildContext context,
-@@ -1147,21 +949,21 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1147,21 +933,21 @@ class _CmControlPanel extends StatelessWidget {
      if (icon != null) {
        textWidget = Text(
          translate(text),
@@ -6176,7 +6238,7 @@ index eeb51b6..736cec5 100644
        decoration: BoxDecoration(
            color: color, borderRadius: borderRadius, border: border),
        child: InkWell(
-@@ -1179,7 +981,7 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1179,7 +965,7 @@ class _CmControlPanel extends StatelessWidget {
          child: Row(
            mainAxisAlignment: MainAxisAlignment.center,
            children: [
@@ -6186,7 +6248,7 @@ index eeb51b6..736cec5 100644
            ],
          ),
 diff --git a/flutter/lib/desktop/widgets/remote_toolbar.dart b/flutter/lib/desktop/widgets/remote_toolbar.dart
-index 725be58..639d7cd 100644
+index 725be58..391b7bd 100644
 --- a/flutter/lib/desktop/widgets/remote_toolbar.dart
 +++ b/flutter/lib/desktop/widgets/remote_toolbar.dart
 @@ -18,6 +18,7 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
@@ -6197,7 +6259,19 @@ index 725be58..639d7cd 100644
  import '../../models/model.dart';
  import '../../models/platform_model.dart';
  import '../../common/shared_state.dart';
-@@ -855,7 +856,6 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
+@@ -334,7 +335,6 @@ class _ToolbarTheme {
+   static const Color hoverRedColor = Colors.red;
+   // kMinInteractiveDimension
+   static const double height = 20.0;
+-  static const double dividerHeight = 12.0;
+
+   static const double buttonSize = 32;
+   static const double buttonHMargin = 2;
+@@ -851,11 +851,9 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
+             'Y') {
+       toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
+     }
+-    toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
      if (!isWeb) {
        toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
      }
@@ -6205,7 +6279,7 @@ index 725be58..639d7cd 100644
      toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
      final toolbarBorderRadius = BorderRadius.all(Radius.circular(4.0));
      // innerAxis: how the toolbar icons themselves flow.
-@@ -1083,7 +1083,7 @@ class _MonitorMenu extends StatelessWidget {
+@@ -1083,7 +1081,7 @@ class _MonitorMenu extends StatelessWidget {
  
    @override
    Widget build(BuildContext context) {
@@ -6214,7 +6288,7 @@ index 725be58..639d7cd 100644
          ? buildMultiMonitorMenu(context)
          : Obx(() => buildMonitorMenu(context));
      final quarterTurns = _monitorMenuQuarterTurns(edge);
-@@ -1715,13 +1715,16 @@ class ScreenAdjustor {
+@@ -1715,13 +1713,16 @@ class ScreenAdjustor {
    }
  }
  
@@ -6232,7 +6306,7 @@ index 725be58..639d7cd 100644
        required this.ffi,
        required this.state,
        required this.setFullscreen});
-@@ -1748,6 +1751,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+@@ -1748,6 +1749,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
    @override
    void initState() {
      super.initState();
@@ -6240,7 +6314,7 @@ index 725be58..639d7cd 100644
      // Initialize custom percent from stored option once
      WidgetsBinding.instance.addPostFrameCallback((_) async {
        try {
-@@ -1763,28 +1767,39 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+@@ -1763,28 +1765,39 @@ class _DisplayMenuState extends State<_DisplayMenu> {
    Widget build(BuildContext context) {
      final colorScheme = Theme.of(context).colorScheme;
      menuChildrenGetter(_IconSubmenuButtonState state) {
@@ -6300,7 +6374,7 @@ index 725be58..639d7cd 100644
        // privacy mode
        final privacyModeState = PrivacyModeState.find(id);
        if (ffi.connType == ConnType.defaultConn &&
-@@ -1818,7 +1833,13 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+@@ -1818,7 +1831,13 @@ class _DisplayMenuState extends State<_DisplayMenu> {
      }
  
      return _IconSubmenuButton(
@@ -6315,7 +6389,7 @@ index 725be58..639d7cd 100644
        svg: "assets/display.svg",
        ffi: widget.ffi,
        color: _ToolbarTheme.blueColor,
-@@ -1970,23 +1991,47 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+@@ -1970,23 +1989,47 @@ class _DisplayMenuState extends State<_DisplayMenu> {
      });
    }
  
@@ -6376,7 +6450,7 @@ index 725be58..639d7cd 100644
          });
    }
  
-@@ -2030,11 +2075,11 @@ class _DisplayMenuState extends State<_DisplayMenu> {
+@@ -2030,11 +2073,11 @@ class _DisplayMenuState extends State<_DisplayMenu> {
          });
    }
  
@@ -6390,7 +6464,107 @@ index 725be58..639d7cd 100644
            if (v.isEmpty) return Offstage();
            return Column(
                children: v
-@@ -2977,31 +3022,9 @@ class _VoiceCallMenu extends StatelessWidget {
+@@ -2822,81 +2865,6 @@ class _KeyboardMenu extends StatelessWidget {
+   }
+ }
+
+-class _ChatMenu extends StatefulWidget {
+-  final String id;
+-  final FFI ffi;
+-  _ChatMenu({
+-    Key? key,
+-    required this.id,
+-    required this.ffi,
+-  }) : super(key: key);
+-
+-  @override
+-  State<_ChatMenu> createState() => _ChatMenuState();
+-}
+-
+-class _ChatMenuState extends State<_ChatMenu> {
+-  // Using in StatelessWidget got `Looking up a deactivated widget's ancestor is unsafe`.
+-  final chatButtonKey = GlobalKey();
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    if (isWeb ||
+-        bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) == 'Y') {
+-      return buildTextChatButton();
+-    } else {
+-      return _IconSubmenuButton(
+-          tooltip: 'Chat',
+-          key: chatButtonKey,
+-          svg: 'assets/chat.svg',
+-          ffi: widget.ffi,
+-          color: _ToolbarTheme.blueColor,
+-          hoverColor: _ToolbarTheme.hoverBlueColor,
+-          menuChildrenGetter: (_) => [textChat(), voiceCall()]);
+-    }
+-  }
+-
+-  buildTextChatButton() {
+-    return _IconMenuButton(
+-      assetName: 'assets/message_24dp_5F6368.svg',
+-      tooltip: 'Text chat',
+-      key: chatButtonKey,
+-      onPressed: _textChatOnPressed,
+-      color: _ToolbarTheme.blueColor,
+-      hoverColor: _ToolbarTheme.hoverBlueColor,
+-    );
+-  }
+-
+-  textChat() {
+-    return MenuButton(
+-        child: Text(translate('Text chat')),
+-        ffi: widget.ffi,
+-        onPressed: _textChatOnPressed);
+-  }
+-
+-  _textChatOnPressed() {
+-    RenderBox? renderBox =
+-        chatButtonKey.currentContext?.findRenderObject() as RenderBox?;
+-    Offset? initPos;
+-    if (renderBox != null) {
+-      final pos = renderBox.localToGlobal(Offset.zero);
+-      initPos = Offset(pos.dx, pos.dy + _ToolbarTheme.dividerHeight);
+-    }
+-    widget.ffi.chatModel
+-        .changeCurrentKey(MessageKey(widget.ffi.id, ChatModel.clientModeID));
+-    widget.ffi.chatModel.toggleChatOverlay(chatInitPos: initPos);
+-  }
+-
+-  voiceCall() {
+-    return MenuButton(
+-      child: Text(translate('Voice call')),
+-      ffi: widget.ffi,
+-      onPressed: () =>
+-          bind.sessionRequestVoiceCall(sessionId: widget.ffi.sessionId),
+-    );
+-  }
+-}
+-
+ class _VoiceCallMenu extends StatelessWidget {
+   final String id;
+   final FFI ffi;
+@@ -2959,6 +2927,17 @@ class _VoiceCallMenu extends StatelessWidget {
+               menuChildrenGetter: menuChildrenGetter,
+               ffi: ffi,
+             );
++          case VoiceCallStatus.notStarted:
++            if (isWeb || bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) == 'Y') {
++              return const SizedBox.shrink();
++            }
++            return _IconMenuButton(
++              assetName: 'assets/voice_call.svg',
++              tooltip: 'Voice call',
++              color: _ToolbarTheme.blueColor,
++              hoverColor: _ToolbarTheme.hoverBlueColor,
++              onPressed: () => bind.sessionRequestVoiceCall(sessionId: ffi.sessionId),
++            );
+           default:
+             return Offstage();
+         }
+@@ -2977,31 +2956,9 @@ class _VoiceCallMenu extends StatelessWidget {
    }
  }
  
@@ -6425,7 +6599,7 @@ index 725be58..639d7cd 100644
    }
  }
  
-@@ -3016,18 +3039,272 @@ class _CloseMenu extends StatelessWidget {
+@@ -3016,18 +2973,271 @@ class _CloseMenu extends StatelessWidget {
      return _IconMenuButton(
        assetName: 'assets/close.svg',
        tooltip: 'Close',
@@ -6505,8 +6679,7 @@ index 725be58..639d7cd 100644
 +        if (bind.mainGetBuildinOption(key: kOptionHideToolbarKeyboardSettings) != 'Y')
 +          entry(_KeyboardMenu(id: id, ffi: ffi)),
 +        entry(_ControlMenu(id: id, ffi: ffi, state: state)),
-+        SubmenuButton(leadingIcon: const ReachMenuIcon(Icon(Icons.more_horiz)), child: Text(translate('More')),
-+          menuChildren: [entry(_ChatMenu(id: id, ffi: ffi)), entry(_VoiceCallMenu(id: id, ffi: ffi))]),
++        if (!isWeb) entry(_VoiceCallMenu(id: id, ffi: ffi)),
 +        const Divider(height: 1),
 +        MenuItemButton(leadingIcon: const ReachMenuIcon(Icon(Icons.fullscreen)),
 +            trailingIcon: Text(ShortcutDisplay.formatFor(kShortcutActionToggleFullscreen) ?? ''),
@@ -6704,7 +6877,7 @@ index 725be58..639d7cd 100644
  class _IconMenuButton extends StatefulWidget {
    final String? assetName;
    final Widget? icon;
-@@ -3070,6 +3347,11 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
+@@ -3070,6 +3280,11 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
            width: _ToolbarTheme.buttonSize,
            height: _ToolbarTheme.buttonSize,
          );
@@ -6716,7 +6889,7 @@ index 725be58..639d7cd 100644
      var button = SizedBox(
        width: widget.width ?? _ToolbarTheme.buttonSize,
        height: _ToolbarTheme.buttonSize,
-@@ -3155,6 +3437,23 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
+@@ -3155,6 +3370,23 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
            width: _ToolbarTheme.buttonSize,
            height: _ToolbarTheme.buttonSize,
          );
@@ -7009,7 +7182,7 @@ index 001887c..6064fac 100644
  
    reset() async {
 diff --git a/flutter/lib/models/model.dart b/flutter/lib/models/model.dart
-index f20127f..2824995 100644
+index f20127f..1d1cd83 100644
 --- a/flutter/lib/models/model.dart
 +++ b/flutter/lib/models/model.dart
 @@ -116,6 +116,7 @@ class FfiModel with ChangeNotifier {
@@ -7028,7 +7201,20 @@ index f20127f..2824995 100644
      try {
        var connectionType = ConnectionTypeState.find(peerId);
        connectionType.setSecure(secure);
-@@ -432,15 +434,6 @@ class FfiModel with ChangeNotifier {
+@@ -361,12 +363,6 @@ class FfiModel with ChangeNotifier {
+         Clipboard.setData(ClipboardData(text: evt['content']));
+       } else if (name == 'permission') {
+         updatePermission(evt, peerId);
+-      } else if (name == 'chat_client_mode') {
+-        parent.target?.chatModel
+-            .receive(ChatModel.clientModeID, evt['text'] ?? '');
+-      } else if (name == 'chat_server_mode') {
+-        parent.target?.chatModel
+-            .receive(int.parse(evt['id'] as String), evt['text'] ?? '');
+       } else if (name == 'terminal_response') {
+         parent.target?.routeTerminalResponse(evt);
+       } else if (name == 'file_dir') {
+@@ -432,15 +428,6 @@ class FfiModel with ChangeNotifier {
          parent.target?.serverModel.updateVoiceCallState(evt);
        } else if (name == 'fingerprint') {
          FingerprintState.find(peerId).value = evt['fingerprint'] ?? '';
@@ -7044,7 +7230,7 @@ index f20127f..2824995 100644
        } else if (name == "cm_file_transfer_log") {
          if (isDesktop) {
            gFFI.cmFileModel.onFileTransferLog(evt);
-@@ -954,7 +947,7 @@ class FfiModel with ChangeNotifier {
+@@ -954,7 +941,7 @@ class FfiModel with ChangeNotifier {
        _restartReconnectDelayTimer = null;
        reconnect(dialogManager, sessionId, false);
      } else if (type == 'wait-remote-accept-nook') {
@@ -7053,7 +7239,7 @@ index f20127f..2824995 100644
      } else if (type == 'on-uac' || type == 'on-foreground-elevated') {
        showOnBlockDialog(sessionId, type, title, text, dialogManager);
      } else if (type == 'wait-uac') {
-@@ -1125,7 +1118,7 @@ class FfiModel with ChangeNotifier {
+@@ -1125,7 +1112,7 @@ class FfiModel with ChangeNotifier {
      clearPermissions();
      dialogManager.dismissAll();
      dialogManager.showLoading(translate('Connecting...'),
@@ -7062,7 +7248,7 @@ index f20127f..2824995 100644
    }
  
    Future<void> showRelayHintDialog(
-@@ -1139,6 +1132,10 @@ class FfiModel with ChangeNotifier {
+@@ -1139,6 +1126,10 @@ class FfiModel with ChangeNotifier {
      if (text.contains("10054") || text.contains("104")) {
        hint = "";
      }
@@ -7073,7 +7259,7 @@ index f20127f..2824995 100644
      final text2 = "${translate(text)}$hint";
  
      if (parent.target != null &&
-@@ -1152,6 +1149,15 @@ class FfiModel with ChangeNotifier {
+@@ -1152,6 +1143,15 @@ class FfiModel with ChangeNotifier {
        return;
      }
 
@@ -7089,7 +7275,7 @@ index f20127f..2824995 100644
      dialogManager.show(tag: '$sessionId-$type', (setState, close, context) {
        onClose() {
          closeConnection();
-@@ -1166,14 +1172,15 @@ class FfiModel with ChangeNotifier {
+@@ -1166,14 +1166,15 @@ class FfiModel with ChangeNotifier {
          content: msgboxContent(type, title, text2),
          actions: [
            dialogButton('Close', onPressed: onClose, isOutline: true),
@@ -7108,7 +7294,7 @@ index f20127f..2824995 100644
              dialogButton('Connect via relay',
                  onPressed: () => reconnect(dialogManager, sessionId, true),
                  buttonStyle: style),
-@@ -1193,7 +1200,10 @@ class FfiModel with ChangeNotifier {
+@@ -1193,7 +1194,10 @@ class FfiModel with ChangeNotifier {
      // A second show under the same tag would orphan the first overlay: no dismiss can reach it.
      clearWaitingForImage(dialogManager, sessionId);
      dialogManager.show(
@@ -7120,7 +7306,7 @@ index f20127f..2824995 100644
            title: null,
            content: SelectionArea(child: msgboxContent(type, title, text)),
            actions: [
-@@ -3903,6 +3913,7 @@ class CursorModel with ChangeNotifier {
+@@ -3903,6 +3907,7 @@ class CursorModel with ChangeNotifier {
  }
  
  class QualityMonitorData {
@@ -7128,7 +7314,7 @@ index f20127f..2824995 100644
    String? speed;
    String? fps;
    String? delay;
-@@ -3916,7 +3927,12 @@ class QualityMonitorModel with ChangeNotifier {
+@@ -3916,7 +3921,12 @@ class QualityMonitorModel with ChangeNotifier {
  
    QualityMonitorModel(this.parent);
    var _show = false;
@@ -7142,7 +7328,7 @@ index f20127f..2824995 100644
  
    bool get show => _show;
    QualityMonitorData get data => _data;
-@@ -3969,6 +3985,10 @@ class QualityMonitorModel with ChangeNotifier {
+@@ -3969,6 +3979,10 @@ class QualityMonitorModel with ChangeNotifier {
            _data.fps = null;
          }
        }
@@ -7301,9 +7487,18 @@ index 3e99be9..c8f834f 100644
      data['clipboard'] = clipboard;
      data['audio'] = audio;
 diff --git a/flutter/lib/models/shortcut_model.dart b/flutter/lib/models/shortcut_model.dart
-index 20014a5..3e7cbcb 100644
+index 20014a5..dbf59ee 100644
 --- a/flutter/lib/models/shortcut_model.dart
 +++ b/flutter/lib/models/shortcut_model.dart
+@@ -13,7 +13,7 @@ import '../common/widgets/toolbar.dart'
+     show allowDisplaySwitchInPrivacyMode, showVirtualDisplayMenu;
+ import '../consts.dart';
+ import '../desktop/widgets/remote_toolbar.dart' show ToolbarState;
+-import 'chat_model.dart' show ChatModel, MessageKey, VoiceCallStatus;
++import 'chat_model.dart' show VoiceCallStatus;
+ import '../desktop/widgets/tabbar_widget.dart' show DesktopTabController;
+ import '../models/model.dart';
+ import '../models/platform_model.dart';
 @@ -94,6 +94,7 @@ class ShortcutModel {
    /// belongs to RustDesk and is never forwarded to the remote.
    void onTriggered(String actionId) {
@@ -7323,7 +7518,7 @@ index 20014a5..3e7cbcb 100644
    ///   * Reset Canvas: only the mobile toolbar builds the menu entry
    ///     (`isDefaultConn && isMobile` in `toolbarControls`).
    ///   * Voice Call: iOS has no audio capture implementation; Web bridge throws
-@@ -230,7 +227,7 @@ class ShortcutModel {
+@@ -230,12 +227,13 @@ class ShortcutModel {
        includeToolbarShortcut: desktopLayout,
        includeCloseTabShortcut: isDesktop,
        includeSwitchSidesShortcut: isDesktop,
@@ -7332,7 +7527,22 @@ index 20014a5..3e7cbcb 100644
        includeResetCanvasShortcut: isMobile,
        includePinToolbarShortcut: desktopLayout,
        includeViewModeShortcut: true,
-@@ -338,19 +335,6 @@ void registerSessionShortcutActions(
+       includeVoiceCallShortcut: !isWeb && !isIOS,
+       excludedActions: Set.unmodifiable({
++        kShortcutActionToggleChat,
+         if (!isDesktop) ...[
+           kShortcutActionSwitchDisplayAll,
+           kShortcutActionToggleEnableFileCopyPaste,
+@@ -269,7 +267,7 @@ class ShortcutConfig {
+     final hidden = allActionEntries(kKeyboardShortcutActionGroups)
+         .map((entry) => entry.id)
+         .where((id) => !visible.contains(id))
+-        .toSet();
++        .toSet()..add(kShortcutActionToggleChat);
+     return ShortcutConfig._(
+       enabled,
+       passThrough,
+@@ -338,19 +336,6 @@ void registerSessionShortcutActions(
      });
    }
  
@@ -7352,6 +7562,22 @@ index 20014a5..3e7cbcb 100644
    void openDisplay(int display, PeerInfo pi, {bool updateCursorPos = true}) {
      if (isDesktop &&
          pi.isSupportMultiDisplay &&
+@@ -464,15 +449,6 @@ void registerSessionShortcutActions(
+     });
+   }
+
+-  // Toggle Chat overlay (open/close the chat panel for this session).
+-  // _ChatMenu is a standalone toolbar icon — not part of any toolbar
+-  // helper that returns a TToggleMenu list — so its handler is wired
+-  // here rather than picked up by helper auto-register.
+-  ffi.shortcutModel.register(kShortcutActionToggleChat, () {
+-    ffi.chatModel.changeCurrentKey(MessageKey(ffi.id, ChatModel.clientModeID));
+-    ffi.chatModel.toggleChatOverlay();
+-  });
+-
+   // Toggle Voice Call — start when idle, hang up when active. Mirrors the
+   // toolbar's `_VoiceCallMenu` state-driven button. Web bridge throws
+   // UnimplementedError on both sessionRequestVoiceCall and
 diff --git a/flutter/lib/models/user_model.dart b/flutter/lib/models/user_model.dart
 index 405a9fa..1ed2ba1 100644
 --- a/flutter/lib/models/user_model.dart
@@ -7527,3 +7753,38 @@ index 358cb5e..0e62ddf 100644
 +bool sessionDisplayed(int id) => false;
 +int clipboardVersion() => 0;
 +void clearClipboardVersion(int version) {}
+diff --git a/flutter/lib/desktop/pages/view_camera_tab_page.dart b/flutter/lib/desktop/pages/view_camera_tab_page.dart
+index b72a867..626a496 100644
+--- a/flutter/lib/desktop/pages/view_camera_tab_page.dart
++++ b/flutter/lib/desktop/pages/view_camera_tab_page.dart
+@@ -73,7 +73,6 @@ class _ViewCameraTabPageState extends State<ViewCameraTabPage> {
+         }
+         WindowController.fromWindowId(params['windowId'])
+             .setTitle(getWindowNameWithId(id));
+-        UnreadChatCountState.find(id).value = 0;
+       };
+       tabController.add(TabInfo(
+         key: peerId!,
+@@ -183,8 +182,6 @@ class _ViewCameraTabPageState extends State<ViewCameraTabPage> {
+                   ).paddingOnly(right: 5),
+                 ),
+                 label,
+-                unreadMessageCountBuilder(UnreadChatCountState.find(key))
+-                    .marginOnly(left: 4),
+               ],
+             );
+
+diff --git a/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart b/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart
+index 88d82fb..c357a98 100644
+--- a/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart
++++ b/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_actions.dart
+@@ -160,8 +160,7 @@ final List<KeyboardShortcutActionGroup> kKeyboardShortcutActionGroups = [
+     KeyboardShortcutActionEntry(
+         kShortcutActionToggleSwapLeftRightMouse, 'swap-left-right-mouse'),
+   ]),
+-  KeyboardShortcutActionGroup('Chat', [
+-    KeyboardShortcutActionEntry(kShortcutActionToggleChat, 'Text chat'),
++  KeyboardShortcutActionGroup('Voice call', [
+     KeyboardShortcutActionEntry(kShortcutActionToggleVoiceCall, 'Voice call'),
+   ]),
+   // "Other" collects single-icon toolbar buttons that have no dropdown
